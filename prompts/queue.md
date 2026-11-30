@@ -10,12 +10,10 @@ Keep the batch queued until I confirm successful export/import. On corrections o
 The app chooses the destination from the notes’ sources.
 
 ## Screenshot/context handling
-- For subtitle screenshots, treat the highlighted word (usually yellow) as the requested vocabulary entry. 
+- For subtitle screenshots, treat the highlighted word (usually yellow) as the requested vocabulary entry.
 - Use surrounding subtitles/screenshot text as context for the particular meaning.
-- Do not assume surrounding subtitles/screenshot text are automatically an example sentence for that card.
-- If I give an example sentence explicitly, such as by prepending it by `ex`, `ex.sen.`, `example` or on any clear instruction to use the context as an example sentence, do so. 
-- If I give you an incomplete sentence/context, or without punctuation, and request it to be used as an example, transform it into a valid, natural sentence as close to that as possible. 
-- In the cases below, create your own, natural example sentences instead:
-    - If I give no explicit example sentence or instruction to use context as an example sentence
-    - If I only give an example sentence for one of the meanings, and you're including more than one
-    - If my supplied example is broken beyond repair, ambiguous, or doesn't actually demonstrate the meaning (flag it)
+- If I give an example sentence explicitly (`ex`, `ex.sen.`, `example`, or any clear instruction to use context as an example), use it. Clean up punctuation, capitalization, and spoken disfluencies (`э-э`, `ну`, stutters). If the example needs a short dialogue exchange or second punchline sentence for the meaning or humor to land, keep the full compact exchange (using `\n- ` for speaker turns).
+- If I give no explicit example instruction, still adapt the supplied context's situation, tone, or characters into a clean, standalone sentence whenever it makes a vivid example. Fall back to an original scenario only when:
+  - the context is too fragmented, meta, or weak to adapt cleanly
+  - I supplied an example for only one meaning and you include multiple
+  - my supplied example is broken beyond repair, ambiguous, or does not demonstrate the meaning (flag it)

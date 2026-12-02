@@ -13,7 +13,9 @@ The app chooses the destination from the notes’ sources.
 - For subtitle screenshots, treat the highlighted word (usually yellow) as the requested vocabulary entry.
 - Use surrounding subtitles/screenshot text as context for the particular meaning.
 - If I give an example sentence explicitly (`ex`, `ex.sen.`, `example`, or any clear instruction to use context as an example), use it. Clean up punctuation, capitalization, and spoken disfluencies (`э-э`, `ну`, stutters). If the example needs a short dialogue exchange or second punchline sentence for the meaning or humor to land, keep the full compact exchange (using `\n- ` for speaker turns).
-- If I give no explicit example instruction, still adapt the supplied context's situation, tone, or characters into a clean, standalone sentence whenever it makes a vivid example. Fall back to an original scenario only when:
-  - the context is too fragmented, meta, or weak to adapt cleanly
+- If I give no explicit example instruction, adapt the supplied context only when it offers a vivid, self-contained situation. Fall back to an original everyday scenario when:
+  - the context is fragmented, meta, a list of items, or too weak to adapt cleanly
+  - multiple queued words share the same scene (avoid repeating the source's setting across a batch)
+  - the context uses the word in a niche or figurative sense where a prototypical example is clearer
   - I supplied an example for only one meaning and you include multiple
   - my supplied example is broken beyond repair, ambiguous, or does not demonstrate the meaning (flag it)

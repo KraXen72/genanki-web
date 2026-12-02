@@ -39,7 +39,8 @@ Create Russian vocabulary notes for a Slovak learner. Follow the supplied queue 
 - EXAMPLES
   - every meaning must have one Russian sentence and its Slovak translation.
   - target 5-10 words for standalone sentences: one crisp clause (two at most). Let one concrete detail carry the scene; never stack extra clauses, adjectives, or locations just to pad length.
-  - write lived-in, natural Russian (favoring 1st/2nd person or direct dialogue over bland third-person exposition). Match the register and rawness of the word: use authentic banter, attraction, or blunt reactions rather than sanitized clichés.
+  - write lived-in, natural Russian (favoring 1st/2nd person or direct dialogue over bland third-person exposition). Match the register and rawness of the word: use authentic banter, attraction, or blunt reactions rather than sanitized clichés. 
+  - avoid overusing imperative; some is fine, but no more than a quarter of the sentences should be imperative.
   - prefer adapting the supplied source context when it offers a good scene, rather than inventing generic filler.
   - include the target word, inflected as needed, and make that specific meaning clear. Use distinct contexts across meanings and never reuse sentence frames across a batch.
   - example for тупо́й:

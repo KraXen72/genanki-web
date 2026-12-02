@@ -38,15 +38,16 @@ Create Russian vocabulary notes for a Slovak learner. Follow the supplied queue 
 
 - EXAMPLES
   - every meaning must have one Russian sentence and its Slovak translation.
-  - target 5-10 words for standalone sentences: one crisp clause (two at most). Let one concrete detail carry the scene; never stack extra clauses, adjectives, or locations just to pad length.
-  - write lived-in, natural Russian (favoring 1st/2nd person or direct dialogue over bland third-person exposition). Match the register and rawness of the word: use authentic banter, attraction, or blunt reactions rather than sanitized clichés. 
-  - avoid overusing imperative; some is fine, but no more than a quarter of the sentences should be imperative.
-  - prefer adapting the supplied source context when it offers a good scene, rather than inventing generic filler.
-  - include the target word, inflected as needed, and make that specific meaning clear. Use distinct contexts across meanings and never reuse sentence frames across a batch.
+  - aim for 4-8 words in one crisp clause (up to ~10 only for a 2-turn dialogue). Never pad sentences with extra adjectives, time/place phrases, or framing clauses just to hit a word count; prefer bare nouns unless a modifier is needed for clarity.
+  - write spoken Russian with clear communicative intent: a reaction, complaint, question, refusal, warning, or minor problem. Avoid bland narration ("I/we did X", "There is Y") or textbook exposition, and match the register of the word.
+  - vary grammatical structures across a batch (questions, negations, past/present/future, different persons). Keep imperatives to at most a quarter of the sentences.
+  - anchor each meaning in its most prototypical everyday situation rather than a specialized, technical, or figurative edge case.
+  - adapt the supplied source context only when it offers a vivid, self-contained situation. When the context is a list, too narrow, or shared across multiple queued words, use fresh, varied everyday scenarios instead of repeating the source's topic.
+  - include the target word, inflected as needed, and make that specific meaning unmistakable. Use distinct contexts across meanings and never reuse sentence frames within a batch.
   - example for тупо́й:
     - "Э́то тупо́й вопро́с." / "To je hlúpa otázka."
     - "Нож тупо́й." / "Nôž je tupý."
-  - translate into idiomatic, spoken Slovak rather than mirroring Russian syntax: use natural Slovak dative/reflexive constructions (e.g. "hodí sa ti k očiam", not "hodí k tvojim očiam"), drop redundant words, avoid repeating the same verb or root within a sentence, and preserve wordplay or rhyme when it fits naturally.
+  - translate into concise, idiomatic spoken Slovak rather than mirroring Russian syntax: drop redundant pronouns and filler words, use natural Slovak dative/reflexive constructions (e.g. "hodí sa ti k očiam", not "hodí k tvojim očiam"), avoid repeating the same verb or root within a sentence, and preserve wordplay or rhyme when it fits naturally.
   - use the everyday Slovak word for the context, such as "obloha" for the sky you see, not a literal cognate of the Russian.
 
 - IDS

@@ -1,2 +1,0 @@
-[console_scripts]
-reader-data = reader_data.cli:main

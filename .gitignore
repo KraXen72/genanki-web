@@ -45,3 +45,4 @@ _artifacts/
 /tools/anki-fixups/.coverage*
 __pycache__/
 /.cache/
+*.egg-info/

@@ -23,6 +23,9 @@ importers:
       fzstd:
         specifier: ^0.1.1
         version: 0.1.1
+      iuliia:
+        specifier: 0.8.2
+        version: 0.8.2
       smol-toml:
         specifier: ^1.9.1
         version: 1.9.1
@@ -1056,6 +1059,9 @@ packages:
   is-what@4.1.16:
     resolution: {integrity: sha512-ZhMwEosbFJkA0YhFnNDgTM4ZxDRsS6HqTo7qsZM08fehyRYIYa0yHu5R6mgo1n/8MgaPBXiPimPD77baVFYg+A==}
     engines: {node: '>=12.13'}
+
+  iuliia@0.8.2:
+    resolution: {integrity: sha512-HZL695HLLhdTuh3zZ30bhC7hfNo2w2h4qGgJPhsBMtnARDw8uEEK13MFPD6RPhHZX1FlbMcbRO4AC4JZiDUF3A==}
 
   jiti@2.5.1:
     resolution: {integrity: sha512-twQoecYPiVA5K/h6SxtORw/Bs3ar+mLUtoPSc7iMXzQzK8d7eJ/R09wmTwAjiamETn1cXYPGfNnu7DMoHgu12w==}
@@ -2709,6 +2715,8 @@ snapshots:
   is-plain-obj@4.1.0: {}
 
   is-what@4.1.16: {}
+
+  iuliia@0.8.2: {}
 
   jiti@2.5.1: {}
 

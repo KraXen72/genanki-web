@@ -1,0 +1,44 @@
+{
+  "1": {
+    "sentences": 6000,
+    "maxRank": 500,
+    "audio": 213,
+    "uncertain": 9
+  },
+  "2": {
+    "sentences": 6000,
+    "maxRank": 1000,
+    "audio": 237,
+    "uncertain": 10
+  },
+  "3": {
+    "sentences": 6000,
+    "maxRank": 2000,
+    "audio": 348,
+    "uncertain": 8
+  },
+  "4": {
+    "sentences": 6000,
+    "maxRank": 3500,
+    "audio": 330,
+    "uncertain": 17
+  },
+  "5": {
+    "sentences": 6000,
+    "maxRank": 6000,
+    "audio": 445,
+    "uncertain": 10
+  },
+  "6": {
+    "sentences": 6000,
+    "maxRank": 10000,
+    "audio": 420,
+    "uncertain": 7
+  },
+  "7": {
+    "sentences": 6000,
+    "maxRank": 20000,
+    "audio": 534,
+    "uncertain": 4
+  }
+}

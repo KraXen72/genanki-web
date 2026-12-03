@@ -44,3 +44,4 @@ _artifacts/
 /tools/anki-fixups/.pytest_cache/
 /tools/anki-fixups/.coverage*
 __pycache__/
+/.cache/

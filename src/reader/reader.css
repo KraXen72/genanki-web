@@ -1,0 +1,25 @@
+.reader-card {
+  font-family: Arial, sans-serif;
+}
+
+.reader-sentence {
+  font-size: 1.625rem;
+  line-height: 1.35;
+}
+
+/* Upright text only for now. To practise italic shapes, enable this rule:
+.reader-sentence {
+  font-family: 'PT Serif', 'Noto Serif', 'DejaVu Serif', serif;
+  font-style: italic;
+}
+*/
+
+.reader-pair + .reader-pair {
+  margin-top: 0.75rem;
+}
+
+.reader-latin {
+  color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+  font-size: 1.05rem;
+  line-height: 1.4;
+}

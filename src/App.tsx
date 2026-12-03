@@ -162,8 +162,8 @@ function App() {
             <ThemePicker />
           </div>
           <p class="max-w-3xl text-base leading-relaxed text-base-content/80">
-            Ask your LLM for translations, example sentences, or other note content in TOML.
-            Paste the TOML here to validate it and create an Anki package{' '}
+            Ask your LLM for translations, example sentences, or other note content in TOML. Paste
+            the TOML here to validate it and create an Anki package{' '}
             <code class="rounded bg-base-300/60 px-1.5 py-0.5 text-primary">.apkg</code>.
           </p>
         </div>
@@ -209,7 +209,7 @@ function App() {
             </section>
           </Show>
           <footer class="footer md:col-start-2 gap-5 border-t border-base-content/15 pt-6 text-[15px] leading-relaxed text-base-content/75">
-            <nav aria-label="Documentation">
+            <nav class="flex flex-wrap gap-3" aria-label="More pages">
               <a
                 class="btn btn-outline border-base-content/20 bg-base-100 text-base-content"
                 href={`${import.meta.env.BASE_URL}docs.html`}
@@ -220,6 +220,13 @@ function App() {
                 Template docs
                 <span class="iconify lucide--arrow-up-right size-4" aria-hidden="true" />
                 <span class="sr-only">(opens in a new tab)</span>
+              </a>
+              <a
+                class="btn btn-outline border-base-content/20 bg-base-100 text-base-content"
+                href={`${import.meta.env.BASE_URL}reader.html`}
+              >
+                <span class="iconify lucide--book-open-text size-5" aria-hidden="true" />
+                Sentence reader
               </a>
             </nav>
             <aside class="max-w-4xl gap-2">

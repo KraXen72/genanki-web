@@ -25,6 +25,15 @@ import { SettingsDialog } from './Settings';
 import { listenForSwipes, type Swipe } from './swipe';
 import { removeStress, transliterate } from './text';
 
+/** AnkiDroid-style feedback after answering: dot count and colour per answer. */
+const FEEDBACK: Record<Rating, { dots: number; class: string }> = {
+  again: { dots: 1, class: 'bg-error' },
+  hard: { dots: 2, class: 'bg-warning' },
+  good: { dots: 3, class: 'bg-success' },
+  easy: { dots: 4, class: 'bg-info' },
+};
+const FEEDBACK_MS = 900;
+
 const ratings: { rating: Rating; label: string; key: string; class: string }[] = [
   { rating: 'again', label: 'Again', key: '1', class: 'btn-error' },
   { rating: 'hard', label: 'Hard', key: '2', class: 'btn-warning' },
@@ -46,6 +55,8 @@ export function Reader() {
   let shown = 0;
   let againQueue: { sentence: Sentence; due: number }[] = [];
   let settingsDialog: HTMLDialogElement | undefined;
+  const [feedback, setFeedback] = createSignal<{ rating: Rating; id: number }>();
+  let feedbackTimer: ReturnType<typeof setTimeout> | undefined;
 
   async function next() {
     stopAudio();
@@ -95,7 +106,15 @@ export function Reader() {
     setScore(rate(score(), rating));
     setToday(today() + 1);
     writeTodayCount(today());
+    showFeedback(rating);
     void next();
+  }
+
+  function showFeedback(rating: Rating) {
+    clearTimeout(feedbackTimer);
+    // a new id restarts the fade even when the same answer is given twice in a row
+    setFeedback({ rating, id: (feedback()?.id ?? 0) + 1 });
+    feedbackTimer = setTimeout(() => setFeedback(undefined), FEEDBACK_MS);
   }
 
   // a level picked in the settings replaces the sentence that belongs to the old level
@@ -137,28 +156,47 @@ export function Reader() {
     onCleanup(stopSwipes);
   });
   onCleanup(() => {
+    clearTimeout(feedbackTimer);
     window.removeEventListener('keydown', onKey);
     stopAudio();
   });
 
   return (
     <main class="reader-page mx-auto flex h-dvh max-w-2xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-6 sm:pt-10">
-      <header class="mb-5 flex shrink-0 items-center justify-between gap-3 text-sm text-base-content/70">
-        <a class="hover:text-primary" href={import.meta.env.BASE_URL}>
-          <span class="text-primary">genanki</span> reader
-        </a>
-        <div class="flex items-center gap-3">
-          <span>Level {levelOf(score())}</span>
-          <span aria-label={`${today()} sentences today`}>{today()} today</span>
-          <button
-            class="btn btn-square btn-ghost btn-sm"
-            aria-label="Settings"
-            onClick={() => settingsDialog?.showModal()}
-          >
-            <span class="iconify lucide--settings size-5" aria-hidden="true" />
-          </button>
-        </div>
+      <header class="flex shrink-0 items-start justify-between gap-4">
+        <h1 class="text-4xl font-medium tracking-[-0.055em] sm:text-5xl">
+          <a href={import.meta.env.BASE_URL}>
+            <span class="text-primary">genanki</span>{' '}
+            <span class="text-base-content dark:text-[#fffcf0]">read</span>
+          </a>
+        </h1>
+        <button
+          class="btn btn-square btn-ghost justify-center"
+          aria-label="Settings"
+          onClick={() => settingsDialog?.showModal()}
+        >
+          <span class="iconify lucide--settings size-6" aria-hidden="true" />
+        </button>
       </header>
+      <div class="relative mb-3 mt-1 flex h-6 shrink-0 items-center gap-3 text-sm text-base-content/70">
+        <span>Level {levelOf(score())}</span>
+        <span aria-label={`${today()} sentences today`}>{today()} today</span>
+        <Show when={feedback()} keyed>
+          {(shown) => (
+            <div
+              class="reader-feedback pointer-events-none absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 gap-1.5"
+              style={{ 'animation-duration': `${FEEDBACK_MS}ms` }}
+              role="status"
+              aria-label={`Answered ${shown.rating}`}
+              data-rating={shown.rating}
+            >
+              <For each={Array.from({ length: FEEDBACK[shown.rating].dots })}>
+                {() => <span class={`size-2.5 rounded-full ${FEEDBACK[shown.rating].class}`} />}
+              </For>
+            </div>
+          )}
+        </Show>
+      </div>
 
       <section
         class="reader-card min-h-0 flex-1 overflow-y-auto rounded-box border border-base-content/10 bg-base-200/40 px-5 py-6 sm:px-7"

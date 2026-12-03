@@ -54,3 +54,19 @@ html:has(.reader-page) body {
     display: none !important;
   }
 }
+
+/* Answer feedback dots fade out like AnkiDroid's. */
+.reader-feedback {
+  animation-name: reader-feedback;
+  animation-timing-function: ease-in;
+  animation-fill-mode: forwards;
+}
+@keyframes reader-feedback {
+  0%,
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

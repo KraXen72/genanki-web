@@ -226,7 +226,7 @@ function App() {
                 href={`${import.meta.env.BASE_URL}reader.html`}
               >
                 <span class="iconify lucide--book-open-text size-5" aria-hidden="true" />
-                Sentence reader
+                genanki read
               </a>
             </nav>
             <aside class="max-w-4xl gap-2">

@@ -101,3 +101,27 @@ test('fits one phone screen without page scrolling', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Again' })).toBeInViewport();
   await expect(page.getByText('genanki', { exact: true })).toBeInViewport();
 });
+
+test('answers flash AnkiDroid-style dots above the card', async ({ page }) => {
+  await page.goto('./reader.html');
+  await page.getByRole('dialog').getByRole('button', { name: 'Close settings' }).first().click();
+
+  for (const [name, dots] of [
+    ['Again', 1],
+    ['Hard', 2],
+    ['Good', 3],
+    ['Easy', 4],
+  ] as const) {
+    await page.getByRole('button', { name: 'Show answer' }).click();
+    await page.getByRole('button', { name }).click();
+    const feedback = page.locator('.reader-feedback');
+    await expect(feedback).toHaveAttribute('data-rating', name.toLowerCase());
+    await expect(feedback.locator('span')).toHaveCount(dots);
+    const [dotBottom, cardTop] = await Promise.all([
+      feedback.evaluate((node) => node.getBoundingClientRect().bottom),
+      page.locator('.reader-card').evaluate((node) => node.getBoundingClientRect().top),
+    ]);
+    expect(dotBottom).toBeLessThanOrEqual(cardTop);
+  }
+  await expect(page.locator('.reader-feedback')).toHaveCount(0, { timeout: 3000 });
+});

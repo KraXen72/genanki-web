@@ -87,11 +87,11 @@ The app downloads the word table and, for the buckets near the reader's vocabula
 
 ## Russian dictionary data
 
-| Command | Output |
-|---|---|
-| `pnpm ru-stress:generate [dump.jsonl.gz]` | Compressed stress forms |
+| Command                                   | Output                                                            |
+| ----------------------------------------- | ----------------------------------------------------------------- |
+| `pnpm ru-stress:generate [dump.jsonl.gz]` | Compressed stress forms                                           |
 | `pnpm ru-aspect:generate [dump.jsonl.gz]` | Compressed aspect rows, `data/ru-aspect.tsv`, and source metadata |
-| `pnpm ru-data:generate [dump.jsonl.gz]` | Both dictionaries from one streamed dump pass |
+| `pnpm ru-data:generate [dump.jsonl.gz]`   | Both dictionaries from one streamed dump pass                     |
 
 Without a local path, the commands stream the full kaikki.org gzip dump. OpenRussian supplies fallback headwords through its public `words` and `verbs` exports. Wiktionary wins per stressed headword; the generator prints disagreement counts and the first 20 conflicts. Unknown aspect values are counted in the build log and source metadata. Manual rows in `src/validators/ru-aspect/supplement.tsv` override the same stressed headword last.
 
@@ -125,11 +125,11 @@ Automated checks cover package structure, identity stability, timestamps, and br
 
 `tools/anki-fixups/` is an independent Python 3.11+ CLI. Follow its [installation and collection workflow](../tools/anki-fixups/README.md) and install `requirements-desktop.txt` to match desktop Anki before opening a collection. Select that virtual environment in VS Code for Python language support.
 
-| Command | Action |
-|---|---|
-| `python -m pip wheel --no-deps tools/anki-fixups -w _artifacts/anki-fixups/wheels` | Build the CLI |
-| `python -m anki_fixups --help` | Run the CLI |
-| `python -m pytest tools/anki-fixups/tests` | Test parser, dictionary lookup, label formatting, and migrations on disposable Anki collections |
+| Command                                                                            | Action                                                                                          |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `python -m pip wheel --no-deps tools/anki-fixups -w _artifacts/anki-fixups/wheels` | Build the CLI                                                                                   |
+| `python -m anki_fixups --help`                                                     | Run the CLI                                                                                     |
+| `python -m pytest tools/anki-fixups/tests`                                         | Test parser, dictionary lookup, label formatting, and migrations on disposable Anki collections |
 
 Python and TypeScript aspect tests share `tests/fixtures/ru-aspect.json`. The Category fixtures contain all distinct values from the inspected desktop vocabulary types. Integration tests export the repository's v4 templates through `src/runtime/adapter.py`, import the APKG with the official Anki library, review a legacy card, and check identities, fields, tags, scheduling, revlog, and grouped undo after migration.
 

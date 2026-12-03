@@ -137,6 +137,22 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
           </label>
         </Section>
 
+        <Section title="Controls">
+          <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[15px]">
+            <dt class="text-base-content/65">Swipe up</dt>
+            <dd>Show the answer</dd>
+            <dt class="text-base-content/65">Swipe left</dt>
+            <dd>Good</dd>
+            <dt class="text-base-content/65">Swipe right</dt>
+            <dd>Again</dd>
+            <dt class="text-base-content/65">Keyboard</dt>
+            <dd>Space shows · 1–4 answer · P plays audio</dd>
+          </dl>
+          <p class="mt-2 text-sm text-base-content/65">
+            Swipes work anywhere on the page. Hold a moment before dragging to select text.
+          </p>
+        </Section>
+
         <Section title="Appearance">
           <div class="flex items-center justify-between gap-4">
             <ThemePicker />

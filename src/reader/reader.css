@@ -42,3 +42,15 @@ html:has(.reader-page) body {
 .reader-translation {
   margin-top: 0.75rem;
 }
+
+/* Swipe hints on touch screens, keyboard hints with a mouse. */
+@media (pointer: fine) {
+  .touch-only {
+    display: none !important;
+  }
+}
+@media not (pointer: fine) {
+  .mouse-only {
+    display: none !important;
+  }
+}

@@ -25,10 +25,10 @@ import { SettingsDialog } from './Settings';
 import { listenForSwipes, type Swipe } from './swipe';
 import { removeStress, transliterate } from './text';
 
-const ratings: { rating: Rating; label: string; key: string; class: string }[] = [
-  { rating: 'again', label: 'Again', key: '1', class: 'btn-error' },
+const ratings: { rating: Rating; label: string; key: string; class: string; swipe?: string }[] = [
+  { rating: 'again', label: 'Again', key: '1', class: 'btn-error', swipe: 'lucide--arrow-right' },
   { rating: 'hard', label: 'Hard', key: '2', class: 'btn-warning' },
-  { rating: 'good', label: 'Good', key: '3', class: 'btn-success' },
+  { rating: 'good', label: 'Good', key: '3', class: 'btn-success', swipe: 'lucide--arrow-left' },
   { rating: 'easy', label: 'Easy', key: '4', class: 'btn-info' },
 ];
 
@@ -213,7 +213,12 @@ export function Reader() {
         <Show
           when={revealed()}
           fallback={
-            <button class="btn btn-primary btn-lg w-full" disabled={!sentence()} onClick={reveal}>
+            <button
+              class="btn btn-primary btn-lg w-full justify-center"
+              disabled={!sentence()}
+              onClick={reveal}
+            >
+              <span class="touch-only iconify lucide--arrow-up size-5" aria-hidden="true" />
               Show answer
             </button>
           }
@@ -222,20 +227,25 @@ export function Reader() {
             <For each={ratings}>
               {(entry) => (
                 <button
-                  class={`btn btn-lg btn-soft px-1 ${entry.class}`}
+                  class={`btn btn-lg btn-soft flex-col justify-center gap-0 px-1 ${entry.class}`}
                   aria-keyshortcuts={entry.key}
                   onClick={() => answer(entry.rating)}
                 >
                   {entry.label}
+                  <Show when={entry.swipe}>
+                    <span class="touch-only text-xs font-normal opacity-75" aria-hidden="true">
+                      swipe <span class={`iconify ${entry.swipe} size-3 align-middle`} />
+                    </span>
+                  </Show>
                 </button>
               )}
             </For>
           </div>
         </Show>
-        <p class="mt-3 text-center text-xs text-base-content/50 sm:hidden">
+        <p class="touch-only mt-3 text-center text-xs text-base-content/60">
           Swipe up to show · swipe left for Good · swipe right for Again
         </p>
-        <p class="mt-3 hidden text-center text-xs text-base-content/50 sm:block">
+        <p class="mouse-only mt-3 text-center text-xs text-base-content/50">
           Space shows the answer · 1–4 answer · P plays audio
         </p>
       </div>

@@ -32,8 +32,13 @@ html:has(.reader-page) body {
   margin-top: 0.75rem;
 }
 
-.reader-latin {
+.reader-latin,
+.reader-translation {
   color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
   font-size: 1.05rem;
   line-height: 1.4;
+}
+
+.reader-translation {
+  margin-top: 0.75rem;
 }

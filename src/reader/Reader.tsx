@@ -190,6 +190,7 @@ export function Reader() {
                   )}
                 </For>
               </div>
+              <p class="reader-translation">{current()[2]}</p>
               <button
                 class="btn btn-ghost btn-sm mt-1 px-2 text-base-content/70"
                 onClick={(event) => {
@@ -203,13 +204,6 @@ export function Reader() {
               <Show when={current()[3] & UNCERTAIN_STRESS}>
                 <p class="mt-2 text-sm text-warning">Some stress marks may be wrong.</p>
               </Show>
-              <details
-                class="mt-4 text-base-content/75"
-                onClick={(event) => event.stopPropagation()}
-              >
-                <summary class="cursor-pointer text-sm">Translation</summary>
-                <p class="mt-2">{current()[2]}</p>
-              </details>
             </Show>
           )}
         </Show>

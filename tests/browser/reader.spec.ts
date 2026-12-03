@@ -20,7 +20,7 @@ test('a new device chooses a level, reads a sentence, and keeps its progress', a
 
   await page.getByRole('button', { name: 'Show answer' }).click();
   await expect(page.locator('.reader-latin').first()).toHaveText(/[a-zščžáéíóúý]/);
-  await page.getByText('Translation').click();
+  await expect(page.locator('.reader-translation')).toHaveText(/[a-z]/i);
 
   await page.getByRole('button', { name: 'Good' }).click();
   await expect(page.getByText('1 today')).toBeVisible();
@@ -91,7 +91,7 @@ test('fits one phone screen without page scrolling', async ({ page }) => {
   await page.goto('./reader.html');
   await page.getByRole('dialog').getByRole('button', { name: 'Close settings' }).first().click();
   await page.getByRole('button', { name: 'Show answer' }).click();
-  await page.getByText('Translation').click();
+  await expect(page.locator('.reader-translation')).toHaveText(/[a-z]/i);
 
   const sizes = await page.evaluate(() => ({
     scroll: document.scrollingElement!.scrollHeight,

@@ -177,3 +177,34 @@ test('the largest fonts wrap inside the card and let it scroll on its own', asyn
   await expect(card).toHaveClass(overflows ? /reader-card-scrolls/ : /^(?!.*reader-card-scrolls)/);
   await expect(page.getByRole('button', { name: 'Again' })).toBeInViewport();
 });
+
+test('undo puts the last answered sentence back to answer again', async ({ page }) => {
+  await page.goto('./reader.html');
+  await page.getByRole('dialog').getByRole('button', { name: 'Close settings' }).first().click();
+  const undo = page.getByRole('button', { name: 'Undo last answer' });
+  await expect(undo).toBeDisabled();
+
+  const sentence = page.locator('.reader-sentence');
+  await page.getByRole('button', { name: 'Show answer' }).click();
+  const first = await sentence.textContent();
+  const level = await page.evaluate(() => localStorage.getItem('genanki-web:reader:level'));
+  await page.getByRole('button', { name: 'Good' }).click();
+  await expect(page.getByText('1 today')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Show answer' }).click();
+  await page.getByRole('button', { name: 'Easy' }).click();
+  await expect(page.getByText('2 today')).toBeVisible();
+
+  await undo.click();
+  await expect(page.getByText('1 today')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Again' })).toBeVisible();
+  await page.keyboard.press('u');
+  await expect(page.getByText('0 today')).toBeVisible();
+  expect(await sentence.textContent()).toBe(first);
+  await expect(undo).toBeDisabled();
+  expect(await page.evaluate(() => localStorage.getItem('genanki-web:reader:level'))).toBe(level);
+
+  await page.getByRole('button', { name: 'Again' }).click();
+  await expect(page.locator('.reader-feedback')).toHaveAttribute('data-rating', 'again');
+  await expect(page.getByText('1 today')).toBeVisible();
+});

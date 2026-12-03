@@ -209,7 +209,7 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
             <dt class="text-base-content/65">Swipe</dt>
             <dd>up shows · left Good · right Again</dd>
             <dt class="text-base-content/65">Keyboard</dt>
-            <dd>Space shows · 1–4 answer · P plays</dd>
+            <dd>Space shows · 1–4 answer · P plays · U undo</dd>
           </dl>
           <p class="mt-1 text-xs text-base-content/60">
             Swipes work anywhere. Hold before dragging to select text.

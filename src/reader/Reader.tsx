@@ -58,11 +58,25 @@ export function Reader() {
   let card!: HTMLElement;
   const [feedback, setFeedback] = createSignal<{ rating: Rating; id: number }>();
   let feedbackTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Answers of this visit, newest last; undo restores the state from before an answer. */
+  interface Answered {
+    sentence: Sentence;
+    score: number;
+    today: number;
+    recent: number[];
+    againQueue: { sentence: Sentence; due: number }[];
+    shown: number;
+  }
+  const [history, setHistory] = createSignal<Answered[]>([]);
+  // bumped by undo so a sentence that is still downloading does not replace the undone one
+  let generation = 0;
+  let restoring = false;
 
   async function next() {
     stopAudio();
     setRevealed(false);
     shown++;
+    const started = ++generation;
 
     const due = againQueue.findIndex((entry) => entry.due <= shown);
     if (due >= 0) {
@@ -74,7 +88,7 @@ export function Reader() {
       const level = levelOf(score());
       const sentences = await loadLevel(level);
       // the level may have changed while downloading; the newer call shows its own sentence
-      if (levelOf(score()) !== level) return;
+      if (levelOf(score()) !== level || started !== generation) return;
       setSentence(pickSentence(sentences, new Set(recent)));
       setError('');
     } catch (cause) {
@@ -101,6 +115,17 @@ export function Reader() {
     const current = sentence();
     if (!current || !revealed()) return;
 
+    setHistory([
+      ...history(),
+      {
+        sentence: current,
+        score: score(),
+        today: today(),
+        recent,
+        againQueue: [...againQueue],
+        shown,
+      },
+    ]);
     recent = remember(recent, current[0]);
     writeRecent(recent);
     if (rating === 'again') againQueue.push({ sentence: current, due: shown + AGAIN_DELAY });
@@ -109,6 +134,31 @@ export function Reader() {
     writeTodayCount(today());
     showFeedback(rating);
     void next();
+  }
+
+  /** Puts the last answered sentence back, revealed, as if it had not been answered. */
+  function undo() {
+    const last = history().at(-1);
+    if (!last) return;
+
+    setHistory(history().slice(0, -1));
+    generation++;
+    stopAudio();
+    clearTimeout(feedbackTimer);
+    setFeedback(undefined);
+
+    restoring = true;
+    setScore(last.score);
+    restoring = false;
+    setToday(last.today);
+    writeTodayCount(last.today);
+    recent = last.recent;
+    writeRecent(recent);
+    againQueue = last.againQueue;
+    shown = last.shown;
+    setSentence(last.sentence);
+    setRevealed(true);
+    setError('');
   }
 
   function showFeedback(rating: Rating) {
@@ -123,6 +173,7 @@ export function Reader() {
     on(
       () => levelOf(score()),
       () => {
+        if (restoring) return;
         againQueue = [];
         if (!revealed()) void next();
       },
@@ -131,7 +182,17 @@ export function Reader() {
   );
 
   function onKey(event: KeyboardEvent) {
-    if (settingsDialog?.open || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (settingsDialog?.open) return;
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+      event.preventDefault();
+      undo();
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key.toLowerCase() === 'u') {
+      undo();
+      return;
+    }
     if (!revealed() && (event.key === ' ' || event.key === 'Enter')) {
       event.preventDefault();
       reveal();
@@ -193,13 +254,25 @@ export function Reader() {
             <span class="text-base-content dark:text-[#fffcf0]">read</span>
           </a>
         </h1>
-        <button
-          class="btn btn-square btn-ghost justify-center"
-          aria-label="Settings"
-          onClick={() => settingsDialog?.showModal()}
-        >
-          <span class="iconify lucide--settings size-6" aria-hidden="true" />
-        </button>
+        <div class="flex shrink-0 items-center">
+          <button
+            class="btn btn-square btn-ghost justify-center disabled:bg-transparent"
+            aria-label="Undo last answer"
+            aria-keyshortcuts="U Control+Z"
+            title="Undo (U)"
+            disabled={!history().length}
+            onClick={undo}
+          >
+            <span class="iconify lucide--undo-2 size-6" aria-hidden="true" />
+          </button>
+          <button
+            class="btn btn-square btn-ghost justify-center"
+            aria-label="Settings"
+            onClick={() => settingsDialog?.showModal()}
+          >
+            <span class="iconify lucide--settings size-6" aria-hidden="true" />
+          </button>
+        </div>
       </header>
       <div class="relative mb-3 mt-1 flex h-6 shrink-0 items-center gap-3 text-sm text-base-content/70">
         <span>Level {levelOf(score())}</span>
@@ -301,7 +374,7 @@ export function Reader() {
           Swipe up to show · left for Good · right for Again
         </p>
         <p class="mouse-only mt-3 text-center text-xs text-base-content/50">
-          Space shows the answer · 1–4 answer · P plays audio
+          Space shows the answer · 1–4 answer · P plays audio · U undoes
         </p>
       </div>
 

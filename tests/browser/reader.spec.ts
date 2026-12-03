@@ -208,3 +208,58 @@ test('undo puts the last answered sentence back to answer again', async ({ page 
   await expect(page.locator('.reader-feedback')).toHaveAttribute('data-rating', 'again');
   await expect(page.getByText('1 today')).toBeVisible();
 });
+
+test('on phones the settings sheet follows a downward drag and closes past 30%', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'Desktop Firefox has no Touch constructor');
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.goto('./reader.html');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await page.waitForTimeout(400);
+
+  const drag = (distance: number, steps: number, stepMs: number) =>
+    page.evaluate(
+      async ([distance, steps, stepMs]) => {
+        const box = document.querySelector('.modal-box')!;
+        const target = box.querySelector('h2')!;
+        const rect = target.getBoundingClientRect();
+        const at = (y: number) =>
+          new Touch({ identifier: 7, target, clientX: rect.left + 10, clientY: y });
+        const y0 = rect.top + 5;
+        const fire = (type: string, touch: Touch, active: Touch[]) =>
+          target.dispatchEvent(
+            new TouchEvent(type, {
+              touches: active,
+              changedTouches: [touch],
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+        fire('touchstart', at(y0), [at(y0)]);
+        let offset = '';
+        for (let i = 1; i <= steps; i++) {
+          await new Promise((resolve) => setTimeout(resolve, stepMs));
+          const touch = at(y0 + (distance * i) / steps);
+          fire('touchmove', touch, [touch]);
+          if (i === steps) offset = (box as HTMLElement).style.transform;
+        }
+        fire('touchend', at(y0 + distance), []);
+        return offset;
+      },
+      [distance, steps, stepMs],
+    );
+
+  // a short, slow drag follows the finger and springs back
+  expect(await drag(60, 6, 40)).toBe('translateY(60px)');
+  await page.waitForTimeout(400);
+  await expect(dialog).toBeVisible();
+  expect(await page.locator('.modal-box').evaluate((box) => box.style.transform)).toBe('');
+
+  // a long drag dismisses the sheet
+  await drag(300, 10, 30);
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Show answer' })).toBeVisible();
+});

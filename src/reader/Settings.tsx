@@ -1,6 +1,7 @@
-import { For, onMount, type JSX } from 'solid-js';
+import { For, onCleanup, onMount, type JSX } from 'solid-js';
 import { ThemePicker } from '../components/ThemePicker';
 import levels from './data/levels.json';
+import { attachSheetDrag } from './sheetDrag';
 import { DEFAULT_LEVEL, MAX_LEVEL, MIN_LEVEL, levelOf, scoreForLevel } from './session';
 import {
   DEFAULT_SETTINGS,
@@ -99,11 +100,45 @@ function Section(props: { title: string; children: JSX.Element }) {
 /** Level choice and reading preferences, all stored in this browser's localStorage. */
 export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void }) {
   let dialog!: HTMLDialogElement;
+  let box!: HTMLDivElement;
+  let backdrop!: HTMLFormElement;
 
   onMount(() => {
     props.ref(dialog);
     // a new device starts by choosing a level instead of silently using the default
     if (!hadSavedLevel) dialog.showModal();
+
+    // On phones the dialog is a bottom sheet: swiping down on it or on the dimmed area drags
+    // it and dismisses it past 30% of its height or on a fast flick.
+    const bottomSheet = () => matchMedia('(max-width: 639.98px)').matches;
+    let dim = '';
+    const fade = (progress: number) => {
+      if (progress && !dim) dim = getComputedStyle(dialog).backgroundColor;
+      dialog.style.backgroundColor = progress
+        ? `color-mix(in srgb, ${dim} ${Math.round((1 - progress) * 100)}%, transparent)`
+        : '';
+      if (!progress) dim = '';
+    };
+    const options = { onDismiss: close, onProgress: fade, enabled: bottomSheet, sheet: () => box };
+    const detach = [attachSheetDrag(box, options), attachSheetDrag(backdrop, options)];
+
+    // the next opening starts from the resting position, after the closing animation
+    let reset: ReturnType<typeof setTimeout> | undefined;
+    const onClosed = () => {
+      clearTimeout(reset);
+      reset = setTimeout(() => {
+        box.style.transform = '';
+        box.style.transition = '';
+        dialog.style.backgroundColor = '';
+        dim = '';
+      }, 300);
+    };
+    dialog.addEventListener('close', onClosed);
+    onCleanup(() => {
+      clearTimeout(reset);
+      detach.forEach((stop) => stop());
+      dialog.removeEventListener('close', onClosed);
+    });
   });
 
   // closing the first-visit dialog keeps the shown level so it does not open again
@@ -121,10 +156,15 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
       onClose={() => setScore(score())}
     >
       <div
+        ref={box}
         class="modal-box max-h-[95dvh] space-y-3 bg-base-100 px-5 py-4 text-[15px] outline-none"
         tabindex="-1"
         autofocus
       >
+        <div
+          class="mx-auto -mt-1 h-1 w-10 rounded-full bg-base-content/20 sm:hidden"
+          aria-hidden="true"
+        />
         <div class="flex items-center justify-between gap-3">
           <h2 class="text-lg font-medium whitespace-nowrap">Settings</h2>
           <div class="flex items-center gap-2">
@@ -184,6 +224,7 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
             <span class="shrink-0">Voice speed</span>
             <input
               type="range"
+              data-sheet-no-drag
               class="range range-primary range-xs flex-1"
               min="0.5"
               max="1.2"
@@ -216,7 +257,7 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
           </p>
         </Section>
       </div>
-      <form method="dialog" class="modal-backdrop">
+      <form ref={backdrop} method="dialog" class="modal-backdrop">
         <button aria-label="Close settings">close</button>
       </form>
     </dialog>

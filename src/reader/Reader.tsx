@@ -259,6 +259,19 @@ export function Reader() {
     ),
   );
 
+  // turning a source on or off replaces a sentence that has not been revealed yet
+  createEffect(
+    on(
+      () => JSON.stringify(settings().sources),
+      () => {
+        againQueue = againQueue.filter((entry) => wanted(entry.sentence));
+        const current = sentence();
+        if (!revealed() || (current && !wanted(current))) void next();
+      },
+      { defer: true },
+    ),
+  );
+
   function onKey(event: KeyboardEvent) {
     if (settingsDialog?.open) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
@@ -386,6 +399,7 @@ export function Reader() {
 
       <section
         ref={card}
+        data-sentence={sentence()?.[0]}
         class="reader-card min-h-0 flex-1 overflow-y-auto rounded-box border border-base-content/10 bg-base-200/40 px-5 py-6 sm:px-7"
         onClick={reveal}
       >

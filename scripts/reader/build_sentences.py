@@ -34,6 +34,7 @@ import argparse
 import bz2
 import hashlib
 import json
+import multiprocessing
 import random
 import re
 import tarfile
@@ -434,7 +435,12 @@ def stress_all(texts: list[str], workers: int, cache_path: Path) -> list[tuple[s
     cache = read_cache(cache_path)
     missing = sorted({text for text in texts if text not in cache})
     chunks = [missing[i : i + 2000] for i in range(0, len(missing), 2000)]
-    with ProcessPoolExecutor(max_workers=workers) as pool, open(cache_path, 'a', encoding='utf8') as out:
+    # fresh worker processes: forked ones would share, and slowly copy, the parent's large memory
+    context = multiprocessing.get_context('spawn')
+    with (
+        ProcessPoolExecutor(max_workers=workers, mp_context=context) as pool,
+        open(cache_path, 'a', encoding='utf8') as out,
+    ):
         for done, (chunk, results) in enumerate(zip(chunks, pool.map(_stress_worker, chunks)), 1):
             for text, (marked, uncertain) in zip(chunk, results):
                 cache[text] = [marked, uncertain]
@@ -511,6 +517,8 @@ def main() -> None:
         print(source, {bucket: len(rows) for bucket, rows in sorted(chosen[source].items())})
 
     rows = [row for buckets in chosen.values() for bucket in buckets.values() for row in bucket]
+    # the candidate lists are no longer needed; freeing them keeps the stress workers in memory
+    del tatoeba, subtitles, web, chosen
     web_rows = [i for i, row in enumerate(rows) if row[0].startswith('w')]
     if web_rows:
         english = translate_all([rows[i][1] for i in web_rows], args.cache, 2)

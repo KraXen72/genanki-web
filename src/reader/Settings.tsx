@@ -22,7 +22,7 @@ const presetLabel = (size: number) => (size >= 1000 ? `${size / 1000}k` : String
 
 function Toggle(props: { label: string; hint: string; key: keyof ReaderSettings }) {
   return (
-    <label class="flex cursor-pointer items-center justify-between gap-4 py-1" title={props.hint}>
+    <label class="flex cursor-pointer items-center justify-between gap-4 py-0.5" title={props.hint}>
       <span>{props.label}</span>
       <input
         type="checkbox"
@@ -87,12 +87,21 @@ function FontSize(props: { label: string; key: keyof typeof FONT_SIZE_LIMITS }) 
   );
 }
 
-function Section(props: { title: string; children: JSX.Element }) {
+function Section(props: {
+  title: string;
+  note?: JSX.Element;
+  action?: JSX.Element;
+  children: JSX.Element;
+}) {
   return (
-    <section class="border-t border-base-content/10 pt-3">
-      <h3 class="mb-1.5 text-xs font-medium uppercase tracking-wide text-base-content/60">
-        {props.title}
-      </h3>
+    <section class="border-t border-base-content/10 pt-2.5">
+      <div class="mb-1.5 flex min-h-6 items-center gap-2">
+        <h3 class="text-xs font-medium uppercase tracking-wide text-base-content/60">
+          {props.title}
+        </h3>
+        <span class="whitespace-nowrap text-xs text-base-content/70">{props.note}</span>
+        <span class="ml-auto">{props.action}</span>
+      </div>
       {props.children}
     </section>
   );
@@ -172,7 +181,25 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
           </div>
         </div>
 
-        <Section title="Vocabulary">
+        <Section
+          title="Vocabulary"
+          note={
+            <span title={`Sentences aim for ${Math.round(TARGET * 100)}% understood`}>
+              ≈ {vocabularyOf(learner().theta).toLocaleString('en')} words · {learner().answers}{' '}
+              {learner().answers === 1 ? 'answer' : 'answers'}
+            </span>
+          }
+          action={
+            <button
+              class="btn btn-ghost btn-xs min-h-7 px-1.5"
+              title={`Reset to ${DEFAULT_VOCABULARY.toLocaleString('en')} words`}
+              onClick={() => setVocabulary()}
+            >
+              <span class="iconify lucide--rotate-ccw size-3.5" aria-hidden="true" />
+              Reset
+            </button>
+          }
+        >
           <div class="join w-full" role="radiogroup" aria-label="Starting vocabulary size">
             <For each={VOCABULARY_PRESETS}>
               {(size) => (
@@ -189,24 +216,17 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
               )}
             </For>
           </div>
-          <div class="mt-1.5 flex items-center justify-between gap-2">
-            <p class="text-sm text-base-content/70">
-              ≈ {vocabularyOf(learner().theta).toLocaleString('en')} words · {learner().answers}{' '}
-              {learner().answers === 1 ? 'answer' : 'answers'} · aiming for{' '}
-              {Math.round(TARGET * 100)}%
-            </p>
-            <button
-              class="btn btn-ghost btn-xs min-h-8 shrink-0 px-1.5"
-              title={`Reset to ${DEFAULT_VOCABULARY.toLocaleString('en')} words`}
-              onClick={() => setVocabulary()}
-            >
+        </Section>
+
+        <Section
+          title="Reading"
+          action={
+            <button class="btn btn-ghost btn-xs min-h-7 px-1.5" onClick={resetSettings}>
               <span class="iconify lucide--rotate-ccw size-3.5" aria-hidden="true" />
               Reset
             </button>
-          </div>
-        </Section>
-
-        <Section title="Reading">
+          }
+        >
           <Toggle
             label="Play audio on reveal"
             hint="Plays the sentence as soon as you show the answer."
@@ -242,9 +262,6 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
             <FontSize label="Text" key="textSize" />
             <FontSize label="Latin" key="latinSize" />
           </div>
-          <button class="btn btn-ghost btn-xs min-h-8 px-1.5" onClick={resetSettings}>
-            Reset reading settings
-          </button>
         </Section>
 
         <Section title="Sentences from">
@@ -252,7 +269,7 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
             <For each={Object.entries(SOURCES) as [Source, string][]}>
               {([source, label]) => (
                 <button
-                  class="btn btn-xs min-h-8 px-2.5"
+                  class="btn btn-xs min-h-7 px-2.5"
                   classList={{ 'btn-primary': settings().sources[source] }}
                   aria-pressed={settings().sources[source]}
                   onClick={() =>
@@ -269,33 +286,29 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
           <p class="mt-1 text-xs text-base-content/60">
             <a class="link" href="https://tatoeba.org" target="_blank" rel="noreferrer">
               Tatoeba
-            </a>
-            ,{' '}
+            </a>{' '}
+            ·{' '}
             <a class="link" href="https://www.opensubtitles.org" target="_blank" rel="noreferrer">
               OpenSubtitles.org
             </a>{' '}
-            via OPUS, and the{' '}
+            ·{' '}
             <a
               class="link"
               href="https://wortschatz.uni-leipzig.de"
               target="_blank"
               rel="noreferrer"
             >
-              Leipzig Corpora
+              Leipzig
             </a>{' '}
-            with machine translation.
+            (MT)
           </p>
         </Section>
 
         <Section title="Controls">
-          <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-sm">
-            <dt class="text-base-content/65">Swipe</dt>
-            <dd>up shows · left Good · right Again</dd>
-            <dt class="text-base-content/65">Keyboard</dt>
-            <dd>Space · 1–4 · P audio · U undo</dd>
-          </dl>
-          <p class="mt-1 text-xs text-base-content/60">
-            Tap a word on the back to mark it unknown. Hold before dragging to select text.
+          <p class="touch-only text-sm">Swipe up shows · left Good · right Again</p>
+          <p class="mouse-only text-sm">Space shows · 1–4 answer · P audio · U undo</p>
+          <p class="mt-0.5 text-xs text-base-content/60">
+            Tap a word on the back to mark it unknown; hold to select text.
           </p>
         </Section>
       </div>

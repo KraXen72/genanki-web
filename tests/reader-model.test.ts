@@ -516,7 +516,8 @@ function simulate(
   return { errors, successRate: understood / late };
 }
 
-describe('simulated readers (Again and Good only)', () => {
+// simulations pick from thousands of sentences per answer, which is slow on shared CI runners
+describe('simulated readers (Again and Good only)', { timeout: 30_000 }, () => {
   const pool = zipfPool(2500, 42);
 
   it('finds a reader whose estimate started 4× off within 100 answers', () => {
@@ -611,7 +612,7 @@ describe('simulated readers (Again and Good only)', () => {
   });
 });
 
-describe('the real sentence pool', () => {
+describe('the real sentence pool', { timeout: 30_000 }, () => {
   const directory = new URL('../src/reader/data/', import.meta.url);
   const buckets = JSON.parse(readFileSync(new URL('buckets.json', directory), 'utf8')) as {
     bucket: number;

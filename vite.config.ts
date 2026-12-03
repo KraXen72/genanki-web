@@ -52,6 +52,6 @@ export default defineConfig({
   server: { port: 3000 },
   build: {
     target: 'esnext',
-    rollupOptions: { input: { app: 'index.html', docs: 'docs.html' } },
+    rollupOptions: { input: { app: 'index.html', docs: 'docs.html', reader: 'reader.html' } },
   },
 });

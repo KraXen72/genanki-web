@@ -43,6 +43,19 @@ Vite compiles the repository-authored MDX with `@mdx-js/rollup`; `remark-gfm` ha
 
 Install the recommended MDX extension in VS Code for syntax highlighting and language support.
 
+## Sentence reader
+
+`reader.html` shows one Russian sentence at a time. The front has no stress marks; the back adds stress marks, a Czech/Slovak-style scientific transliteration (`iuliia`, with `ch` and `jo`), audio, and a collapsed English translation. **Again**, **Hard**, **Good**, and **Easy** move a level score instead of scheduling the sentence. The level holds at about 85% **Good** answers, rises after about 17 in a row, and drops after about three **Again** answers, which also show the sentence again five sentences later. On touch screens, swipe up anywhere to show the answer, left for **Good**, and right for **Again**. The level, recently seen sentence IDs, the daily count, and reading settings are stored in `localStorage` under `genanki-web:reader:`. A browser without a saved level opens the settings to choose one.
+
+Sentences come from [Tatoeba](https://tatoeba.org) (CC BY 2.0 FR): native-speaker Russian sentences of 4–14 words with an English translation. Audio streams from `audio.tatoeba.org` when a sentence has a recording and falls back to the browser's Russian voice; recordings are never bundled.
+
+```sh
+pip install pymorphy3 wordfreq ruaccent zstandard
+python scripts/reader/build_sentences.py   # downloads Tatoeba exports into .cache/tatoeba
+```
+
+The script removes near-duplicates and caps Tom/Mary sentences at 4% per level. It levels each sentence by the `wordfreq` rank of its rarest lemmatized word (names excluded), adds stress with `ruaccent`, and flags sentences whose stress marks contradict the ru-stress dictionary. It writes `src/reader/data/level-1.json` to `level-7.json` and `levels.json`; commit them. Production builds cache the level files like the dictionaries.
+
 ## Russian dictionary data
 
 | Command | Output |

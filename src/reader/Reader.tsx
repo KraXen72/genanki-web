@@ -229,7 +229,7 @@ export function Reader() {
     const rect = element.getBoundingClientRect();
     const position = menuPosition(
       rect,
-      { width: 132, height: 44 },
+      { width: 148, height: 50 },
       { width: window.innerWidth, height: window.innerHeight },
     );
     setMenu({ word, ...position });
@@ -549,7 +549,7 @@ export function Reader() {
             role="menu"
           >
             <button
-              class="btn btn-sm btn-ghost justify-start"
+              class="btn btn-ghost h-10 min-h-10 justify-start px-3 text-base"
               role="menuitem"
               onClick={() => toggleMark(open.word)}
             >

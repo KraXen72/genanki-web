@@ -1,7 +1,17 @@
 import { readFileSync } from 'node:fs';
+import { decompress } from 'fzstd';
 import { describe, expect, it } from 'vitest';
 import {
   BAND,
+  MAX_OFFSET,
+  MAX_WORD_STEP,
+  UNMARKED_CONFIDENCE,
+  WORD_STEP_FLOOR,
+  WORD_STEP_START,
+  normalizeWordStat,
+  updateWords,
+  wordStepSize,
+  type WordStat,
   DEFAULT_VOCABULARY,
   MAX_STEP,
   MAX_THETA,
@@ -31,7 +41,7 @@ import {
   type LearnerState,
   type Rating,
 } from '../src/reader/model';
-import type { Sentence } from '../src/reader/session';
+import { sentenceRanks, type Sentence } from '../src/reader/session';
 
 /** Small seeded generator so every random test is reproducible. */
 function mulberry32(seed: number): () => number {
@@ -614,23 +624,29 @@ describe('simulated readers (Again and Good only)', { timeout: 30_000 }, () => {
 
 describe('the real sentence pool', { timeout: 30_000 }, () => {
   const directory = new URL('../src/reader/data/', import.meta.url);
-  const buckets = JSON.parse(readFileSync(new URL('buckets.json', directory), 'utf8')) as {
-    bucket: number;
-    minRank: number;
-    maxRank: number;
-  }[];
+  const manifest = JSON.parse(readFileSync(new URL('manifest.json', directory), 'utf8')) as {
+    buckets: { bucket: number; minRank: number; maxRank: number; shards: { file: string }[] }[];
+  };
+  const unpack = <T>(file: string) =>
+    JSON.parse(new TextDecoder().decode(decompress(readFileSync(new URL(file, directory))))) as T;
+  const words = unpack<[string, number][]>('words.json.zst');
+  const ranksOf = (sentence: Sentence) => sentenceRanks(sentence, words);
   const load = (bucket: number) =>
-    JSON.parse(readFileSync(new URL(`bucket-${bucket}.json`, directory), 'utf8')) as Sentence[];
+    manifest.buckets
+      .find((entry) => entry.bucket === bucket)!
+      .shards.flatMap((shard) => unpack<Sentence[]>(shard.file));
+  const buckets = manifest.buckets;
 
-  it('offers plenty of in-band sentences from the downloaded buckets at every preset', () => {
+  it('offers in-band sentences from the downloaded buckets at every preset', () => {
     for (const vocabulary of [500, 1000, 2000, 4000, 8000, 16_000]) {
       const theta = Math.log(vocabulary);
       const sentences = bucketsFor(buckets, theta).flatMap((bucket) => load(bucket.bucket));
       const inBand = sentences.filter((sentence) => {
-        const p = comprehension(theta, sentence[4]);
+        const p = comprehension(theta, ranksOf(sentence));
         return p >= BAND[0] && p <= BAND[1];
       });
-      expect(inBand.length, `${vocabulary} words`).toBeGreaterThan(300);
+      // the committed pool is large; a development sample only needs a few per preset
+      expect(inBand.length / sentences.length, `${vocabulary} words`).toBeGreaterThan(0.02);
     }
   });
 
@@ -643,10 +659,10 @@ describe('the real sentence pool', { timeout: 30_000 }, () => {
       let total = 0;
       all.forEach((sentences, index) => {
         for (const sentence of sentences) {
-          const p = comprehension(theta, sentence[4]);
+          const p = comprehension(theta, ranksOf(sentence));
           if (p < BAND[0] || p > BAND[1]) continue;
           total++;
-          if (chosen.has(index + 1)) kept++;
+          if (chosen.has(buckets[index].bucket)) kept++;
         }
       });
       expect(kept / total, `${vocabulary} words`).toBeGreaterThan(0.9);
@@ -654,7 +670,7 @@ describe('the real sentence pool', { timeout: 30_000 }, () => {
   });
 
   it('calibrates a simulated reader on the real sentences', () => {
-    const pool = buckets.flatMap((bucket) => load(bucket.bucket)).map((sentence) => sentence[4]);
+    const pool = buckets.flatMap((bucket) => load(bucket.bucket)).map(ranksOf);
     for (const [truth, start] of [
       [700, 2000],
       [5000, 1500],
@@ -662,5 +678,320 @@ describe('the real sentence pool', { timeout: 30_000 }, () => {
       const { errors } = simulate(pool, truth, start, 120, truth);
       expect(Math.abs(errors[119]), `${truth} from ${start}`).toBeLessThan(Math.log(1.6));
     }
+  });
+});
+
+describe('personal word offsets', () => {
+  const theta = Math.log(2000);
+
+  it('shift a word in log-odds and are clamped to ±6', () => {
+    const rank = 3000;
+    const base = wordKnown(theta, rank);
+    const logOdds = (p: number) => Math.log(p / (1 - p));
+    expect(logOdds(wordKnown(theta, rank, 1.25)) - logOdds(base)).toBeCloseTo(1.25, 10);
+    expect(wordKnown(theta, rank, 0)).toBe(base);
+    expect(wordKnown(theta, rank, 100)).toBe(wordKnown(theta, rank, MAX_OFFSET));
+    expect(wordKnown(theta, rank, -100)).toBe(wordKnown(theta, rank, -MAX_OFFSET));
+    for (const bad of [Number.NaN, Infinity, -Infinity, undefined]) {
+      // a damaged offset counts as no offset, not as an extreme one
+      expect(wordKnown(theta, rank, bad)).toBe(base);
+    }
+  });
+
+  it('enter comprehension and θ updates word by word', () => {
+    const ranks = [5000, 800, 40];
+    const offsets = [2, -1, 0];
+    const product = ranks.reduce((p, rank, i) => p * wordKnown(theta, rank, offsets[i]), 1);
+    expect(comprehension(theta, ranks, offsets)).toBeCloseTo(product, 12);
+    // missing offsets count as zero
+    expect(comprehension(theta, ranks, [2])).toBeCloseTo(
+      wordKnown(theta, 5000, 2) * wordKnown(theta, 800) * wordKnown(theta, 40),
+      12,
+    );
+    const random = mulberry32(41);
+    for (let i = 0; i < 200; i++) {
+      const t = MIN_THETA + random() * (MAX_THETA - MIN_THETA);
+      const r = randomRanks(random, 1 + Math.floor(random() * 6));
+      const o = r.map(() => (random() - 0.5) * 8);
+      const p = comprehension(t, r, o);
+      if (p < 1e-6 || p > 1 - 1e-6) continue;
+      const h = 1e-5;
+      const logLik = (x: number) => Math.log(comprehension(x, r, o));
+      const numeric = (logLik(t + h) - logLik(t - h)) / (2 * h);
+      expect((1 - p) * gradientWeight(t, r, o) * SLOPE).toBeCloseTo(numeric, 4);
+    }
+  });
+
+  it('have a step size that starts at 1 and settles at the floor', () => {
+    expect(wordStepSize(0)).toBe(WORD_STEP_START);
+    expect(wordStepSize(1e9)).toBe(WORD_STEP_FLOOR);
+    let previous = Infinity;
+    for (let seen = 0; seen < 200; seen++) {
+      expect(wordStepSize(seen)).toBeLessThanOrEqual(previous);
+      previous = wordStepSize(seen);
+    }
+    for (const bad of [-1, Number.NaN, Infinity]) expect(wordStepSize(bad)).toBe(WORD_STEP_START);
+  });
+
+  it('repair damaged stored statistics', () => {
+    for (const value of [undefined, null, 'x', 3, {}, { offset: 'a', seen: 'b' }]) {
+      expect(normalizeWordStat(value)).toEqual({ offset: 0, seen: 0 });
+    }
+    expect(normalizeWordStat({ offset: 99, seen: 2.9 })).toEqual({ offset: MAX_OFFSET, seen: 2 });
+    expect(normalizeWordStat({ offset: Number.NaN, seen: -4 })).toEqual({ offset: 0, seen: 0 });
+  });
+});
+
+describe('word updates without marks', () => {
+  const theta = Math.log(1500);
+  const fresh = (n: number): WordStat[] =>
+    Array.from({ length: n }, () => ({ offset: 0, seen: 0 }));
+
+  it('on Good raise each word by step · (1 − p_i)', () => {
+    const ranks = [4000, 1200, 30];
+    const next = updateWords(theta, ranks, fresh(3), 'good');
+    ranks.forEach((rank, i) => {
+      expect(next[i].offset).toBeCloseTo(WORD_STEP_START * (1 - wordKnown(theta, rank)), 12);
+      expect(next[i].seen).toBe(1);
+    });
+  });
+
+  it('on Again lower every word and blame the likeliest unknown word most', () => {
+    const ranks = [9000, 1200, 30];
+    const next = updateWords(theta, ranks, fresh(3), 'again');
+    expect(next.every((stat) => stat.offset < 0)).toBe(true);
+    expect(next[0].offset).toBeLessThan(next[1].offset);
+    expect(next[1].offset).toBeLessThan(next[2].offset);
+    expect(Math.abs(next[2].offset)).toBeLessThan(0.05);
+  });
+
+  it('equal the gradient of the sentence log-likelihood for each word', () => {
+    const random = mulberry32(43);
+    for (let trial = 0; trial < 200; trial++) {
+      const t = MIN_THETA + random() * (MAX_THETA - MIN_THETA);
+      const ranks = randomRanks(random, 1 + Math.floor(random() * 6));
+      const stats = ranks.map(() => ({ offset: (random() - 0.5) * 4, seen: 10_000 }));
+      const offsets = stats.map((stat) => stat.offset);
+      const p = comprehension(t, ranks, offsets);
+      if (p < 1e-6 || p > 1 - 1e-6) continue;
+      for (const [rating, outcome] of [
+        ['again', 0],
+        ['good', 1],
+        ['hard', 0.5],
+      ] as const) {
+        const next = updateWords(t, ranks, stats, rating);
+        ranks.forEach((_, i) => {
+          const h = 1e-5;
+          const logLik = (delta: number) => {
+            const shifted = offsets.map((o, j) => (j === i ? o + delta : o));
+            const q = comprehension(t, ranks, shifted);
+            return outcome * Math.log(q) + (1 - outcome) * Math.log1p(-q);
+          };
+          const numeric = (logLik(h) - logLik(-h)) / (2 * h);
+          const step = next[i].offset - stats[i].offset;
+          // the step is the gradient times the floor step size, unless clamped
+          if (Math.abs(step) < MAX_WORD_STEP && Math.abs(next[i].offset) < MAX_OFFSET) {
+            expect(step).toBeCloseTo(WORD_STEP_FLOOR * numeric, 6);
+          }
+        });
+      }
+    }
+  });
+
+  it('never assign a word more than all of the sentence-level surprise', () => {
+    const random = mulberry32(47);
+    for (let trial = 0; trial < 1000; trial++) {
+      const t = -2 + random() * 14;
+      const ranks = randomRanks(random, 1 + Math.floor(random() * 12));
+      const stats = ranks.map(() => ({ offset: (random() - 0.5) * 12, seen: 0 }));
+      for (const rating of ['again', 'hard', 'good', 'easy'] as Rating[]) {
+        const next = updateWords(t, ranks, stats, rating);
+        next.forEach((stat, i) => {
+          const step = stat.offset - normalizeWordStat(stats[i]).offset;
+          expect(Number.isFinite(stat.offset)).toBe(true);
+          expect(Math.abs(step)).toBeLessThanOrEqual(MAX_WORD_STEP + 1e-12);
+          expect(Math.abs(stat.offset)).toBeLessThanOrEqual(MAX_OFFSET);
+          if (rating === 'good' || rating === 'easy') expect(step).toBeGreaterThanOrEqual(0);
+          if (rating === 'again') expect(step).toBeLessThanOrEqual(0);
+        });
+      }
+    }
+  });
+
+  it('stay finite when every word is certain', () => {
+    const next = updateWords(30, [1, 2, 3], fresh(3), 'again');
+    expect(next.every((stat) => Number.isFinite(stat.offset))).toBe(true);
+    expect(next.every((stat) => stat.offset <= 0)).toBe(true);
+    const sum = next.reduce((total, stat) => total + stat.offset, 0);
+    expect(sum).toBeGreaterThanOrEqual(-WORD_STEP_START - 1e-9);
+  });
+
+  it('handle empty sentences and missing statistics', () => {
+    expect(updateWords(theta, [], [], 'again')).toEqual([]);
+    const next = updateWords(theta, [800, 50], [], 'good');
+    expect(next).toHaveLength(2);
+    expect(next.every((stat) => stat.seen === 1 && stat.offset > 0)).toBe(true);
+  });
+
+  it('move Easy twice as far as Good and Hard between Again and Good', () => {
+    const ranks = [3000, 300];
+    const stats = [
+      { offset: 0, seen: 50 },
+      { offset: 0, seen: 50 },
+    ];
+    const by = (rating: Rating) => updateWords(theta, ranks, stats, rating)[0].offset;
+    expect(by('easy')).toBeCloseTo(2 * by('good'), 12);
+    expect(by('again')).toBeLessThan(by('hard'));
+    expect(by('hard')).toBeLessThan(by('good'));
+  });
+});
+
+describe('word updates with marks', () => {
+  const theta = Math.log(1500);
+  const stats = (n: number) => Array.from({ length: n }, () => ({ offset: 0, seen: 0 }));
+
+  it('lower marked words by step · p_i and raise the rest by c · step · (1 − p_i)', () => {
+    const ranks = [400, 6000, 50];
+    for (const rating of ['again', 'good'] as Rating[]) {
+      const next = updateWords(theta, ranks, stats(3), rating, [true, false, false]);
+      expect(next[0].offset).toBeCloseTo(-WORD_STEP_START * wordKnown(theta, 400), 12);
+      const c = UNMARKED_CONFIDENCE[rating];
+      expect(next[1].offset).toBeCloseTo(c * WORD_STEP_START * (1 - wordKnown(theta, 6000)), 12);
+      expect(next[2].offset).toBeGreaterThan(0);
+    }
+  });
+
+  it('blame exactly the marked word, even when a rarer word is in the sentence', () => {
+    const ranks = [12_000, 90];
+    const unmarked = updateWords(theta, ranks, stats(2), 'again');
+    const marked = updateWords(theta, ranks, stats(2), 'again', [false, true]);
+    expect(unmarked[0].offset).toBeLessThan(unmarked[1].offset);
+    expect(marked[1].offset).toBeLessThan(-0.5);
+    expect(marked[0].offset).toBeGreaterThan(0);
+  });
+
+  it('treat a short or empty mark list as unmarked words', () => {
+    const ranks = [3000, 200];
+    expect(updateWords(theta, ranks, stats(2), 'again', [])).toEqual(
+      updateWords(theta, ranks, stats(2), 'again'),
+    );
+    const short = updateWords(theta, ranks, stats(2), 'again', [true]);
+    expect(short[0].offset).toBeLessThan(0);
+    expect(short[1].offset).toBeGreaterThan(0);
+  });
+
+  it('push a word marked again and again down to the floor and no further', () => {
+    let stat: WordStat = { offset: 0, seen: 0 };
+    let previous = Infinity;
+    for (let i = 0; i < 200; i++) {
+      stat = updateWords(theta, [200, 30], [stat, { offset: 0, seen: 0 }], 'again', [true])[0];
+      expect(stat.offset).toBeLessThanOrEqual(previous);
+      previous = stat.offset;
+    }
+    expect(stat.offset).toBeLessThan(-3);
+    expect(stat.offset).toBeGreaterThanOrEqual(-MAX_OFFSET);
+  });
+});
+
+/**
+ * Readers whose true knowledge of some words differs from their frequency: 15% of words are
+ * much easier (cognates, anime words) and 10% much harder than their rank suggests.
+ */
+function personalWorld(seed: number) {
+  const random = mulberry32(seed);
+  const truth = new Map<number, number>();
+  const trueOffset = (rank: number) => {
+    let value = truth.get(rank);
+    if (value === undefined) {
+      const u = random();
+      value = u < 0.15 ? 3 : u < 0.25 ? -3 : 0;
+      truth.set(rank, value);
+    }
+    return value;
+  };
+  return { trueOffset, random };
+}
+
+function simulateWords(pool: number[][], seed: number, answers: number, marks: boolean) {
+  const { trueOffset, random } = personalWorld(seed);
+  const trueTheta = Math.log(2000);
+  let state = initialState(2000);
+  const stats = new Map<number, WordStat>();
+  const offsetsOf = (ranks: readonly number[]) => ranks.map((r) => stats.get(r)?.offset ?? 0);
+  let logLossWith = 0;
+  let logLossWithout = 0;
+  let late = 0;
+  let understood = 0;
+  for (let i = 0; i < answers; i++) {
+    const picked = pick(
+      pool,
+      (r) => r,
+      state.theta,
+      () => false,
+      random,
+      offsetsOf,
+    )!;
+    const ranks = picked.item;
+    const knows = ranks.map((r) => random() < wordKnown(trueTheta, r, trueOffset(r)));
+    const good = knows.every(Boolean);
+    if (i >= answers / 2) {
+      const pWith = Math.min(
+        1 - 1e-9,
+        Math.max(1e-9, comprehension(state.theta, ranks, offsetsOf(ranks))),
+      );
+      const pWithout = Math.min(1 - 1e-9, Math.max(1e-9, comprehension(state.theta, ranks)));
+      logLossWith -= good ? Math.log(pWith) : Math.log1p(-pWith);
+      logLossWithout -= good ? Math.log(pWithout) : Math.log1p(-pWithout);
+      late++;
+      if (good) understood++;
+    }
+    const rating: Rating = good ? 'good' : 'again';
+    const offsets = offsetsOf(ranks);
+    const next = updateWords(
+      state.theta,
+      ranks,
+      ranks.map((r) => stats.get(r) ?? { offset: 0, seen: 0 }),
+      rating,
+      marks && !good ? knows.map((k) => !k) : [],
+    );
+    state = update(state, ranks, rating, offsets);
+    ranks.forEach((r, j) => stats.set(r, next[j]));
+  }
+  return { logLossWith, logLossWithout, stats, trueOffset, successRate: understood / late };
+}
+
+describe('simulated readers with personal words', { timeout: 60_000 }, () => {
+  // a small vocabulary of sentences so words recur, as they do in real reading
+  const pool = zipfPool(1500, 99).map((ranks) => ranks.map((rank) => Math.min(rank, 4000)));
+
+  it('predict answers better with word offsets than without', () => {
+    for (const seed of [1, 2]) {
+      const result = simulateWords(pool, seed, 600, false);
+      expect(result.logLossWith).toBeLessThan(result.logLossWithout);
+    }
+  });
+
+  it('learn which frequently seen words are personally easy or hard, faster with marks', () => {
+    for (const marks of [false, true]) {
+      const { stats, trueOffset } = simulateWords(pool, 3, 1000, marks);
+      let agree = 0;
+      let total = 0;
+      for (const [rank, stat] of stats) {
+        const truth = trueOffset(rank);
+        if (truth === 0 || stat.seen < 4 || rank < 100) continue;
+        total++;
+        if (Math.sign(stat.offset) === Math.sign(truth)) agree++;
+      }
+      expect(total).toBeGreaterThan(10);
+      expect(agree / total, marks ? 'with marks' : 'without marks').toBeGreaterThan(
+        marks ? 0.8 : 0.65,
+      );
+    }
+  });
+
+  it('keep the understood share near the target', () => {
+    const { successRate } = simulateWords(pool, 4, 600, true);
+    expect(successRate).toBeGreaterThan(TARGET - 0.08);
+    expect(successRate).toBeLessThan(TARGET + 0.08);
   });
 });

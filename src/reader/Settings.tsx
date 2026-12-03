@@ -1,6 +1,7 @@
 import { For, onCleanup, onMount, type JSX } from 'solid-js';
 import { ThemePicker } from '../components/ThemePicker';
 import { DEFAULT_VOCABULARY, TARGET, nearestPreset, vocabularyOf } from './model';
+import { SOURCES, type Source } from './session';
 import { attachSheetDrag } from './sheetDrag';
 import {
   DEFAULT_SETTINGS,
@@ -246,6 +247,46 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
           </button>
         </Section>
 
+        <Section title="Sentences from">
+          <div class="flex flex-wrap gap-1.5" role="group" aria-label="Sentence sources">
+            <For each={Object.entries(SOURCES) as [Source, string][]}>
+              {([source, label]) => (
+                <button
+                  class="btn btn-xs min-h-8 px-2.5"
+                  classList={{ 'btn-primary': settings().sources[source] }}
+                  aria-pressed={settings().sources[source]}
+                  onClick={() =>
+                    updateSettings({
+                      sources: { ...settings().sources, [source]: !settings().sources[source] },
+                    })
+                  }
+                >
+                  {label}
+                </button>
+              )}
+            </For>
+          </div>
+          <p class="mt-1 text-xs text-base-content/60">
+            <a class="link" href="https://tatoeba.org" target="_blank" rel="noreferrer">
+              Tatoeba
+            </a>
+            ,{' '}
+            <a class="link" href="https://www.opensubtitles.org" target="_blank" rel="noreferrer">
+              OpenSubtitles.org
+            </a>{' '}
+            via OPUS, and the{' '}
+            <a
+              class="link"
+              href="https://wortschatz.uni-leipzig.de"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Leipzig Corpora
+            </a>{' '}
+            with machine translation.
+          </p>
+        </Section>
+
         <Section title="Controls">
           <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-sm">
             <dt class="text-base-content/65">Swipe</dt>
@@ -253,7 +294,9 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
             <dt class="text-base-content/65">Keyboard</dt>
             <dd>Space · 1–4 · P audio · U undo</dd>
           </dl>
-          <p class="mt-1 text-xs text-base-content/60">Hold before dragging to select text.</p>
+          <p class="mt-1 text-xs text-base-content/60">
+            Tap a word on the back to mark it unknown. Hold before dragging to select text.
+          </p>
         </Section>
       </div>
       <form ref={backdrop} method="dialog" class="modal-backdrop">

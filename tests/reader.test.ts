@@ -1,6 +1,15 @@
 import { readFileSync, readdirSync } from 'node:fs';
+import { decompress } from 'fzstd';
 import { describe, expect, it } from 'vitest';
-import { remember, type Sentence } from '../src/reader/session';
+import {
+  WORD,
+  sentenceRanks,
+  sentenceWords,
+  sourceOf,
+  tatoebaId,
+  type Sentence,
+  type Word,
+} from '../src/reader/session';
 import { removeStress, transliterate } from '../src/reader/text';
 
 describe('reader text', () => {
@@ -15,56 +24,111 @@ describe('reader text', () => {
   });
 });
 
-describe('reader recent list', () => {
-  it('keeps the recent list bounded and moves repeats to the end', () => {
-    expect(remember([1, 2, 3], 2, 3)).toEqual([1, 3, 2]);
-    expect(remember([1, 2, 3], 4, 3)).toEqual([2, 3, 4]);
-    expect(remember([], 9, 3)).toEqual([9]);
-    expect(remember([1, 2, 3], 1, 1)).toEqual([1]);
+describe('reader sentences', () => {
+  const sentence: Sentence = [
+    't123',
+    'Я зна́ю, что Ма́ша зна́ет.',
+    'I know that Masha knows.',
+    1,
+    [0, 1, 2, -1, 1],
+  ];
+  const words: Word[] = [
+    ['я', 7],
+    ['знать', 50],
+    ['что', 9],
+  ];
+
+  it('lists distinct words in order and maps them to ranks', () => {
+    expect(sentenceWords(sentence)).toEqual([0, 1, 2]);
+    expect(sentenceRanks(sentence, words)).toEqual([7, 50, 9]);
+    // unknown indices count as the most common word rather than breaking the model
+    expect(sentenceRanks(['t1', 'Да.', 'Yes.', 0, [5]], words)).toEqual([1]);
+    expect(sentenceWords(['t1', 'Том!', 'Tom!', 0, [-1]])).toEqual([]);
+  });
+
+  it('reads the source and Tatoeba number from the id', () => {
+    expect(sourceOf(sentence)).toBe('t');
+    expect(tatoebaId(sentence)).toBe(123);
+    expect(sourceOf(['s1x9', '', '', 0, []])).toBe('s');
+    expect(tatoebaId(['s1x9', '', '', 0, []])).toBeUndefined();
+    expect(sourceOf(['wzz', '', '', 0, []])).toBe('w');
+    expect(tatoebaId(['tabc', '', '', 0, []])).toBeUndefined();
   });
 });
 
 describe('reader data', () => {
   const directory = new URL('../src/reader/data/', import.meta.url);
-  const buckets = JSON.parse(readFileSync(new URL('buckets.json', directory), 'utf8')) as {
-    bucket: number;
-    minRank: number;
-    maxRank: number;
-    sentences: number;
-  }[];
+  const unpack = <T>(file: string) =>
+    JSON.parse(new TextDecoder().decode(decompress(readFileSync(new URL(file, directory))))) as T;
+  const manifest = JSON.parse(readFileSync(new URL('manifest.json', directory), 'utf8')) as {
+    words: number;
+    buckets: {
+      bucket: number;
+      minRank: number;
+      maxRank: number;
+      sentences: number;
+      shards: { file: string; sentences: number }[];
+    }[];
+    sources: Record<string, number>;
+  };
+  const words = unpack<Word[]>('words.json.zst');
 
-  it('lists contiguous, ascending buckets that all have a file', () => {
-    expect(buckets.length).toBeGreaterThan(3);
-    expect(buckets[0].minRank).toBe(1);
-    buckets.forEach((bucket, index) => {
+  it('lists contiguous buckets whose shard files all exist, and nothing else', () => {
+    expect(manifest.buckets.length).toBeGreaterThan(3);
+    expect(manifest.buckets[0].minRank).toBe(1);
+    const files = new Set(readdirSync(directory).filter((name) => name.endsWith('.json.zst')));
+    const listed = new Set(['words.json.zst']);
+    manifest.buckets.forEach((bucket, index) => {
       expect(bucket.bucket).toBe(index + 1);
-      expect(bucket.maxRank).toBeGreaterThanOrEqual(bucket.minRank);
-      if (index > 0) expect(bucket.minRank).toBe(buckets[index - 1].maxRank + 1);
+      if (index > 0) expect(bucket.minRank).toBe(manifest.buckets[index - 1].maxRank + 1);
+      expect(bucket.shards.reduce((sum, shard) => sum + shard.sentences, 0)).toBe(bucket.sentences);
+      for (const shard of bucket.shards) listed.add(shard.file);
     });
-    const files = readdirSync(directory).filter((name) => /^bucket-\d+\.json$/.test(name));
-    expect(files.length).toBe(buckets.length);
+    expect([...files].sort()).toEqual([...listed].sort());
+    expect(words.length).toBe(manifest.words);
   });
 
-  it('stores well-formed sentences whose rarest word fits their bucket', () => {
-    const ids = new Set<number>();
-    for (const bucket of buckets) {
-      const file = new URL(`bucket-${bucket.bucket}.json`, directory);
-      const rows = JSON.parse(readFileSync(file, 'utf8')) as Sentence[];
-      expect(rows.length).toBe(bucket.sentences);
-      expect(rows.length).toBeGreaterThan(1000);
-      for (const [id, russian, english, flags, ranks] of rows) {
-        expect(ids.has(id)).toBe(false);
-        ids.add(id);
-        expect(russian).toMatch(/[а-яё]/i);
-        expect(english.length).toBeGreaterThan(0);
-        expect(flags & ~3).toBe(0);
-        expect(ranks.length).toBeGreaterThan(0);
-        expect(ranks.every((rank) => Number.isInteger(rank) && rank >= 1)).toBe(true);
-        expect([...ranks].sort((a, b) => b - a)).toEqual(ranks);
-        expect(ranks[0]).toBeGreaterThanOrEqual(bucket.minRank);
-        expect(ranks[0]).toBeLessThanOrEqual(bucket.maxRank);
+  it('has a word table sorted by rank with unique lemmas', () => {
+    const lemmas = new Set<string>();
+    words.forEach(([lemma, rank], index) => {
+      expect(lemma).toMatch(/^[а-я-]+$/);
+      expect(lemmas.has(lemma)).toBe(false);
+      lemmas.add(lemma);
+      expect(Number.isInteger(rank) && rank >= 1).toBe(true);
+      if (index > 0) expect(rank).toBeGreaterThanOrEqual(words[index - 1][1]);
+    });
+  });
+
+  it('stores well-formed sentences whose words line up with their tokens', () => {
+    const ids = new Set<string>();
+    const sources: Record<string, number> = {};
+    for (const bucket of manifest.buckets) {
+      for (const shard of bucket.shards) {
+        const rows = unpack<Sentence[]>(shard.file);
+        expect(rows.length).toBe(shard.sentences);
+        for (const row of rows) {
+          const [id, russian, english, flags, entries] = row;
+          expect(id).toMatch(/^(t\d+|[sw][0-9a-z]+)$/);
+          expect(ids.has(id)).toBe(false);
+          ids.add(id);
+          sources[id[0]] = (sources[id[0]] ?? 0) + 1;
+          expect(russian).toMatch(/[а-яё]/i);
+          expect(english.trim().length).toBeGreaterThan(0);
+          expect(flags & ~7).toBe(0);
+          if (flags & 4) expect(id[0]).toBe('w');
+          if (flags & 1) expect(id[0]).toBe('t');
+          expect(entries.length).toBe(russian.match(WORD)?.length ?? 0);
+          expect(
+            entries.every((entry) => entry === -1 || (entry >= 0 && entry < words.length)),
+          ).toBe(true);
+          const ranks = sentenceRanks(row, words);
+          expect(ranks.length).toBeGreaterThan(0);
+          expect(Math.max(...ranks)).toBeGreaterThanOrEqual(bucket.minRank);
+          expect(Math.max(...ranks)).toBeLessThanOrEqual(bucket.maxRank);
+        }
       }
     }
+    expect(sources).toEqual(manifest.sources);
   });
 });
 

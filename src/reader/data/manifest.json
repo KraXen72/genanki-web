@@ -1,0 +1,94 @@
+{
+ "words": 1736,
+ "buckets": [
+  {
+   "bucket": 1,
+   "minRank": 1,
+   "maxRank": 500,
+   "sentences": 368,
+   "shards": [
+    {
+     "file": "b1-1.json.zst",
+     "sentences": 368
+    }
+   ]
+  },
+  {
+   "bucket": 2,
+   "minRank": 501,
+   "maxRank": 1000,
+   "sentences": 260,
+   "shards": [
+    {
+     "file": "b2-1.json.zst",
+     "sentences": 260
+    }
+   ]
+  },
+  {
+   "bucket": 3,
+   "minRank": 1001,
+   "maxRank": 2000,
+   "sentences": 297,
+   "shards": [
+    {
+     "file": "b3-1.json.zst",
+     "sentences": 297
+    }
+   ]
+  },
+  {
+   "bucket": 4,
+   "minRank": 2001,
+   "maxRank": 3500,
+   "sentences": 268,
+   "shards": [
+    {
+     "file": "b4-1.json.zst",
+     "sentences": 268
+    }
+   ]
+  },
+  {
+   "bucket": 5,
+   "minRank": 3501,
+   "maxRank": 6000,
+   "sentences": 284,
+   "shards": [
+    {
+     "file": "b5-1.json.zst",
+     "sentences": 284
+    }
+   ]
+  },
+  {
+   "bucket": 6,
+   "minRank": 6001,
+   "maxRank": 10000,
+   "sentences": 245,
+   "shards": [
+    {
+     "file": "b6-1.json.zst",
+     "sentences": 245
+    }
+   ]
+  },
+  {
+   "bucket": 7,
+   "minRank": 10001,
+   "maxRank": 20000,
+   "sentences": 266,
+   "shards": [
+    {
+     "file": "b7-1.json.zst",
+     "sentences": 266
+    }
+   ]
+  }
+ ],
+ "sources": {
+  "s": 798,
+  "t": 896,
+  "w": 294
+ }
+}

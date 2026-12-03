@@ -1,28 +1,32 @@
 import { For, Show, createEffect, createSignal, on, onCleanup, onMount } from 'solid-js';
 import { playSentence, stopAudio } from './audio';
-import { BUCKETS, loadBucket } from './data';
-import { bucketsFor, pick, update, vocabularyOf, type LearnerState } from './model';
+import { MANIFEST, loadShard, loadWords, pruneCache } from './data';
+import { pick, update, updateWords, vocabularyOf, type LearnerState, type WordStat } from './model';
+import { SentencePool } from './pool';
+import { Progress, type SentenceRecord } from './progress';
 import {
   AGAIN_DELAY,
   HAS_AUDIO,
+  MACHINE_TRANSLATED,
   UNCERTAIN_STRESS,
-  remember,
+  sentenceWords,
+  sourceOf,
+  tatoebaId,
   type Rating,
   type Sentence,
 } from './session';
 import {
   estimateVersion,
   learner,
-  readRecent,
   readTodayCount,
   setLearner,
   settings,
-  writeRecent,
   writeTodayCount,
 } from './settings';
 import { SettingsDialog } from './Settings';
 import { listenForSwipes, type Swipe } from './swipe';
 import { removeStress, transliterate } from './text';
+import { linesWithTokens, menuPosition, segments } from './tokens';
 
 /** AnkiDroid-style feedback after answering: dot count and colour per answer. */
 const FEEDBACK: Record<Rating, { dots: number; class: string }> = {
@@ -40,17 +44,16 @@ const ratings: { rating: Rating; label: string; key: string; class: string }[] =
   { rating: 'easy', label: 'Easy', key: '4', class: 'btn-info' },
 ];
 
-/** Splits a sentence into lines at sentence ends so long sentences pair with their Latin lines. */
-function lines(text: string): string[] {
-  return text.split(/(?<=[.!?…])\s+(?=\S)/u);
-}
-
 export function Reader() {
   const [sentence, setSentence] = createSignal<Sentence>();
   const [revealed, setRevealed] = createSignal(false);
   const [error, setError] = createSignal('');
   const [today, setToday] = createSignal(readTodayCount());
-  let recent = readRecent();
+  const progress = new Progress();
+  let pool: SentencePool | undefined;
+  /** Word indices (into words.json) the reader marked as unknown in the shown sentence. */
+  const [marked, setMarked] = createSignal<ReadonlySet<number>>(new Set());
+  const [menu, setMenu] = createSignal<{ word: number; left: number; top: number }>();
   let shown = 0;
   let againQueue: { sentence: Sentence; due: number }[] = [];
   let settingsDialog: HTMLDialogElement | undefined;
@@ -62,7 +65,9 @@ export function Reader() {
     sentence: Sentence;
     learner: LearnerState;
     today: number;
-    recent: number[];
+    record: SentenceRecord;
+    words: [string, WordStat][];
+    marked: ReadonlySet<number>;
     againQueue: { sentence: Sentence; due: number }[];
     shown: number;
   }
@@ -70,9 +75,30 @@ export function Reader() {
   // bumped by every new pick and by undo, so an older download never replaces a newer sentence
   let generation = 0;
 
+  async function getPool(): Promise<SentencePool> {
+    if (!pool) {
+      const words = await loadWords();
+      pool ??= new SentencePool(MANIFEST.buckets, words, loadShard);
+      // old data versions are deleted once the current ones are in use
+      void pruneCache();
+    }
+    return pool;
+  }
+
+  /** The reader's offsets for a sentence's distinct words, in sentenceWords order. */
+  function offsetsOf(sentence: Sentence): number[] {
+    return pool ? pool.lemmas(sentence).map((lemma) => progress.word(lemma).offset) : [];
+  }
+
+  function wanted(sentence: Sentence): boolean {
+    return settings().sources[sourceOf(sentence)];
+  }
+
   async function next() {
     stopAudio();
     setRevealed(false);
+    setMarked(new Set<number>());
+    setMenu(undefined);
     shown++;
     const started = ++generation;
 
@@ -83,20 +109,28 @@ export function Reader() {
     }
 
     try {
+      const sentences = await getPool();
       const theta = learner().theta;
-      const groups = await Promise.all(
-        bucketsFor(BUCKETS, theta).map((bucket) => loadBucket(bucket.bucket)),
-      );
+      const day = Math.floor(Date.now() / 86_400_000);
+      const usable = (item: Sentence) => wanted(item) && progress.available(item[0]);
+      await sentences.ensure(theta, usable, offsetsOf);
       if (started !== generation) return;
-      const seen = new Set(recent);
       const picked = pick(
-        groups.flat(),
-        (item) => item[4],
+        sentences.candidates(theta).filter(wanted),
+        (item) => sentences.ranks(item),
         learner().theta,
-        (item) => seen.has(item[0]),
+        (item) => !progress.available(item[0], day),
+        Math.random,
+        offsetsOf,
       );
       setSentence(picked?.item);
-      setError(picked ? '' : 'No sentences are available.');
+      setError(
+        picked
+          ? ''
+          : settings().sources.t || settings().sources.s || settings().sources.w
+            ? 'No sentences are available.'
+            : 'Turn on at least one sentence source in the settings.',
+      );
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     }
@@ -105,8 +139,10 @@ export function Reader() {
   function play() {
     const current = sentence();
     if (!current) return;
-    playSentence(current[0], current[1], {
-      recording: settings().nativeAudio && (current[3] & HAS_AUDIO) !== 0,
+    const recording = tatoebaId(current);
+    playSentence(recording ?? 0, current[1], {
+      recording:
+        settings().nativeAudio && recording !== undefined && (current[3] & HAS_AUDIO) !== 0,
       rate: settings().speechRate,
     });
   }
@@ -119,23 +155,40 @@ export function Reader() {
 
   function answer(rating: Rating) {
     const current = sentence();
-    if (!current || !revealed()) return;
+    if (!current || !revealed() || !pool) return;
+
+    const words = sentenceWords(current);
+    const lemmas = pool.lemmas(current);
+    const ranks = pool.ranks(current);
+    const stats = lemmas.map((lemma) => progress.word(lemma));
+    const marks = words.map((index) => marked().has(index));
+    const before = learner();
 
     setHistory([
       ...history(),
       {
         sentence: current,
-        learner: learner(),
+        learner: before,
         today: today(),
-        recent,
+        record: progress.recordOf(current[0]),
+        words: lemmas.map((lemma, i) => [lemma, stats[i]]),
+        marked: marked(),
         againQueue: [...againQueue],
         shown,
       },
     ]);
-    recent = remember(recent, current[0]);
-    writeRecent(recent);
+    const nextStats = updateWords(before.theta, ranks, stats, rating, marks);
+    setLearner(
+      update(
+        before,
+        ranks,
+        rating,
+        stats.map((stat) => stat.offset),
+      ),
+    );
+    progress.setWords(lemmas.map((lemma, i) => [lemma, nextStats[i]]));
+    progress.record(current[0], rating);
     if (rating === 'again') againQueue.push({ sentence: current, due: shown + AGAIN_DELAY });
-    setLearner(update(learner(), current[4], rating));
     setToday(today() + 1);
     writeTodayCount(today());
     showFeedback(rating);
@@ -156,13 +209,34 @@ export function Reader() {
     setLearner(last.learner);
     setToday(last.today);
     writeTodayCount(last.today);
-    recent = last.recent;
-    writeRecent(recent);
+    progress.restore(last.sentence[0], last.record);
+    progress.setWords(last.words);
     againQueue = last.againQueue;
     shown = last.shown;
     setSentence(last.sentence);
     setRevealed(true);
+    setMarked(last.marked);
+    setMenu(undefined);
     setError('');
+  }
+
+  /** Opens the one-button word menu under the tapped word. */
+  function openMenu(word: number, element: HTMLElement) {
+    const rect = element.getBoundingClientRect();
+    const position = menuPosition(
+      rect,
+      { width: 132, height: 44 },
+      { width: window.innerWidth, height: window.innerHeight },
+    );
+    setMenu({ word, ...position });
+  }
+
+  function toggleMark(word: number) {
+    const next = new Set(marked());
+    if (next.has(word)) next.delete(word);
+    else next.add(word);
+    setMarked(next);
+    setMenu(undefined);
   }
 
   function showFeedback(rating: Rating) {
@@ -209,16 +283,26 @@ export function Reader() {
 
   function onSwipe(swipe: Swipe) {
     if (settingsDialog?.open) return;
+    setMenu(undefined);
     if (swipe === 'up') reveal();
     else if (revealed()) answer(swipe === 'left' ? 'good' : 'again');
+  }
+
+  // a tap outside the word menu closes it without blocking the tap itself
+  function onPointerDown(event: PointerEvent) {
+    const target = event.target;
+    if (!(target instanceof Element) || !target.closest('.reader-word-menu, .reader-word')) {
+      setMenu(undefined);
+    }
   }
 
   onMount(() => {
     void next();
     window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', onPointerDown, true);
     const stopSwipes = listenForSwipes(
       onSwipe,
-      (target) => target instanceof Element && !!target.closest('dialog, input'),
+      (target) => target instanceof Element && !!target.closest('dialog, input, .reader-word-menu'),
       () => card.scrollTop,
     );
     // only a card taller than its box may be scrolled by touch; otherwise swipes own the page
@@ -240,6 +324,7 @@ export function Reader() {
   onCleanup(() => {
     clearTimeout(feedbackTimer);
     window.removeEventListener('keydown', onKey);
+    window.removeEventListener('pointerdown', onPointerDown, true);
     stopAudio();
   });
 
@@ -319,18 +404,47 @@ export function Reader() {
               fallback={<p class="reader-sentence">{removeStress(current()[1])}</p>}
             >
               <div class="reader-sentence">
-                <For each={lines(current()[1])}>
-                  {(line) => (
+                <For each={linesWithTokens(current()[1])}>
+                  {(entry) => (
                     <div class="reader-pair">
-                      <div>{line}</div>
+                      <div>
+                        <For each={segments(entry.line, entry.first)}>
+                          {(segment) => {
+                            const word = current()[4][segment.token] ?? -1;
+                            return word < 0 ? (
+                              segment.text
+                            ) : (
+                              <span
+                                class="reader-word"
+                                classList={{ 'reader-word-marked': marked().has(word) }}
+                                data-word={word}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  openMenu(word, event.currentTarget);
+                                }}
+                              >
+                                {segment.text}
+                              </span>
+                            );
+                          }}
+                        </For>
+                      </div>
                       <Show when={settings().transliteration}>
-                        <div class="reader-latin">{transliterate(line)}</div>
+                        <div class="reader-latin">{transliterate(entry.line)}</div>
                       </Show>
                     </div>
                   )}
                 </For>
               </div>
-              <p class="reader-translation">{current()[2]}</p>
+              <p class="reader-translation">
+                {current()[2]}
+                <Show when={current()[3] & MACHINE_TRANSLATED}>
+                  <span class="reader-machine" title="Translated automatically by OPUS-MT">
+                    {' '}
+                    · machine translation
+                  </span>
+                </Show>
+              </p>
               <button
                 class="btn btn-ghost btn-sm mt-1 px-2 text-base-content/70"
                 onClick={(event) => {
@@ -339,7 +453,9 @@ export function Reader() {
                 }}
               >
                 <span class="iconify lucide--volume-2 size-5" aria-hidden="true" />
-                {current()[3] & HAS_AUDIO && settings().nativeAudio ? 'Recording' : 'Play'}
+                {current()[3] & HAS_AUDIO && tatoebaId(current()) && settings().nativeAudio
+                  ? 'Recording'
+                  : 'Play'}
               </button>
               <Show when={current()[3] & UNCERTAIN_STRESS}>
                 <p class="mt-2 text-sm text-warning">Some stress marks may be wrong.</p>
@@ -383,6 +499,24 @@ export function Reader() {
           Space shows the answer · 1–4 answer · P plays audio · U undoes
         </p>
       </div>
+
+      <Show when={menu()} keyed>
+        {(open) => (
+          <div
+            class="reader-word-menu"
+            style={{ left: `${open.left}px`, top: `${open.top}px` }}
+            role="menu"
+          >
+            <button
+              class="btn btn-sm btn-ghost justify-start"
+              role="menuitem"
+              onClick={() => toggleMark(open.word)}
+            >
+              {marked().has(open.word) ? 'Clear' : "Didn't know"}
+            </button>
+          </div>
+        )}
+      </Show>
 
       <SettingsDialog ref={(dialog) => (settingsDialog = dialog)} />
     </main>

@@ -1,21 +1,23 @@
 # Flashcards (Anki)
 
 ## Queue
-Queue standalone words/sentences and briefly acknowledge; wait to create cards. Remember mentioned sources and context. Set `source` only when I name one. Never invent or derive one from my request. If I named none, omit the field.
+Queue standalone words/sentences and briefly acknowledge; wait to create cards. If a queued word's intended sense in the source is ambiguous, briefly confirm the target sense when queuing.
 
-On `flush`, `export`, `process batch`, `to Anki`, or similar, output everything since the last confirmed successful export in one TOML code block, following the template and structure below. Deduplicate; output content only, without HTML or Anki syntax.
+Remember mentioned sources and context. Set `source` only when I name one. Never invent or derive one from my request. If I named none, omit the field.
+
+On `flush`, `export`, `process batch`, `to Anki`, or similar, output everything since the last confirmed successful export in one TOML code block, strictly following the schema and rules provided. Deduplicate entries and keep all field values plain text (no HTML, Markdown, or Anki syntax).
 
 Keep the batch queued until I confirm successful export/import. On corrections or retries, preserve the same note IDs. Clear the queue only after confirmation.
 
 The app chooses the destination from the notes’ sources.
 
-## Screenshot/context handling
-- For subtitle screenshots, treat the highlighted word (usually yellow) as the requested vocabulary entry.
-- Use surrounding subtitles/screenshot text as context for the particular meaning.
-- If I give an example sentence explicitly (`ex`, `ex.sen.`, `example`, or any clear instruction to use context as an example), use it. Clean up punctuation, capitalization, and spoken disfluencies (`э-э`, `ну`, stutters). If the example needs a short dialogue exchange or second punchline sentence for the meaning or humor to land, keep the full compact exchange (using `\n- ` for speaker turns).
-- If I give no explicit example instruction, adapt the supplied context only when it offers a vivid, self-contained situation. Fall back to an original everyday scenario when:
-  - the context is fragmented, meta, a list of items, or too weak to adapt cleanly
-  - multiple queued words share the same scene (avoid repeating the source's setting across a batch)
-  - the context uses the word in a niche or figurative sense where a prototypical example is clearer
-  - I supplied an example for only one meaning and you include multiple
+## Screenshot & source context handling
+- For subtitle screenshots, treat the highlighted word (usually yellow) as the requested vocabulary entry and use surrounding lines as context for the intended meaning.
+- **Explicit example given** (`ex`, `ex.sen.`, `example`, or any clear instruction to use context as an example): use it. Clean up punctuation, capitalization, and spoken disfluencies (`э-э`, `ну`, stutters). If the example needs a short dialogue exchange or second punchline sentence for the meaning or humor to land, keep the full compact exchange (using `\n- ` for speaker turns).
+- **No explicit example instruction:** use or lightly adapt the supplied source line for whichever meaning row it illustrates whenever it is a natural, self-contained, non-gross sentence—provided no other note in the batch already uses that line.
+- **Fall back to an original prototypical scenario** for any meaning row where:
+  - no source context was supplied
+  - the source line is fragmented, meta, a list, gross/unusable, or already claimed by another note in the batch
+  - the source uses a single-meaning word in a niche or figurative edge case where a standard everyday example is clearer
+  - the note includes additional meanings not covered by the supplied source line
   - my supplied example is broken beyond repair, ambiguous, or does not demonstrate the meaning (flag it)

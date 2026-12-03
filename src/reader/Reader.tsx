@@ -55,6 +55,7 @@ export function Reader() {
   let shown = 0;
   let againQueue: { sentence: Sentence; due: number }[] = [];
   let settingsDialog: HTMLDialogElement | undefined;
+  let card!: HTMLElement;
   const [feedback, setFeedback] = createSignal<{ rating: Rating; id: number }>();
   let feedbackTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -150,10 +151,26 @@ export function Reader() {
   onMount(() => {
     void next();
     window.addEventListener('keydown', onKey);
-    const stopSwipes = listenForSwipes(onSwipe, (target) => {
-      return target instanceof Element && !!target.closest('dialog, input');
+    const stopSwipes = listenForSwipes(
+      onSwipe,
+      (target) => target instanceof Element && !!target.closest('dialog, input'),
+      () => card.scrollTop,
+    );
+    // only a card taller than its box may be scrolled by touch; otherwise swipes own the page
+    const observer = new ResizeObserver(() => {
+      card.classList.toggle('reader-card-scrolls', card.scrollHeight > card.clientHeight + 1);
     });
-    onCleanup(stopSwipes);
+    observer.observe(card);
+    const content = new MutationObserver(() => {
+      card.classList.toggle('reader-card-scrolls', card.scrollHeight > card.clientHeight + 1);
+      card.scrollTop = 0;
+    });
+    content.observe(card, { childList: true, subtree: true, characterData: true });
+    onCleanup(() => {
+      stopSwipes();
+      observer.disconnect();
+      content.disconnect();
+    });
   });
   onCleanup(() => {
     clearTimeout(feedbackTimer);
@@ -205,6 +222,7 @@ export function Reader() {
       </div>
 
       <section
+        ref={card}
         class="reader-card min-h-0 flex-1 overflow-y-auto rounded-box border border-base-content/10 bg-base-200/40 px-5 py-6 sm:px-7"
         onClick={reveal}
       >
@@ -281,7 +299,7 @@ export function Reader() {
           </div>
         </Show>
         <p class="touch-only mt-3 text-center text-xs text-base-content/60">
-          Swipe up to show · swipe left for Good · swipe right for Again
+          Swipe up to show · left for Good · right for Again
         </p>
         <p class="mouse-only mt-3 text-center text-xs text-base-content/50">
           Space shows the answer · 1–4 answer · P plays audio

@@ -147,3 +147,30 @@ test('font sizes change with the buttons, the input, and reset', async ({ page }
   await dialog.getByRole('button', { name: 'Reset Text size' }).click();
   await expect(dialog.getByLabel('Text size in pixels')).toHaveValue('26');
 });
+
+test('the largest fonts wrap inside the card and let it scroll on its own', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('./reader.html');
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'genanki-web:reader:settings',
+      JSON.stringify({ textSize: 48, latinSize: 32 }),
+    );
+    localStorage.setItem('genanki-web:reader:level', '7.5');
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Show answer' }).click();
+
+  const sizes = await page.evaluate(() => {
+    const card = document.querySelector('.reader-card')!;
+    const root = document.scrollingElement!;
+    return {
+      pageHeight: root.scrollHeight - innerHeight,
+      pageWidth: root.scrollWidth - innerWidth,
+      cardWidth: card.scrollWidth - card.clientWidth,
+    };
+  });
+  expect(sizes).toEqual({ pageHeight: 0, pageWidth: 0, cardWidth: 0 });
+  await expect(page.locator('.reader-card')).toHaveClass(/reader-card-scrolls/);
+  await expect(page.getByRole('button', { name: 'Again' })).toBeInViewport();
+});

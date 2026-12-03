@@ -120,7 +120,11 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
       class="modal modal-bottom sm:modal-middle"
       onClose={() => setScore(score())}
     >
-      <div class="modal-box max-h-[95dvh] space-y-3 bg-base-100 px-5 py-4 text-[15px]">
+      <div
+        class="modal-box max-h-[95dvh] space-y-3 bg-base-100 px-5 py-4 text-[15px] outline-none"
+        tabindex="-1"
+        autofocus
+      >
         <div class="flex items-center justify-between gap-3">
           <h2 class="text-lg font-medium whitespace-nowrap">Settings</h2>
           <div class="flex items-center gap-2">

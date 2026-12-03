@@ -12,8 +12,22 @@ html:has(.reader-page) body {
   touch-action: pinch-zoom;
 }
 
+.reader-card-scrolls {
+  touch-action: pan-y pinch-zoom;
+}
+
 .reader-card {
   font-family: Arial, sans-serif;
+  /* very large font sizes must wrap long words instead of overflowing the card */
+  overflow-wrap: anywhere;
+}
+
+/* On large screens the reader is a centred column instead of a full-height page. */
+@media (min-width: 640px) {
+  .reader-page {
+    height: min(100dvh, 46rem);
+    margin-top: max(0px, calc((100dvh - 46rem) / 2));
+  }
 }
 
 .reader-sentence {

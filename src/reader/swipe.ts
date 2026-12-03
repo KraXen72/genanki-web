@@ -29,8 +29,9 @@ function hasTextSelection(): boolean {
 export function listenForSwipes(
   onSwipe: (swipe: Swipe) => void,
   ignore: (target: EventTarget | null) => boolean,
+  scrollPosition: () => number = () => 0,
 ): () => void {
-  let start: { x: number; y: number; time: number; moved: boolean } | undefined;
+  let start: { x: number; y: number; time: number; moved: boolean; scroll: number } | undefined;
 
   const onStart = (event: TouchEvent) => {
     // pinch zoom and touches on sliders or the settings are not swipes
@@ -41,6 +42,7 @@ export function listenForSwipes(
             y: event.touches[0].clientY,
             time: event.timeStamp,
             moved: false,
+            scroll: scrollPosition(),
           }
         : undefined;
   };
@@ -59,8 +61,10 @@ export function listenForSwipes(
     if (!start || event.changedTouches.length !== 1) return;
     const touch = event.changedTouches[0];
     const swipe = classifySwipe(touch.clientX - start.x, touch.clientY - start.y);
+    // a drag that scrolled an overflowing card was reading, not answering
+    const scrolled = scrollPosition() !== start.scroll;
     start = undefined;
-    if (swipe && !hasTextSelection()) onSwipe(swipe);
+    if (swipe && !scrolled && !hasTextSelection()) onSwipe(swipe);
   };
   const onCancel = () => (start = undefined);
 

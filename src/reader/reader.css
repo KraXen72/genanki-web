@@ -88,11 +88,6 @@ html:has(.reader-page) body {
 .reader-word-marked {
   background-color: color-mix(in oklab, var(--color-error) 22%, transparent);
 }
-.reader-machine {
-  font-size: 0.8em;
-  font-style: italic;
-}
-
 /* A small context menu under a tapped word; it never blocks the rest of the page. */
 .reader-word-menu {
   position: fixed;

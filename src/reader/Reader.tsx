@@ -421,87 +421,90 @@ export function Reader() {
         </Show>
       </div>
 
-      <section
-        ref={card}
-        data-sentence={sentence()?.[0]}
-        class="reader-card min-h-0 flex-1 overflow-y-auto rounded-box border border-base-content/10 bg-base-200/40 px-5 py-6 sm:px-7"
-        onClick={reveal}
-      >
-        <Show when={error()}>
-          <p class="text-error" role="alert">
-            {error()}{' '}
-            <button class="btn btn-sm btn-outline" onClick={() => void next()}>
-              Retry
-            </button>
-          </p>
-        </Show>
-        <Show when={sentence()} fallback={<Show when={!error()}>Loading…</Show>}>
-          {(current) => (
-            <Show
-              when={revealed()}
-              fallback={<p class="reader-sentence">{removeStress(current()[1])}</p>}
-            >
-              <div class="reader-sentence">
-                <For each={linesWithTokens(current()[1])}>
-                  {(entry) => (
-                    <div class="reader-pair">
-                      <div>
-                        <For each={segments(entry.line, entry.first)}>
-                          {(segment) => {
-                            const word = current()[4][segment.token] ?? -1;
-                            return word < 0 ? (
-                              segment.text
-                            ) : (
-                              <span
-                                class="reader-word"
-                                classList={{ 'reader-word-marked': marked().has(word) }}
-                                data-word={word}
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  openMenu(word, event.currentTarget);
-                                }}
-                              >
-                                {segment.text}
-                              </span>
-                            );
-                          }}
-                        </For>
-                      </div>
-                      <Show when={settings().transliteration}>
-                        <div class="reader-latin">{transliterate(entry.line)}</div>
-                      </Show>
-                    </div>
-                  )}
-                </For>
-              </div>
-              <p class="reader-translation">
-                {current()[2]}
-                <Show when={current()[3] & MACHINE_TRANSLATED}>
-                  <span class="reader-machine" title="Translated automatically by OPUS-MT">
-                    {' '}
-                    · machine translation
-                  </span>
-                </Show>
-              </p>
-              <button
-                class="btn btn-ghost btn-sm mt-1 px-2 text-base-content/70"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  play();
-                }}
-              >
-                <span class="iconify lucide--volume-2 size-5" aria-hidden="true" />
-                {current()[3] & HAS_AUDIO && tatoebaId(current()) && settings().nativeAudio
-                  ? 'Recording'
-                  : 'Play'}
+      <div class="relative flex min-h-0 flex-1 flex-col">
+        <section
+          ref={card}
+          data-sentence={sentence()?.[0]}
+          class="reader-card min-h-0 flex-1 overflow-y-auto rounded-box border border-base-content/10 bg-base-200/40 px-5 py-6 sm:px-7"
+          onClick={reveal}
+        >
+          <Show when={error()}>
+            <p class="text-error" role="alert">
+              {error()}{' '}
+              <button class="btn btn-sm btn-outline" onClick={() => void next()}>
+                Retry
               </button>
-              <Show when={current()[3] & UNCERTAIN_STRESS}>
-                <p class="mt-2 text-sm text-warning">Some stress marks may be wrong.</p>
+            </p>
+          </Show>
+          <Show when={sentence()} fallback={<Show when={!error()}>Loading…</Show>}>
+            {(current) => (
+              <Show
+                when={revealed()}
+                fallback={<p class="reader-sentence">{removeStress(current()[1])}</p>}
+              >
+                <div class="reader-sentence">
+                  <For each={linesWithTokens(current()[1])}>
+                    {(entry) => (
+                      <div class="reader-pair">
+                        <div>
+                          <For each={segments(entry.line, entry.first)}>
+                            {(segment) => {
+                              const word = current()[4][segment.token] ?? -1;
+                              return word < 0 ? (
+                                segment.text
+                              ) : (
+                                <span
+                                  class="reader-word"
+                                  classList={{ 'reader-word-marked': marked().has(word) }}
+                                  data-word={word}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    openMenu(word, event.currentTarget);
+                                  }}
+                                >
+                                  {segment.text}
+                                </span>
+                              );
+                            }}
+                          </For>
+                        </div>
+                        <Show when={settings().transliteration}>
+                          <div class="reader-latin">{transliterate(entry.line)}</div>
+                        </Show>
+                      </div>
+                    )}
+                  </For>
+                </div>
+                <p class="reader-translation">{current()[2]}</p>
+                <button
+                  class="btn btn-ghost btn-sm mt-1 px-2 text-base-content/70"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    play();
+                  }}
+                >
+                  <span class="iconify lucide--volume-2 size-5" aria-hidden="true" />
+                  {current()[3] & HAS_AUDIO && tatoebaId(current()) && settings().nativeAudio
+                    ? 'Recording'
+                    : 'Play'}
+                </button>
+                <Show when={current()[3] & UNCERTAIN_STRESS}>
+                  <p class="mt-2 text-sm text-warning">Some stress marks may be wrong.</p>
+                </Show>
               </Show>
-            </Show>
-          )}
+            )}
+          </Show>
+        </section>
+        {/* machine-translated cards get a faint watermark that stays put while the card scrolls */}
+        <Show when={revealed() && (sentence()?.[3] ?? 0) & MACHINE_TRANSLATED}>
+          <span
+            class="reader-machine pointer-events-none absolute bottom-1.5 right-2.5 text-xs opacity-30"
+            title="Translated automatically by OPUS-MT"
+          >
+            MTL
+          </span>
         </Show>
-      </section>
+      </div>
 
       <div class="shrink-0 pt-4">
         <Show

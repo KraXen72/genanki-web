@@ -32,7 +32,7 @@ const FEEDBACK: Record<Rating, { dots: number; class: string }> = {
   good: { dots: 3, class: 'bg-success' },
   easy: { dots: 4, class: 'bg-info' },
 };
-const FEEDBACK_MS = 900;
+const FEEDBACK_MS = 2000;
 
 const ratings: { rating: Rating; label: string; key: string; class: string }[] = [
   { rating: 'again', label: 'Again', key: '1', class: 'btn-error' },
@@ -207,14 +207,13 @@ export function Reader() {
         <Show when={feedback()} keyed>
           {(shown) => (
             <div
-              class="reader-feedback pointer-events-none absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 gap-1.5"
-              style={{ 'animation-duration': `${FEEDBACK_MS}ms` }}
+              class="reader-feedback pointer-events-none absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 gap-1"
               role="status"
               aria-label={`Answered ${shown.rating}`}
               data-rating={shown.rating}
             >
               <For each={Array.from({ length: FEEDBACK[shown.rating].dots })}>
-                {() => <span class={`size-2.5 rounded-full ${FEEDBACK[shown.rating].class}`} />}
+                {() => <span class={`size-1 rounded-full ${FEEDBACK[shown.rating].class}`} />}
               </For>
             </div>
           )}

@@ -69,22 +69,6 @@ html:has(.reader-page) body {
   }
 }
 
-/* Answer feedback dots fade out like AnkiDroid's. */
-.reader-feedback {
-  animation-name: reader-feedback;
-  animation-timing-function: ease-in;
-  animation-fill-mode: forwards;
-}
-@keyframes reader-feedback {
-  0%,
-  55% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
 /* Font size inputs are too narrow for the browser's spin buttons; +/- buttons replace them. */
 .reader-number {
   appearance: textfield;

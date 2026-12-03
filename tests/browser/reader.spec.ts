@@ -171,6 +171,9 @@ test('the largest fonts wrap inside the card and let it scroll on its own', asyn
     };
   });
   expect(sizes).toEqual({ pageHeight: 0, pageWidth: 0, cardWidth: 0 });
-  await expect(page.locator('.reader-card')).toHaveClass(/reader-card-scrolls/);
+  // sentences are random, so check that the scroll class matches whether this one overflows
+  const card = page.locator('.reader-card');
+  const overflows = await card.evaluate((node) => node.scrollHeight > node.clientHeight + 1);
+  await expect(card).toHaveClass(overflows ? /reader-card-scrolls/ : /^(?!.*reader-card-scrolls)/);
   await expect(page.getByRole('button', { name: 'Again' })).toBeInViewport();
 });

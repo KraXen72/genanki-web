@@ -25,10 +25,10 @@ import { SettingsDialog } from './Settings';
 import { listenForSwipes, type Swipe } from './swipe';
 import { removeStress, transliterate } from './text';
 
-const ratings: { rating: Rating; label: string; key: string; class: string; swipe?: string }[] = [
-  { rating: 'again', label: 'Again', key: '1', class: 'btn-error', swipe: 'lucide--arrow-right' },
+const ratings: { rating: Rating; label: string; key: string; class: string }[] = [
+  { rating: 'again', label: 'Again', key: '1', class: 'btn-error' },
   { rating: 'hard', label: 'Hard', key: '2', class: 'btn-warning' },
-  { rating: 'good', label: 'Good', key: '3', class: 'btn-success', swipe: 'lucide--arrow-left' },
+  { rating: 'good', label: 'Good', key: '3', class: 'btn-success' },
   { rating: 'easy', label: 'Easy', key: '4', class: 'btn-info' },
 ];
 
@@ -218,7 +218,6 @@ export function Reader() {
               disabled={!sentence()}
               onClick={reveal}
             >
-              <span class="touch-only iconify lucide--arrow-up size-5" aria-hidden="true" />
               Show answer
             </button>
           }
@@ -227,16 +226,11 @@ export function Reader() {
             <For each={ratings}>
               {(entry) => (
                 <button
-                  class={`btn btn-lg btn-soft flex-col justify-center gap-0 px-1 ${entry.class}`}
+                  class={`btn btn-lg btn-soft justify-center px-1 ${entry.class}`}
                   aria-keyshortcuts={entry.key}
                   onClick={() => answer(entry.rating)}
                 >
                   {entry.label}
-                  <Show when={entry.swipe}>
-                    <span class="touch-only text-xs font-normal opacity-75" aria-hidden="true">
-                      swipe <span class={`iconify ${entry.swipe} size-3 align-middle`} />
-                    </span>
-                  </Show>
                 </button>
               )}
             </For>

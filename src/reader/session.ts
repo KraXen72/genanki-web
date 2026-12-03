@@ -1,28 +1,57 @@
 /**
- * A sentence from `src/reader/data/bucket-N.json`: Tatoeba id, stressed Russian, English,
- * flags, and the frequency rank of each distinct word (rarest first) for the model.
+ * A sentence from a `src/reader/data/b*.json.zst` shard: a stable id ("t" + Tatoeba id, or
+ * "s"/"w" + a text hash for subtitles and web text), stressed Russian, English, flags, and one
+ * entry per Cyrillic word token (see WORD) with the word's index in words.json.zst, or -1.
  */
 export type Sentence = [
-  id: number,
+  id: string,
   russian: string,
   english: string,
   flags: number,
-  ranks: number[],
+  words: number[],
 ];
+
+/** An entry of words.json.zst: lemma and 1-based frequency rank. */
+export type Word = [lemma: string, rank: number];
 
 export const HAS_AUDIO = 1;
 export const UNCERTAIN_STRESS = 2;
+export const MACHINE_TRANSLATED = 4;
+
+export type Source = 't' | 's' | 'w';
+export const SOURCES: Record<Source, string> = {
+  t: 'Tatoeba',
+  s: 'Film and TV subtitles',
+  w: 'Web',
+};
+
+export function sourceOf(sentence: Sentence): Source {
+  const prefix = sentence[0][0];
+  return prefix === 's' || prefix === 'w' ? prefix : 't';
+}
+
+/** The Tatoeba number, for audio; undefined for other sources. */
+export function tatoebaId(sentence: Sentence): number | undefined {
+  return sentence[0][0] === 't' ? Number(sentence[0].slice(1)) || undefined : undefined;
+}
+
+/**
+ * One token per Cyrillic word, stress marks and hyphenated compounds included; mirrors WORD in
+ * scripts/reader/build_sentences.py, so tokens line up with a sentence's word entries.
+ */
+export const WORD = /[А-Яа-яЁё\u0301-]+/g;
+
+/** Distinct word indices of a sentence, in order of first appearance. */
+export function sentenceWords(sentence: Sentence): number[] {
+  return [...new Set(sentence[4].filter((index) => index >= 0))];
+}
+
+/** Frequency ranks of a sentence's distinct words, for the model. */
+export function sentenceRanks(sentence: Sentence, words: readonly Word[]): number[] {
+  return sentenceWords(sentence).map((index) => words[index]?.[1] ?? 1);
+}
 
 export type { Rating } from './model';
 
 /** Sentences rated "again" come back after this many other sentences. */
 export const AGAIN_DELAY = 5;
-/** Sentences seen this recently are not picked again. */
-export const RECENT_LIMIT = 500;
-
-/** Adds an id to the end of the recent list, dropping the oldest ids past the limit. */
-export function remember(recent: number[], id: number, limit = RECENT_LIMIT): number[] {
-  const next = recent.filter((seen) => seen !== id);
-  next.push(id);
-  return next.slice(-limit);
-}

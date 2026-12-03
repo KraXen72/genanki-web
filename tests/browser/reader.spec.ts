@@ -286,3 +286,137 @@ test('an old level score becomes a vocabulary estimate', async ({ page }) => {
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page.getByTitle('Estimated vocabulary size')).toHaveText('≈ 5,250 words');
 });
+
+const closeFirstVisit = async (page: import('@playwright/test').Page) => {
+  await page.getByRole('dialog').getByRole('button', { name: 'Close settings' }).first().click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+};
+
+test('tapping a word opens a small menu that marks and clears it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.goto('./reader.html');
+  await closeFirstVisit(page);
+  await page.getByRole('button', { name: 'Show answer' }).click();
+
+  const word = page.locator('.reader-word').first();
+  await word.click();
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  const [wordBox, menuBox] = [await word.boundingBox(), await menu.boundingBox()];
+  expect(menuBox!.x).toBeGreaterThanOrEqual(8);
+  expect(menuBox!.x + menuBox!.width).toBeLessThanOrEqual(390 - 7);
+  expect(menuBox!.y).toBeGreaterThanOrEqual(wordBox!.y + wordBox!.height);
+
+  await menu.getByRole('menuitem', { name: "Didn't know" }).click();
+  await expect(menu).toBeHidden();
+  await expect(word).toHaveClass(/reader-word-marked/);
+
+  await word.click();
+  await page.getByRole('menuitem', { name: 'Clear' }).click();
+  await expect(word).not.toHaveClass(/reader-word-marked/);
+
+  // a tap elsewhere closes the menu, and the answer buttons still work while it is open
+  await word.click();
+  await expect(menu).toBeVisible();
+  await page.getByTitle('Estimated vocabulary size').click();
+  await expect(menu).toBeHidden();
+  await word.click();
+  await page.getByRole('button', { name: 'Again' }).click();
+  await expect(page.getByText('1 today')).toBeVisible();
+  await expect(menu).toBeHidden();
+});
+
+test('the word menu stays on screen next to the right edge', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('./reader.html');
+  await closeFirstVisit(page);
+  await page.getByRole('button', { name: 'Show answer' }).click();
+  const words = page.locator('.reader-word');
+  const count = await words.count();
+  let rightmost = words.first();
+  let best = -1;
+  for (let i = 0; i < count; i++) {
+    const box = await words.nth(i).boundingBox();
+    if (box && box.x > best) {
+      best = box.x;
+      rightmost = words.nth(i);
+    }
+  }
+  await rightmost.click();
+  const box = await page.getByRole('menu').boundingBox();
+  expect(box!.x + box!.width).toBeLessThanOrEqual(360);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(640);
+});
+
+test('marked words and answered sentences are remembered, and undo restores them', async ({
+  page,
+}) => {
+  await page.goto('./reader.html');
+  await closeFirstVisit(page);
+  const card = page.locator('.reader-card');
+
+  await page.getByRole('button', { name: 'Show answer' }).click();
+  const first = await card.getAttribute('data-sentence');
+  await page.getByRole('button', { name: 'Good' }).click();
+  await expect(card).not.toHaveAttribute('data-sentence', first!);
+  const stored = () =>
+    page.evaluate(() => ({
+      understood: localStorage.getItem('genanki-web:reader:understood') ?? '',
+      later: localStorage.getItem('genanki-web:reader:later') ?? '',
+      words: JSON.parse(localStorage.getItem('genanki-web:reader:words') ?? '{}'),
+    }));
+  expect((await stored()).understood.split(',')).toContain(first);
+
+  await page.getByRole('button', { name: 'Show answer' }).click();
+  const second = await card.getAttribute('data-sentence');
+  const word = page.locator('.reader-word').first();
+  await word.click();
+  await page.getByRole('menuitem', { name: "Didn't know" }).click();
+  await page.getByRole('button', { name: 'Again' }).click();
+  const afterAgain = await stored();
+  expect(afterAgain.later).toContain(`${second}:`);
+  const negative = Object.values(afterAgain.words as Record<string, [number, number]>).filter(
+    ([offset]) => offset < 0,
+  );
+  expect(negative.length).toBeGreaterThan(0);
+
+  await page.getByRole('button', { name: 'Undo last answer' }).click();
+  await expect(card).toHaveAttribute('data-sentence', second!);
+  await expect(word).toHaveClass(/reader-word-marked/);
+  const undone = await stored();
+  expect(undone.later).not.toContain(`${second}:`);
+  expect(Object.values(undone.words as Record<string, [number, number]>).some(([o]) => o < 0)).toBe(
+    false,
+  );
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Show answer' }).click();
+  // the sentence understood before the reload never comes back
+  await expect(card).not.toHaveAttribute('data-sentence', first!);
+});
+
+test('the source filter limits sentences and explains when none is on', async ({ page }) => {
+  await page.goto('./reader.html');
+  const dialog = page.getByRole('dialog');
+  const sources = dialog.getByRole('group', { name: 'Sentence sources' });
+  await sources.getByRole('button', { name: 'Tatoeba' }).click();
+  await sources.getByRole('button', { name: 'Web' }).click();
+  await closeFirstVisit(page);
+  const card = page.locator('.reader-card');
+  for (let i = 0; i < 4; i++) {
+    await page.getByRole('button', { name: 'Show answer' }).click();
+    expect(await card.getAttribute('data-sentence')).toMatch(/^s/);
+    await page.getByRole('button', { name: 'Good' }).click();
+  }
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await sources.getByRole('button', { name: 'Film and TV subtitles' }).click();
+  await expect(sources.getByRole('button', { name: 'Film and TV subtitles' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await closeFirstVisit(page);
+  // the unrevealed sentence is replaced at once, and with no source there is nothing to show
+  await expect(page.getByRole('alert')).toContainText('Turn on at least one sentence source');
+  await expect(page.getByRole('button', { name: 'Show answer' })).toBeDisabled();
+});

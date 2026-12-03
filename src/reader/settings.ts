@@ -1,6 +1,6 @@
 import { createSignal } from 'solid-js';
 import { initialState, migrateLevelScore, normalizeState, type LearnerState } from './model';
-import { RECENT_LIMIT } from './session';
+import type { Source } from './session';
 
 const PREFIX = 'genanki-web:reader:';
 
@@ -13,6 +13,8 @@ export interface ReaderSettings {
   textSize: number;
   /** Transliteration and translation size in CSS pixels. */
   latinSize: number;
+  /** Which sentence sources to read from. */
+  sources: Record<Source, boolean>;
 }
 
 export const FONT_SIZE_LIMITS = {
@@ -27,6 +29,7 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   speechRate: 0.9,
   textSize: 26,
   latinSize: 17,
+  sources: { t: true, s: true, w: true },
 };
 
 function read<T>(key: string): T | undefined {
@@ -65,9 +68,11 @@ const [learner, setLearnerSignal] = createSignal<LearnerState>(
 );
 /** Bumped when the estimate is set by hand, so the shown sentence can follow it. */
 const [estimateVersion, setEstimateVersion] = createSignal(0);
+const savedSettings = read<Partial<ReaderSettings>>('settings') ?? {};
 const [settings, setSettingsSignal] = createSignal<ReaderSettings>({
   ...DEFAULT_SETTINGS,
-  ...read<Partial<ReaderSettings>>('settings'),
+  ...savedSettings,
+  sources: { ...DEFAULT_SETTINGS.sources, ...savedSettings.sources },
 });
 
 export { estimateVersion, learner, settings };
@@ -100,15 +105,6 @@ export function updateSettings(change: Partial<ReaderSettings>): void {
 export function resetSettings(): void {
   setSettingsSignal({ ...DEFAULT_SETTINGS });
   remove('settings');
-}
-
-export function readRecent(): number[] {
-  const recent = read<number[]>('recent');
-  return Array.isArray(recent) ? recent.slice(-RECENT_LIMIT) : [];
-}
-
-export function writeRecent(recent: number[]): void {
-  write('recent', recent);
 }
 
 function today(): string {

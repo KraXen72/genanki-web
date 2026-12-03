@@ -42,3 +42,38 @@ test('keyboard shortcuts reveal and answer', async ({ page }) => {
   await page.keyboard.press('1');
   await expect(page.getByText('1 today')).toBeVisible();
 });
+
+test('swipes reveal and answer anywhere on the page', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Desktop Firefox has no Touch constructor');
+  await page.goto('./reader.html');
+  await page.getByRole('dialog').getByRole('button', { name: 'Close settings' }).first().click();
+  await expect(page.locator('.reader-sentence')).toBeVisible();
+
+  const swipe = (dx: number, dy: number) =>
+    page.evaluate(
+      ([dx, dy]) => {
+        const touch = (x: number, y: number) =>
+          new Touch({ identifier: 1, target: document.body, clientX: x, clientY: y });
+        const start = touch(200, 400);
+        const end = touch(200 + dx, 400 + dy);
+        window.dispatchEvent(
+          new TouchEvent('touchstart', { touches: [start], changedTouches: [start] }),
+        );
+        window.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [end] }));
+      },
+      [dx, dy],
+    );
+
+  await swipe(0, -120);
+  await expect(page.getByRole('button', { name: 'Good' })).toBeVisible();
+  await swipe(-120, 0);
+  await expect(page.getByText('1 today')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Show answer' })).toBeVisible();
+
+  // answers need a revealed sentence
+  await swipe(120, 0);
+  await expect(page.getByText('1 today')).toBeVisible();
+  await swipe(0, -120);
+  await swipe(120, 0);
+  await expect(page.getByText('2 today')).toBeVisible();
+});

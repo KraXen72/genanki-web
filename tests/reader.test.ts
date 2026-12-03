@@ -27,12 +27,23 @@ describe('reader text', () => {
 describe('reader level', () => {
   it('moves up slowly with good answers and down quickly with again', () => {
     let score = scoreForLevel(3);
-    for (let i = 0; i < 9; i++) score = rate(score, 'good');
+    for (let i = 0; i < 7; i++) score = rate(score, 'good');
     expect(levelOf(score)).toBe(3);
-    for (let i = 0; i < 2; i++) score = rate(score, 'easy');
+    score = rate(score, 'good');
+    expect(levelOf(score)).toBe(3);
+    for (let i = 0; i < 2; i++) score = rate(score, 'good');
     expect(levelOf(score)).toBe(4);
-    for (let i = 0; i < 5; i++) score = rate(score, 'again');
+    for (let i = 0; i < 4; i++) score = rate(score, 'again');
     expect(levelOf(score)).toBe(2);
+  });
+
+  it('holds the level at about 85% good answers', () => {
+    let score = scoreForLevel(4);
+    for (let round = 0; round < 50; round++) {
+      for (let i = 0; i < 17; i++) score = rate(score, 'good');
+      for (let i = 0; i < 3; i++) score = rate(score, 'again');
+    }
+    expect(levelOf(score)).toBe(4);
   });
 
   it('stays within the available levels', () => {
@@ -82,5 +93,17 @@ describe('reader data', () => {
         expect(flags & ~3).toBe(0);
       }
     }
+  });
+});
+
+describe('reader swipes', () => {
+  it('recognises clear swipes and ignores short or diagonal ones', async () => {
+    const { classifySwipe } = await import('../src/reader/swipe');
+    expect(classifySwipe(0, -80)).toBe('up');
+    expect(classifySwipe(-90, 10)).toBe('left');
+    expect(classifySwipe(90, -20)).toBe('right');
+    expect(classifySwipe(0, 80)).toBeUndefined();
+    expect(classifySwipe(30, -20)).toBeUndefined();
+    expect(classifySwipe(70, -70)).toBeUndefined();
   });
 });

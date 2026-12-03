@@ -11,13 +11,15 @@ export const DEFAULT_LEVEL = 3;
 export type Rating = 'again' | 'hard' | 'good' | 'easy';
 
 /**
- * How far each answer moves the level score. The level is the whole part of the score, so
- * about 20 "good" answers in a row move up one level, and a few "again" answers move down one.
+ * How far each answer moves the level score; the level is the whole part of the score.
+ * Swipes only give "again" and "good", so those two set the balance: the level holds steady
+ * when about 85% of sentences are "good" (0.34 / (0.34 + 0.06)), rises one level after about
+ * 17 "good" answers in a row, and drops one after about three "again" answers.
  */
 export const RATING_STEP: Record<Rating, number> = {
-  again: -0.3,
-  hard: -0.1,
-  good: 0.05,
+  again: -0.34,
+  hard: -0.12,
+  good: 0.06,
   easy: 0.2,
 };
 

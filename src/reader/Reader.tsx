@@ -22,6 +22,7 @@ import {
   writeTodayCount,
 } from './settings';
 import { SettingsDialog } from './Settings';
+import { listenForSwipes, type Swipe } from './swipe';
 import { removeStress, transliterate } from './text';
 
 const ratings: { rating: Rating; label: string; key: string; class: string }[] = [
@@ -121,9 +122,19 @@ export function Reader() {
     }
   }
 
+  function onSwipe(swipe: Swipe) {
+    if (settingsDialog?.open) return;
+    if (swipe === 'up') reveal();
+    else if (revealed()) answer(swipe === 'left' ? 'good' : 'again');
+  }
+
   onMount(() => {
     void next();
     window.addEventListener('keydown', onKey);
+    const stopSwipes = listenForSwipes(onSwipe, (target) => {
+      return target instanceof Element && !!target.closest('dialog, input');
+    });
+    onCleanup(stopSwipes);
   });
   onCleanup(() => {
     window.removeEventListener('keydown', onKey);
@@ -227,6 +238,9 @@ export function Reader() {
             </For>
           </div>
         </Show>
+        <p class="mt-3 text-center text-xs text-base-content/50 sm:hidden">
+          Swipe up to show · swipe left for Good · swipe right for Again
+        </p>
         <p class="mt-3 hidden text-center text-xs text-base-content/50 sm:block">
           Space shows the answer · 1–4 answer · P plays audio
         </p>

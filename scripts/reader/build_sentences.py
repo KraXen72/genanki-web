@@ -417,32 +417,60 @@ def _stress_worker(texts: list[str]) -> list[tuple[str, bool]]:
     return out
 
 
-def stress_all(texts: list[str], workers: int) -> list[tuple[str, bool]]:
-    chunks = [texts[i : i + 2000] for i in range(0, len(texts), 2000)]
-    results: list[tuple[str, bool]] = []
-    with ProcessPoolExecutor(max_workers=workers) as pool:
-        for done, chunk in enumerate(pool.map(_stress_worker, chunks), start=1):
-            results.extend(chunk)
-            print(f'stress: {min(done * 2000, len(texts))}/{len(texts)}', flush=True)
-    return results
+def read_cache(path: Path) -> dict[str, list]:
+    cache: dict[str, list] = {}
+    if path.exists():
+        for line in open(path, encoding='utf8'):
+            try:
+                key, *value = json.loads(line)
+            except ValueError:
+                continue  # a line cut off by an interrupted run
+            cache[key] = value
+    return cache
 
 
-def translate_all(texts: list[str], model: Path, threads: int) -> list[str]:
-    import ctranslate2
-    import sentencepiece
+def stress_all(texts: list[str], workers: int, cache_path: Path) -> list[tuple[str, bool]]:
+    """Stress marks for each text; finished texts are kept in a cache so reruns are quick."""
+    cache = read_cache(cache_path)
+    missing = sorted({text for text in texts if text not in cache})
+    chunks = [missing[i : i + 2000] for i in range(0, len(missing), 2000)]
+    with ProcessPoolExecutor(max_workers=workers) as pool, open(cache_path, 'a', encoding='utf8') as out:
+        for done, (chunk, results) in enumerate(zip(chunks, pool.map(_stress_worker, chunks)), 1):
+            for text, (marked, uncertain) in zip(chunk, results):
+                cache[text] = [marked, uncertain]
+                out.write(json.dumps([text, marked, uncertain], ensure_ascii=False) + '\n')
+            out.flush()
+            print(f'stress: {min(done * 2000, len(missing))}/{len(missing)}', flush=True)
+    return [(cache[text][0], bool(cache[text][1])) for text in texts]
 
-    translator = ctranslate2.Translator(str(model / 'ct2'), device='cpu', intra_threads=threads)
-    source = sentencepiece.SentencePieceProcessor(model_file=str(model / 'source.spm'))
-    target = sentencepiece.SentencePieceProcessor(model_file=str(model / 'target.spm'))
-    out: list[str] = []
-    for start in range(0, len(texts), 512):
-        batch = texts[start : start + 512]
-        results = translator.translate_batch(
-            [source.encode(text, out_type=str) for text in batch], max_batch_size=32, beam_size=2
-        )
-        out.extend(target.decode(result.hypotheses[0]) for result in results)
-        print(f'translate: {len(out)}/{len(texts)}', flush=True)
-    return out
+
+def translate_all(texts: list[str], cache: Path, threads: int) -> list[str]:
+    """English for each text; finished translations are cached so reruns are quick."""
+    cache_path = cache / 'translations.jsonl'
+    done = read_cache(cache_path)
+    missing = sorted({text for text in texts if text not in done})
+    if missing:
+        import ctranslate2
+        import sentencepiece
+
+        model = fetch_translator(cache)
+        translator = ctranslate2.Translator(str(model / 'ct2'), device='cpu', intra_threads=threads)
+        source = sentencepiece.SentencePieceProcessor(model_file=str(model / 'source.spm'))
+        target = sentencepiece.SentencePieceProcessor(model_file=str(model / 'target.spm'))
+        with open(cache_path, 'a', encoding='utf8') as out:
+            for start in range(0, len(missing), 512):
+                batch = missing[start : start + 512]
+                results = translator.translate_batch(
+                    [source.encode(text, out_type=str) for text in batch],
+                    max_batch_size=32,
+                    beam_size=2,
+                )
+                for text, result in zip(batch, results):
+                    done[text] = [target.decode(result.hypotheses[0])]
+                    out.write(json.dumps([text, done[text][0]], ensure_ascii=False) + '\n')
+                out.flush()
+                print(f'translate: {min(start + 512, len(missing))}/{len(missing)}', flush=True)
+    return [done[text][0] for text in texts]
 
 
 # ---------------------------------------------------------------------------------------------
@@ -485,13 +513,13 @@ def main() -> None:
     rows = [row for buckets in chosen.values() for bucket in buckets.values() for row in bucket]
     web_rows = [i for i, row in enumerate(rows) if row[0].startswith('w')]
     if web_rows:
-        english = translate_all([rows[i][1] for i in web_rows], fetch_translator(args.cache), 2)
+        english = translate_all([rows[i][1] for i in web_rows], args.cache, 2)
         for i, translation in zip(web_rows, english):
             rows[i] = (rows[i][0], rows[i][1], translation, rows[i][3])
-    stressed = stress_all([row[1] for row in rows], args.workers)
+    stressed = stress_all([row[1] for row in rows], args.workers, args.cache / 'stress.jsonl')
 
     words: dict[str, int] = {}
-    final: dict[int, list] = defaultdict(list)
+    marked_rows = []
     dropped = 0
     for (sid, text, english, flags), (marked, uncertain) in zip(rows, stressed):
         tokens = lexicon.tokens(marked)
@@ -501,12 +529,17 @@ def main() -> None:
         for token in tokens:
             if token:
                 words[token[0]] = min(token[1], words.get(token[0], token[1]))
-        rarest = max(token[1] for token in tokens if token)
-        bucket = bucket_of(rarest)
+        marked_rows.append((sid, marked, english, flags | (2 if uncertain else 0), tokens))
+
+    # A lemma's rank is its best rank over every form in the pool, so a sentence's bucket is
+    # decided only now, from the same ranks the app will read from the word table.
+    final: dict[int, list] = defaultdict(list)
+    for row in marked_rows:
+        bucket = bucket_of(max(words[token[0]] for token in row[4] if token))
         if bucket is None:
             dropped += 1
             continue
-        final[bucket].append((sid, marked, english, flags | (2 if uncertain else 0), tokens))
+        final[bucket].append(row)
     print(f'dropped after stress marking: {dropped}')
 
     table = sorted(words.items(), key=lambda item: (item[1], item[0]))

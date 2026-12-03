@@ -1,114 +1,161 @@
 """
-Builds the sentence pool for the reading page (reader.html).
+Builds the sentence pool for genanki read (reader.html) from three sources:
+
+- Tatoeba: native-speaker Russian sentences with a human English translation (~45%),
+- OpenSubtitles v2018 en-ru (OPUS, https://www.opensubtitles.org): film and TV dialogue with the
+  aligned English subtitle (~40%),
+- Leipzig Corpora Collection rus-ru_web-public_2019_1M: Russian web sentences, translated to
+  English with the OPUS-MT ru-en model and marked as machine-translated (~15%).
 
 Usage:
-    pip install pymorphy3 wordfreq ruaccent zstandard
-    python scripts/reader/build_sentences.py [--cache DIR] [--per-bucket N]
+    pip install pymorphy3 wordfreq ruaccent zstandard ctranslate2 sentencepiece
+    python scripts/reader/build_sentences.py [--cache DIR] [--scale 1.0] [--workers 2]
 
-Downloads the Tatoeba exports into the cache directory (default: .cache/tatoeba), then:
-1. keeps Russian sentences written by native speakers that have an English translation,
-2. keeps 4-14 words and drops near-duplicates and most Tom/Mary sentences,
-3. ranks every word by frequency (lemmatized with pymorphy3, ranked with wordfreq; names are
-   skipped) and sorts each sentence into a bucket by its rarest word,
-4. adds stress marks with ruaccent and flags sentences where a mark contradicts the ru-stress
-   dictionary that the card validator uses,
-5. writes src/reader/data/bucket-N.json and buckets.json.
+Downloads go to the cache directory (default .cache/reader). For each source the script filters
+candidates, ranks every word by frequency (lemmatized with pymorphy3, ranked with wordfreq; names
+skipped), sorts sentences into buckets by their rarest word, adds stress marks with ruaccent
+(flagging marks that contradict the ru-stress dictionary), and writes to src/reader/data/:
 
-Each sentence is [tatoeba id, stressed Russian, English, flags, ranks]: flags is a bit set
-(1 = native audio exists on Tatoeba, 2 = at least one stress mark is uncertain), and ranks
-holds the frequency rank of each distinct word, rarest first, for the comprehension model in
-src/reader/model.ts. Buckets only let the app download the part of the pool near the reader's
-vocabulary; the model, not the bucket, decides which sentence comes next.
+- manifest.json: buckets, their shard files, and counts,
+- words.json.zst: [[lemma, rank], ...]; a sentence refers to words by index into this list,
+- b{bucket}-{shard}.json.zst: [[id, stressed Russian, English, flags, words], ...].
+
+`id` is stable across runs: "t" + Tatoeba id, or "s"/"w" + a hash of the Russian text, so the
+reader's history survives regeneration. `flags`: 1 = Tatoeba has a native recording, 2 = a stress
+mark is uncertain, 4 = the English is machine-translated. `words` has one entry per Cyrillic word
+token of the stressed text (the regex WORD below, which the app mirrors), holding the word's index
+or -1 for names and fragments. Output is deterministic, so unchanged shards keep their bytes and
+their content-hashed URLs, and browsers keep their cached copies.
 """
+
+from __future__ import annotations
 
 import argparse
 import bz2
+import hashlib
 import json
 import random
 import re
 import tarfile
 import urllib.request
-from collections import defaultdict
+import zipfile
+from collections import Counter, defaultdict
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'src/reader/data'
 STRESS_DICTIONARY = ROOT / 'src/validators/ru-stress/dictionary.txt.zst'
-EXPORTS = 'https://downloads.tatoeba.org/exports/'
-FILES = {
+
+TATOEBA = 'https://downloads.tatoeba.org/exports/'
+TATOEBA_FILES = {
     'rus_sentences_detailed.tsv': 'per_language/rus/rus_sentences_detailed.tsv.bz2',
     'eng_sentences.tsv': 'per_language/eng/eng_sentences.tsv.bz2',
     'links.csv': 'links.tar.bz2',
     'sentences_with_audio.csv': 'sentences_with_audio.tar.bz2',
     'user_languages.csv': 'user_languages.tar.bz2',
 }
+SUBTITLES_URL = 'https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/moses/en-ru.txt.zip'
+WEB_URL = 'https://downloads.wortschatz-leipzig.de/corpora/rus-ru_web-public_2019_1M.tar.gz'
+WEB_SENTENCES = 'rus-ru_web-public_2019_1M/rus-ru_web-public_2019_1M-sentences.txt'
+MT_URL = 'https://object.pouta.csc.fi/OPUS-MT-models/ru-en/opus-2020-02-26.zip'
 
 # Upper frequency rank of the rarest word in each bucket; bucket 1 is index 0.
 BUCKET_LIMITS = [500, 1000, 2000, 3500, 6000, 10000, 20000]
+# Sentences per source, before --scale; each bucket gets an even share.
+TARGETS = {'t': 90_000, 's': 80_000, 'w': 30_000}
+SHARD_SIZE = 3000
 UNKNOWN_RANK = 100_000
-NAMES = re.compile(r'\b(Том|Тома|Тому|Томом|Томе|Мэри|Мэрии)\b')
-NAME_SHARE = 0.04
 STRESS = '́'
 VOWELS = 'аеиоуыэюяё'
+# One token per Cyrillic word, stress marks and hyphenated compounds included. The app splits the
+# stressed text with the same pattern to find which word was tapped.
 WORD = re.compile(r'[А-Яа-яЁё́-]+')
+NAMES = re.compile(r'\b(Том|Тома|Тому|Томом|Томе|Мэри|Мэрии)\b')
+NAME_SHARE = 0.04
+USER_AGENT = {'User-Agent': 'genanki-web reader build'}
 
 
-def fetch(cache: Path) -> None:
-    cache.mkdir(parents=True, exist_ok=True)
-    for name, remote in FILES.items():
-        if (cache / name).exists():
+# ---------------------------------------------------------------------------------------------
+# downloads
+
+
+def download(url: str, target: Path) -> Path:
+    if not target.exists():
+        print(f'downloading {url}', flush=True)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        partial = target.with_suffix(target.suffix + '.part')
+        request = urllib.request.Request(url, headers=USER_AGENT)
+        with urllib.request.urlopen(request) as response, open(partial, 'wb') as file:
+            while chunk := response.read(1 << 20):
+                file.write(chunk)
+        partial.rename(target)
+    return target
+
+
+def fetch_tatoeba(cache: Path) -> Path:
+    folder = cache / 'tatoeba'
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, remote in TATOEBA_FILES.items():
+        if (folder / name).exists():
             continue
-        archive = cache / Path(remote).name
-        if not archive.exists():
-            print(f'downloading {remote}')
-            request = urllib.request.Request(EXPORTS + remote, headers={'User-Agent': 'genanki-web reader build'})
-            with urllib.request.urlopen(request) as response, open(archive, 'wb') as file:
-                while chunk := response.read(1 << 20):
-                    file.write(chunk)
+        archive = download(TATOEBA + remote, folder / Path(remote).name)
         if remote.endswith('.tar.bz2'):
             with tarfile.open(archive) as tar:
-                tar.extractall(cache, filter='data')
+                tar.extractall(folder, filter='data')
         else:
-            with bz2.open(archive) as source, open(cache / name, 'wb') as target:
+            with bz2.open(archive) as source, open(folder / name, 'wb') as target:
                 while chunk := source.read(1 << 20):
                     target.write(chunk)
+    return folder
 
 
-def load_pool(cache: Path) -> dict[int, tuple[str, str]]:
-    native = set()
-    for line in open(cache / 'user_languages.csv', encoding='utf8'):
-        parts = line.rstrip('\n').split('\t')
-        if len(parts) >= 3 and parts[0] == 'rus' and parts[1] == '5':
-            native.add(parts[2])
-
-    russian = {}
-    for line in open(cache / 'rus_sentences_detailed.tsv', encoding='utf8'):
-        parts = line.split('\t')
-        if parts[3] in native and 4 <= len(parts[2].split()) <= 14:
-            russian[int(parts[0])] = parts[2].strip()
-
-    linked: dict[int, int] = {}
-    for line in open(cache / 'links.csv'):
-        source, target = map(int, line.split('\t'))
-        if source in russian and source not in linked:
-            linked[source] = target
-    wanted = set(linked.values())
-
-    english = {}
-    for line in open(cache / 'eng_sentences.tsv', encoding='utf8'):
-        parts = line.rstrip('\n').split('\t')
-        if int(parts[0]) in wanted:
-            english[int(parts[0])] = parts[2]
-
-    return {
-        sid: (text, english[linked[sid]])
-        for sid, text in russian.items()
-        if linked.get(sid) in english
-    }
+def fetch_subtitles(cache: Path) -> Path:
+    folder = cache / 'opensubtitles'
+    if not (folder / 'OpenSubtitles.en-ru.ru').exists():
+        with zipfile.ZipFile(download(SUBTITLES_URL, cache / 'opensubtitles-en-ru.zip')) as archive:
+            archive.extractall(folder)
+    return folder
 
 
-def load_audio(cache: Path) -> set[int]:
-    return {int(line.split('\t')[0]) for line in open(cache / 'sentences_with_audio.csv')}
+def fetch_web(cache: Path) -> Path:
+    path = cache / 'leipzig' / WEB_SENTENCES
+    if not path.exists():
+        with tarfile.open(download(WEB_URL, cache / 'leipzig.tar.gz')) as tar:
+            tar.extractall(cache / 'leipzig', filter='data')
+    return path
+
+
+def fetch_translator(cache: Path) -> Path:
+    folder = cache / 'opus-mt-ru-en'
+    converted = folder / 'ct2'
+    if not (converted / 'model.bin').exists():
+        with zipfile.ZipFile(download(MT_URL, cache / 'opus-mt-ru-en.zip')) as archive:
+            archive.extractall(folder)
+        from ctranslate2.converters import OpusMTConverter
+
+        OpusMTConverter(str(folder)).convert(str(converted), quantization='int8', force=True)
+    return folder
+
+
+# ---------------------------------------------------------------------------------------------
+# cleaning and filters
+
+
+def stable_id(prefix: str, text: str) -> str:
+    """A short id from the normalized text, so the same sentence keeps its id across runs."""
+    digest = hashlib.blake2b(dedupe_key(text).encode(), digest_size=6).digest()
+    return prefix + base36(int.from_bytes(digest, 'big'))
+
+
+def base36(number: int) -> str:
+    digits = '0123456789abcdefghijklmnopqrstuvwxyz'
+    out = ''
+    while True:
+        number, rest = divmod(number, 36)
+        out = digits[rest] + out
+        if not number:
+            return out
 
 
 def dedupe_key(text: str) -> str:
@@ -116,7 +163,149 @@ def dedupe_key(text: str) -> str:
     return re.sub(r'[^а-я ]', '', text).replace('вы ', 'ты ').strip()
 
 
-class Scorer:
+def tidy_spaces(text: str) -> str:
+    text = text.replace(' ', ' ').replace('...', '…')
+    text = re.sub(r'\s+([,.!?…:;])', r'\1', text)
+    return re.sub(r'\s+', ' ', text).strip()
+
+
+def word_count(text: str) -> int:
+    return len(WORD.findall(text))
+
+
+def cyrillic_only(text: str) -> bool:
+    """Russian letters and ordinary punctuation only: no Latin, digits, or markup."""
+    return not re.search(r'[A-Za-z0-9<>\[\]{}#@*_/\\|♪♫~=+^%$&]', text)
+
+
+def clean_subtitle(russian: str, english: str) -> tuple[str, str] | None:
+    """A one-speaker subtitle line and its English, or None when the pair is unusable."""
+    russian, english = tidy_spaces(russian), tidy_spaces(english)
+    # a leading dash marks dialogue; a dash inside means two speakers in one line
+    russian = re.sub(r'^[-–—]\s*', '', russian)
+    english = re.sub(r'^[-–—]\s*', '', english)
+    if re.search(r'\s[-–—]\s', russian) or re.search(r'\s[-–—]\s', english):
+        return None
+    if not cyrillic_only(russian) or not re.fullmatch(r"[A-Za-z0-9 ,.!?'\"’‘“”:;…()-]+", english):
+        return None
+    if not re.match(r'[А-ЯЁ]', russian) or not re.search(r'[.!?…]$', russian):
+        return None
+    if not 3 <= word_count(russian) <= 14 or russian.upper() == russian:
+        return None
+    ratio = len(russian) / max(1, len(english))
+    if not 0.6 <= ratio <= 1.9:
+        return None
+    return russian, english
+
+
+def clean_web(text: str) -> str | None:
+    """A plain, ordinary web sentence, or None for lists, legalese, headlines, and fragments."""
+    text = tidy_spaces(text)
+    if not cyrillic_only(text) or '№' in text or '«' in text and '»' not in text:
+        return None
+    if not re.match(r'[А-ЯЁ][а-яё]', text) or not re.search(r'[а-яё»)][.!?]$', text):
+        return None
+    if not 5 <= word_count(text) <= 16:
+        return None
+    # long chains of capitalized words are usually names of laws, places, or organizations
+    capitals = sum(1 for word in WORD.findall(text)[1:] if word[0].isupper())
+    if capitals > 2 or text.count('(') or text.count(';') or text.count(':') > 1:
+        return None
+    return text
+
+
+# ---------------------------------------------------------------------------------------------
+# candidates per source
+
+
+def tatoeba_candidates(folder: Path) -> list[tuple[str, str, str, int]]:
+    native = set()
+    for line in open(folder / 'user_languages.csv', encoding='utf8'):
+        parts = line.rstrip('\n').split('\t')
+        if len(parts) >= 3 and parts[0] == 'rus' and parts[1] == '5':
+            native.add(parts[2])
+
+    russian = {}
+    for line in open(folder / 'rus_sentences_detailed.tsv', encoding='utf8'):
+        parts = line.split('\t')
+        text = tidy_spaces(parts[2])
+        if parts[3] in native and 4 <= len(text.split()) <= 14:
+            russian[int(parts[0])] = text
+
+    linked: dict[int, int] = {}
+    for line in open(folder / 'links.csv'):
+        source, target = map(int, line.split('\t'))
+        if source in russian and source not in linked:
+            linked[source] = target
+    wanted = set(linked.values())
+    english = {}
+    for line in open(folder / 'eng_sentences.tsv', encoding='utf8'):
+        parts = line.rstrip('\n').split('\t')
+        if int(parts[0]) in wanted:
+            english[int(parts[0])] = parts[2]
+    audio = {int(line.split('\t')[0]) for line in open(folder / 'sentences_with_audio.csv')}
+
+    return [
+        (f't{sid}', text, english[linked[sid]], 1 if sid in audio else 0)
+        for sid, text in russian.items()
+        if linked.get(sid) in english
+    ]
+
+
+def subtitle_candidates(folder: Path, keep: int) -> list[tuple[str, str, str, int]]:
+    """About `keep` usable lines, spread over many films: at most 12 lines from each film."""
+    russian_lines = open(folder / 'OpenSubtitles.en-ru.ru', encoding='utf8')
+    english_lines = open(folder / 'OpenSubtitles.en-ru.en', encoding='utf8')
+    id_lines = open(folder / 'OpenSubtitles.en-ru.ids', encoding='utf8')
+    per_film: Counter[str] = Counter()
+    seen: set[str] = set()
+    found: list[tuple[str, str, str, int]] = []
+    usable = 0
+    for russian, english, ids in zip(russian_lines, english_lines, id_lines):
+        parts = ids.rstrip('\n').split('\t')
+        # one subtitle sentence on each side; merged or split alignments are less reliable
+        if len(parts) != 4 or ' ' in parts[2] or ' ' in parts[3]:
+            continue
+        pair = clean_subtitle(russian, english)
+        if not pair:
+            continue
+        key = dedupe_key(pair[0])
+        if key in seen:
+            continue
+        seen.add(key)
+        usable += 1
+        film = parts[1].split('/')[2]
+        # a hash decides which lines are sampled, so reruns pick the same ones
+        if int(hashlib.blake2b(key.encode(), digest_size=4).hexdigest(), 16) % 1000 >= 120:
+            continue
+        if per_film[film] >= 12:
+            continue
+        per_film[film] += 1
+        found.append((stable_id('s', pair[0]), pair[0], pair[1], 0))
+    print(f'subtitles: {usable} usable lines, {len(found)} sampled from {len(per_film)} films')
+    random.Random(7).shuffle(found)
+    return found[:keep]
+
+
+def web_candidates(path: Path) -> list[tuple[str, str, str, int]]:
+    found = []
+    seen = set()
+    for line in open(path, encoding='utf8'):
+        _, _, text = line.rstrip('\n').partition('\t')
+        cleaned = clean_web(text)
+        if not cleaned or dedupe_key(cleaned) in seen:
+            continue
+        seen.add(dedupe_key(cleaned))
+        found.append((stable_id('w', cleaned), cleaned, '', 4))
+    print(f'web: {len(found)} usable sentences')
+    return found
+
+
+# ---------------------------------------------------------------------------------------------
+# words, buckets, stress, translation
+
+
+class Lexicon:
     def __init__(self) -> None:
         import pymorphy3
         from wordfreq import top_n_list
@@ -124,7 +313,7 @@ class Scorer:
         self.morph = pymorphy3.MorphAnalyzer()
         self.rank: dict[str, int] = {}
         for i, word in enumerate(top_n_list('ru', 100_000)):
-            self.rank.setdefault(word.replace('ё', 'е'), i)
+            self.rank.setdefault(word.replace('ё', 'е'), i + 1)
         self.lemmas: dict[str, str] = {}
 
     def lemma(self, word: str) -> str:
@@ -132,28 +321,52 @@ class Scorer:
             self.lemmas[word] = self.morph.parse(word)[0].normal_form.replace('ё', 'е')
         return self.lemmas[word]
 
-    def ranks(self, text: str) -> list[int]:
-        """One 1-based frequency rank per distinct lemma, rarest first; names are skipped."""
-        by_lemma: dict[str, int] = {}
+    def tokens(self, text: str) -> list[tuple[str, int] | None]:
+        """(lemma, rank) per WORD token, or None for names and fragments."""
+        out: list[tuple[str, int] | None] = []
         for i, word in enumerate(WORD.findall(text)):
+            plain = word.replace(STRESS, '').lower().replace('ё', 'е').strip('-')
             # a capital letter inside the sentence marks a name, which says nothing about difficulty
-            if i > 0 and word[0].isupper():
-                continue
-            plain = word.lower().replace('ё', 'е').strip('-')
-            if not plain:
+            if not plain or (i > 0 and word[0].isupper()):
+                out.append(None)
                 continue
             lemma = self.lemma(plain)
-            rank = min(self.rank.get(lemma, UNKNOWN_RANK), self.rank.get(plain, UNKNOWN_RANK)) + 1
-            by_lemma[lemma] = min(rank, by_lemma.get(lemma, rank))
-        return sorted(by_lemma.values(), reverse=True)
+            rank = min(self.rank.get(lemma, UNKNOWN_RANK), self.rank.get(plain, UNKNOWN_RANK))
+            out.append((lemma, rank))
+        return out
 
 
-def bucket_of(ranks: list[int]) -> int | None:
-    rarest = ranks[0] if ranks else 1
+def bucket_of(rarest: int) -> int | None:
     for bucket, limit in enumerate(BUCKET_LIMITS, start=1):
         if rarest <= limit:
             return bucket
     return None
+
+
+def select(
+    candidates: list[tuple[str, str, str, int]],
+    lexicon: Lexicon,
+    per_bucket: int,
+    seen: set[str],
+    cap_names: bool,
+) -> dict[int, list[tuple[str, str, str, int]]]:
+    buckets: dict[int, list] = defaultdict(list)
+    named: Counter[int] = Counter()
+    for candidate in candidates:
+        key = dedupe_key(candidate[1])
+        if key in seen:
+            continue
+        ranks = [token[1] for token in lexicon.tokens(candidate[1]) if token]
+        bucket = bucket_of(max(ranks)) if ranks else None
+        if bucket is None or len(buckets[bucket]) >= per_bucket:
+            continue
+        if cap_names and NAMES.search(candidate[1]):
+            if named[bucket] >= per_bucket * NAME_SHARE:
+                continue
+            named[bucket] += 1
+        seen.add(key)
+        buckets[bucket].append(candidate)
+    return buckets
 
 
 def load_stress_dictionary() -> dict[str, set[str]]:
@@ -169,16 +382,21 @@ def load_stress_dictionary() -> dict[str, set[str]]:
     return forms
 
 
-class Stresser:
-    def __init__(self) -> None:
+_stresser = None
+
+
+def _stress_worker(texts: list[str]) -> list[tuple[str, bool]]:
+    global _stresser
+    if _stresser is None:
         from ruaccent import RUAccent
 
-        self.accent = RUAccent()
-        self.accent.load(omograph_model_size='turbo3.1', use_dictionary=True)
-        self.dictionary = load_stress_dictionary()
-
-    def mark(self, text: str) -> tuple[str, bool]:
-        marked = self.accent.process_all(text)
+        accent = RUAccent()
+        accent.load(omograph_model_size='turbo3.1', use_dictionary=True)
+        _stresser = (accent, load_stress_dictionary())
+    accent, dictionary = _stresser
+    out = []
+    for text in texts:
+        marked = accent.process_all(text)
         # ruaccent writes "+" before the stressed vowel
         marked = re.sub(r'\+([А-Яа-яЁё])', lambda m: m.group(1) + STRESS, marked).replace('+', '')
         uncertain = False
@@ -187,84 +405,145 @@ class Stresser:
             nonlocal uncertain
             word = match.group(0)
             plain = word.replace(STRESS, '')
-            syllables = sum(c in VOWELS for c in plain.lower())
             # ё already shows the stress, and one-syllable words do not need a mark
-            if 'ё' in plain.lower() or syllables < 2:
+            if 'ё' in plain.lower() or sum(c in VOWELS for c in plain.lower()) < 2:
                 return plain
-            known = self.dictionary.get(plain.lower())
+            known = dictionary.get(plain.lower())
             if STRESS in word and known and word.lower() not in known:
                 uncertain = True
             return word
 
-        return WORD.sub(tidy, marked), uncertain
+        out.append((WORD.sub(tidy, marked), uncertain))
+    return out
+
+
+def stress_all(texts: list[str], workers: int) -> list[tuple[str, bool]]:
+    chunks = [texts[i : i + 2000] for i in range(0, len(texts), 2000)]
+    results: list[tuple[str, bool]] = []
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        for done, chunk in enumerate(pool.map(_stress_worker, chunks), start=1):
+            results.extend(chunk)
+            print(f'stress: {min(done * 2000, len(texts))}/{len(texts)}', flush=True)
+    return results
+
+
+def translate_all(texts: list[str], model: Path, threads: int) -> list[str]:
+    import ctranslate2
+    import sentencepiece
+
+    translator = ctranslate2.Translator(str(model / 'ct2'), device='cpu', intra_threads=threads)
+    source = sentencepiece.SentencePieceProcessor(model_file=str(model / 'source.spm'))
+    target = sentencepiece.SentencePieceProcessor(model_file=str(model / 'target.spm'))
+    out: list[str] = []
+    for start in range(0, len(texts), 512):
+        batch = texts[start : start + 512]
+        results = translator.translate_batch(
+            [source.encode(text, out_type=str) for text in batch], max_batch_size=32, beam_size=2
+        )
+        out.extend(target.decode(result.hypotheses[0]) for result in results)
+        print(f'translate: {len(out)}/{len(texts)}', flush=True)
+    return out
+
+
+# ---------------------------------------------------------------------------------------------
+# output
+
+
+def write_zst(path: Path, data) -> None:
+    import zstandard
+
+    raw = json.dumps(data, ensure_ascii=False, separators=(',', ':')).encode()
+    # no timestamps or dictionaries: equal input gives byte-identical files
+    path.write_bytes(zstandard.ZstdCompressor(level=19, write_checksum=False).compress(raw))
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument('--cache', type=Path, default=ROOT / '.cache/tatoeba')
-    parser.add_argument('--per-bucket', type=int, default=6000)
-    parser.add_argument('--seed', type=int, default=72)
+    parser.add_argument('--cache', type=Path, default=ROOT / '.cache/reader')
+    parser.add_argument('--scale', type=float, default=1.0, help='fraction of the full pool')
+    parser.add_argument('--workers', type=int, default=2)
+    parser.add_argument('--out', type=Path, default=OUT)
     args = parser.parse_args()
 
-    fetch(args.cache)
-    pool = load_pool(args.cache)
-    audio = load_audio(args.cache)
-    print(f'{len(pool)} native sentences with an English translation')
+    tatoeba = tatoeba_candidates(fetch_tatoeba(args.cache))
+    random.Random(72).shuffle(tatoeba)
+    # recorded Tatoeba sentences go first so that deduplication keeps them
+    tatoeba.sort(key=lambda candidate: not candidate[3] & 1)
+    print(f'tatoeba: {len(tatoeba)} native sentences with an English translation')
+    subtitles = subtitle_candidates(fetch_subtitles(args.cache), keep=400_000)
+    web = web_candidates(fetch_web(args.cache))
+    random.Random(9).shuffle(web)
 
-    random_ = random.Random(args.seed)
-    ids = sorted(pool)
-    random_.shuffle(ids)
-    # recorded sentences go first so that deduplication keeps them
-    ids.sort(key=lambda sid: sid not in audio)
-
-    scorer = Scorer()
+    lexicon = Lexicon()
     seen: set[str] = set()
-    buckets: dict[int, list[tuple[int, list[int]]]] = defaultdict(list)
-    named: dict[int, int] = defaultdict(int)
-    for sid in ids:
-        text = pool[sid][0]
-        key = dedupe_key(text)
-        if key in seen:
-            continue
-        ranks = scorer.ranks(text)
-        bucket = bucket_of(ranks)
-        if not ranks or bucket is None or len(buckets[bucket]) >= args.per_bucket:
-            continue
-        if NAMES.search(text):
-            if named[bucket] >= args.per_bucket * NAME_SHARE:
-                continue
-            named[bucket] += 1
-        seen.add(key)
-        buckets[bucket].append((sid, ranks))
-        if all(len(buckets[n]) >= args.per_bucket for n in range(1, len(BUCKET_LIMITS) + 1)):
-            break
+    chosen: dict[str, dict[int, list]] = {}
+    for source, candidates in [('t', tatoeba), ('s', subtitles), ('w', web)]:
+        per_bucket = int(TARGETS[source] * args.scale / len(BUCKET_LIMITS))
+        chosen[source] = select(candidates, lexicon, per_bucket, seen, cap_names=source == 't')
+        print(source, {bucket: len(rows) for bucket, rows in sorted(chosen[source].items())})
 
-    stresser = Stresser()
-    OUT.mkdir(parents=True, exist_ok=True)
-    for old in [*OUT.glob('level-*.json'), *OUT.glob('bucket-*.json'), OUT / 'levels.json']:
-        old.unlink(missing_ok=True)
-    summary = []
-    for bucket in sorted(buckets):
-        rows = []
-        for sid, ranks in sorted(buckets[bucket]):
-            text, english = pool[sid]
-            stressed, uncertain = stresser.mark(text)
-            flags = (1 if sid in audio else 0) | (2 if uncertain else 0)
-            rows.append([sid, stressed, english, flags, ranks])
-        with open(OUT / f'bucket-{bucket}.json', 'w', encoding='utf8') as file:
-            json.dump(rows, file, ensure_ascii=False, separators=(',', ':'))
-        summary.append({
+    rows = [row for buckets in chosen.values() for bucket in buckets.values() for row in bucket]
+    web_rows = [i for i, row in enumerate(rows) if row[0].startswith('w')]
+    if web_rows:
+        english = translate_all([rows[i][1] for i in web_rows], fetch_translator(args.cache), 2)
+        for i, translation in zip(web_rows, english):
+            rows[i] = (rows[i][0], rows[i][1], translation, rows[i][3])
+    stressed = stress_all([row[1] for row in rows], args.workers)
+
+    words: dict[str, int] = {}
+    final: dict[int, list] = defaultdict(list)
+    dropped = 0
+    for (sid, text, english, flags), (marked, uncertain) in zip(rows, stressed):
+        tokens = lexicon.tokens(marked)
+        if len(tokens) != len(WORD.findall(text)) or not any(tokens) or not english.strip():
+            dropped += 1
+            continue
+        for token in tokens:
+            if token:
+                words[token[0]] = min(token[1], words.get(token[0], token[1]))
+        rarest = max(token[1] for token in tokens if token)
+        bucket = bucket_of(rarest)
+        if bucket is None:
+            dropped += 1
+            continue
+        final[bucket].append((sid, marked, english, flags | (2 if uncertain else 0), tokens))
+    print(f'dropped after stress marking: {dropped}')
+
+    table = sorted(words.items(), key=lambda item: (item[1], item[0]))
+    index = {lemma: i for i, (lemma, _) in enumerate(table)}
+    args.out.mkdir(parents=True, exist_ok=True)
+    for old in [*args.out.glob('*.json'), *args.out.glob('*.json.zst')]:
+        old.unlink()
+    write_zst(args.out / 'words.json.zst', [[lemma, rank] for lemma, rank in table])
+
+    manifest = {'words': len(table), 'buckets': [], 'sources': Counter()}
+    for bucket in sorted(final):
+        # a stable order mixes the sources within every shard
+        entries = sorted(final[bucket], key=lambda row: hashlib.blake2b(row[0].encode()).digest())
+        shards = []
+        for number, start in enumerate(range(0, len(entries), SHARD_SIZE), start=1):
+            chunk = entries[start : start + SHARD_SIZE]
+            name = f'b{bucket}-{number}.json.zst'
+            write_zst(
+                args.out / name,
+                [
+                    [sid, text, english, flags, [index[t[0]] if t else -1 for t in tokens]]
+                    for sid, text, english, flags, tokens in chunk
+                ],
+            )
+            shards.append({'file': name, 'sentences': len(chunk)})
+            manifest['sources'].update(row[0][0] for row in chunk)
+        manifest['buckets'].append({
             'bucket': bucket,
             'minRank': BUCKET_LIMITS[bucket - 2] + 1 if bucket > 1 else 1,
             'maxRank': BUCKET_LIMITS[bucket - 1],
-            'sentences': len(rows),
-            'audio': sum(row[3] & 1 for row in rows),
-            'uncertain': sum(row[3] >> 1 & 1 for row in rows),
+            'sentences': len(entries),
+            'shards': shards,
         })
-        print(summary[-1])
-
-    with open(OUT / 'buckets.json', 'w', encoding='utf8') as file:
-        json.dump(summary, file, indent=2)
+        print(manifest['buckets'][-1]['bucket'], len(entries), 'sentences', len(shards), 'shards')
+    manifest['sources'] = dict(sorted(manifest['sources'].items()))
+    (args.out / 'manifest.json').write_text(json.dumps(manifest, indent=1) + '\n')
+    print('sources', manifest['sources'])
 
 
 if __name__ == '__main__':

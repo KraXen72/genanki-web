@@ -45,18 +45,45 @@ Install the recommended MDX extension in VS Code for syntax highlighting and lan
 
 ## genanki read
 
-`reader.html` (genanki read) shows one Russian sentence at a time. The front has no stress marks; the back adds stress marks, a Czech/Slovak-style scientific transliteration (`iuliia`, with `ch` and `jo`), audio, and the English translation. **Again**, **Hard**, **Good**, and **Easy** refine an estimate of the reader's vocabulary size instead of scheduling the sentence; **Again** also shows the sentence again five sentences later.
+`reader.html` (genanki read) shows one Russian sentence at a time. The front has no stress marks; the back adds stress marks, a Czech/Slovak-style scientific transliteration (`iuliia`, with `ch` and `jo`), audio, and the English translation. **Again**, **Hard**, **Good**, and **Easy** refine an estimate of the reader's vocabulary size instead of scheduling the sentence. On touch screens, swipe up anywhere to show the answer, left for **Good**, and right for **Again**. Tapping a word on the back opens a one-item menu that marks it as unknown (**Didn't know**, shown with a faint red background) or clears the mark. The undo button (or U / Ctrl+Z) puts the last answered sentence back, with its marks, for this visit. After each answer, AnkiDroid-style dots show above the card for two seconds: one red (Again), two yellow (Hard), three green (Good), or four blue (Easy). On phones the settings open as a bottom sheet that can be swiped down to close; its drag code is adapted from [az4521/zam](https://github.com/az4521/zam) with permission.
 
-The comprehension model lives in `src/reader/model.ts`. Each word is known with a Rasch probability `σ(1.5 · (θ − ln rank))`, where `θ` is the log of the vocabulary size and `rank` the word's frequency rank, and a sentence is understood when all its words are known (the product of those probabilities). After each answer `θ` takes one Elo-style step, the exact log-likelihood gradient of that answer, scaled by a step size that starts at 1.2 and decays to 0.06 and capped at a factor of two per answer. Again counts as 0, Good as 1, Hard as 0.5, and Easy as Good with a double step. Sentences are picked at random among those predicted 75–93% understood, aiming at 85%. `tests/reader-model.test.ts` checks the math (including the gradient against numerical differentiation), the edge cases, and simulated readers on synthetic and real sentences. The undo button (or U / Ctrl+Z) puts the last answered sentence back for this visit only. On phones the settings open as a bottom sheet that can be swiped down to close; its drag code is adapted from [az4521/zam](https://github.com/az4521/zam) with permission. On touch screens, swipe up anywhere to show the answer, left for **Good**, and right for **Again**. The estimate, recently seen sentence IDs, the daily count, and reading settings (including the Russian and Latin font sizes) are stored in `localStorage` under `genanki-web:reader:`. A browser without a saved estimate opens the settings to choose a starting vocabulary size; scores from the old 1–7 levels are converted. After each answer, AnkiDroid-style dots show above the card for two seconds: one red (Again), two yellow (Hard), three green (Good), or four blue (Easy).
+### Comprehension model
 
-Sentences come from [Tatoeba](https://tatoeba.org) (CC BY 2.0 FR): native-speaker Russian sentences of 4–14 words with an English translation. Audio streams from `audio.tatoeba.org` when a sentence has a recording and falls back to the browser's Russian voice; recordings are never bundled.
+The model lives in `src/reader/model.ts`. Each word is known with a Rasch probability `σ(1.5 · (θ − ln rank) + δ)`, where `θ` is the log of the vocabulary size, `rank` the word's frequency rank, and `δ` the reader's personal offset for that word (log-odds, within ±6). A sentence is understood when all its words are known (the product of those probabilities). Sentences are picked at random among those predicted 75–93% understood, aiming at 85%.
+
+After each answer, `θ` takes one Elo-style step, the exact log-likelihood gradient of that answer, scaled by a step size that starts at 1.2 and decays to 0.06, capped at a factor of two per answer. Each word's `δ` takes its own step (starting at 1, decaying to 0.2 per word):
+
+- without marks, a word gets its share of the sentence-level gradient, `(outcome − p) · (1 − p_i) / (1 − p)`: Good credits each word by its doubt, and Again blames mostly the words most likely to be unknown;
+- a marked word is observed as unknown and moves by `−p_i`; the unmarked words of that sentence count as known, fully on Good and at half weight on Again.
+
+Again counts as 0, Good as 1, Hard as 0.5, and Easy as Good with a double step. `tests/reader-model.test.ts` checks both gradients against numerical differentiation, the edge cases, and simulated readers on synthetic and real sentences.
+
+### Storage and history
+
+Settings, the estimate, the daily count, and the reading history are stored in `localStorage` under `genanki-web:reader:`. `understood` holds the ids of sentences answered Good or Easy, which never come back; `later` holds Again and Hard answers with their day, which come back after three days (and within the visit after five other sentences, for Again); `words` holds each lemma's offset and answer count. A year of daily reading takes a few hundred kilobytes. A browser without a saved estimate opens the settings to choose a starting vocabulary size; scores from the old 1–7 levels are converted.
+
+### Sentence data
+
+Sentences come from three sources, each with its own toggle in the settings:
+
+- [Tatoeba](https://tatoeba.org) (CC BY 2.0 FR): native-speaker sentences of 4–14 words with a human English translation, about 45% of the pool. Audio streams from `audio.tatoeba.org` when a sentence has a recording and falls back to the browser's Russian voice; recordings are never bundled.
+- [OpenSubtitles](https://www.opensubtitles.org) v2018 en-ru via [OPUS](https://opus.nlpl.eu): film and TV lines of 3–14 words with the aligned English subtitle, about 40%. Only 1:1 alignments of one speaker are kept, at most 12 lines per film.
+- [Leipzig Corpora Collection](https://wortschatz.uni-leipzig.de) `rus-ru_web-public_2019_1M`: ordinary web sentences of 5–16 words, about 15%, translated with the OPUS-MT ru-en model and marked as machine translation.
 
 ```sh
-pip install pymorphy3 wordfreq ruaccent zstandard
-python scripts/reader/build_sentences.py   # downloads Tatoeba exports into .cache/tatoeba
+pip install pymorphy3 wordfreq ruaccent zstandard ctranslate2 sentencepiece
+python scripts/reader/build_sentences.py   # downloads about 1.4 GB into .cache/reader
 ```
 
-The script removes near-duplicates and caps Tom/Mary sentences at 4% per bucket. It stores the `wordfreq` rank of each distinct lemmatized word (names excluded), sorts sentences into buckets by their rarest word so the app downloads only the part of the pool near the reader's vocabulary, adds stress with `ruaccent`, and flags sentences whose stress marks contradict the ru-stress dictionary. It writes `src/reader/data/bucket-1.json` to `bucket-7.json` and `buckets.json`; commit them. Production builds cache the bucket files like the dictionaries.
+The script removes near-duplicates and caps Tom/Mary sentences, ranks each word by the `wordfreq` rank of its lemma (names excluded), adds stress with `ruaccent` (flagging marks that contradict the ru-stress dictionary), and sorts sentences into seven buckets by their rarest word. Stress marks and translations are cached in `.cache/reader`, so a rerun after a filter change takes minutes instead of an hour. It writes, to `src/reader/data/`:
+
+- `manifest.json`: buckets and their shard files,
+- `words.json.zst`: `[lemma, rank]` per word; sentences refer to words by index,
+- `b{bucket}-{shard}.json.zst`: up to 3,000 sentences each, as `[id, stressed Russian, English, flags, words]`.
+
+Ids are stable across runs (`t` + Tatoeba id, or `s`/`w` + a hash of the text), so the reading history survives regeneration. `words` has one entry per Cyrillic word token of the stressed text, matching the `WORD` pattern in `src/reader/session.ts`, with the word's index or `-1` for names. Output is deterministic, so unchanged shards keep their bytes and their content-hashed URLs. Commit the files: the export needs an hour and 1.4 GB of downloads, which is too much for every deploy, and plain git handles the roughly 10 MB without LFS.
+
+The app downloads the word table and, for the buckets near the reader's vocabulary, one shard at a time, loading more only when fewer than 300 fresh sentences in the target band remain. Files are kept in Cache Storage (`genanki-web:reader-data:v1`) by content-hashed URL, because GitHub Pages lets browsers reuse files for only ten minutes; a cached file is never downloaded again, and files that a new deploy no longer lists are deleted.
 
 ## Russian dictionary data
 

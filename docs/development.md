@@ -67,15 +67,20 @@ Settings, the estimate, the daily count, and the reading history are stored in `
 Sentences come from three sources, each with its own toggle in the settings:
 
 - [Tatoeba](https://tatoeba.org) (CC BY 2.0 FR): native-speaker sentences of 4–14 words with a human English translation, about 45% of the pool. Audio streams from `audio.tatoeba.org` when a sentence has a recording and falls back to the browser's Russian voice; recordings are never bundled.
-- [OpenSubtitles](https://www.opensubtitles.org) v2018 en-ru via [OPUS](https://opus.nlpl.eu): film and TV lines of 3–14 words with the aligned English subtitle, about 40%. Only 1:1 alignments of one speaker are kept, at most 12 lines per film.
+- [OpenSubtitles](https://www.opensubtitles.org) v2018 en-ru via [OPUS](https://opus.nlpl.eu): film and TV dialogue with the aligned English subtitles, about 40%. A card is one to three consecutive lines (3–14 words each, at most 30 in all) from the same film, so lengths vary; only 1:1 alignments without speaker dashes are kept, at most 20 cards per film.
 - [Leipzig Corpora Collection](https://wortschatz.uni-leipzig.de) `rus-ru_web-public_2019_1M`: ordinary web sentences of 5–16 words, about 15%, translated with the OPUS-MT ru-en model and marked as machine translation.
 
+The export is a [uv](https://docs.astral.sh/uv/) project in `tools/reader-data`. It runs on CPU (also in WSL) and needs about 8 GB of disk for downloads; each stress worker needs about 2 GB of memory:
+
 ```sh
-pip install pymorphy3 wordfreq ruaccent zstandard ctranslate2 sentencepiece
-python scripts/reader/build_sentences.py   # downloads about 1.4 GB into .cache/reader
+uv run --project tools/reader-data reader-data export              # full pool, a few hours
+uv run --project tools/reader-data reader-data export --scale 0.01 --out /tmp/reader-data   # quick test
+uv run --project tools/reader-data --extra test pytest -q tools/reader-data/tests
 ```
 
-The script removes near-duplicates and caps Tom/Mary sentences, ranks each word by the `wordfreq` rank of its lemma (names excluded), adds stress with `ruaccent` (flagging marks that contradict the ru-stress dictionary), and sorts sentences into seven buckets by their rarest word. Stress marks and translations are cached in `.cache/reader`, so a rerun after a filter change takes minutes instead of an hour. It writes, to `src/reader/data/`:
+The same export runs on GitHub with **Actions → Export reader data → Run workflow** (or `gh workflow run reader-data.yml`). It keeps the finished stress marks and translations in the Actions cache, runs the tests, commits `src/reader/data` to the default branch only if they pass, and starts a deploy.
+
+Every Tatoeba and subtitle line is translated with OPUS-MT ru-en (CTranslate2, int8) and compared with its human English by character n-gram F-score; cards with a line below 0.3 are misaligned and dropped. The export removes near-duplicates and caps Tom/Mary sentences, ranks each word by the `wordfreq` rank of its lemma (names excluded), adds stress with `ruaccent` (flagging marks that contradict the ru-stress dictionary), and sorts sentences into seven buckets by their rarest word. Stress marks and translations are cached in `.cache/reader`, so a rerun after a filter change takes minutes instead of hours. It writes, to `src/reader/data/`:
 
 - `manifest.json`: buckets and their shard files,
 - `words.json.zst`: `[lemma, rank]` per word; sentences refer to words by index,

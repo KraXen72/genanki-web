@@ -3,16 +3,16 @@ Builds the sentence pool for genanki read (reader.html) from three sources:
 
 - Tatoeba: native-speaker Russian sentences with a human English translation (~45%),
 - OpenSubtitles v2018 en-ru (OPUS, https://www.opensubtitles.org): film and TV dialogue with the
-  aligned English subtitle (~40%),
+  aligned English subtitles, as cards of one to three consecutive lines (~40%),
 - Leipzig Corpora Collection rus-ru_web-public_2019_1M: Russian web sentences, translated to
   English with the OPUS-MT ru-en model and marked as machine-translated (~15%).
 
-Usage:
-    pip install pymorphy3 wordfreq ruaccent zstandard ctranslate2 sentencepiece
-    python scripts/reader/build_sentences.py [--cache DIR] [--scale 1.0] [--workers 2]
+Usage (from the repository root):
+    uv run --project tools/reader-data reader-data export [--scale 1.0] [--workers 2]
 
 Downloads go to the cache directory (default .cache/reader). For each source the script filters
-candidates, ranks every word by frequency (lemmatized with pymorphy3, ranked with wordfreq; names
+candidates, drops subtitle and Tatoeba pairs whose English does not match a machine translation
+of the Russian (misaligned lines), ranks every word by frequency (lemmatized with pymorphy3, ranked with wordfreq; names
 skipped), sorts sentences into buckets by their rarest word, adds stress marks with ruaccent
 (flagging marks that contradict the ru-stress dictionary), and writes to src/reader/data/:
 
@@ -44,7 +44,8 @@ from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+# tools/reader-data/src/reader_data/export.py → the repository root
+ROOT = Path(__file__).resolve().parents[4]
 OUT = ROOT / 'src/reader/data'
 STRESS_DICTIONARY = ROOT / 'src/validators/ru-stress/dictionary.txt.zst'
 
@@ -66,6 +67,17 @@ BUCKET_LIMITS = [500, 1000, 2000, 3500, 6000, 10000, 20000]
 # Sentences per source, before --scale; each bucket gets an even share.
 TARGETS = {'t': 90_000, 's': 80_000, 'w': 30_000}
 SHARD_SIZE = 3000
+# Candidates selected per bucket before the alignment check drops misaligned pairs.
+OVERSAMPLE = 1.35
+# Character n-gram F-score between a pair's English and a machine translation of its Russian;
+# misaligned subtitle pairs score about 0.1-0.25, loose but correct ones 0.3 and up.
+ALIGN_THRESHOLD = 0.3
+# Lines per subtitle card and how often each length is cut from a run of consecutive lines.
+CHUNK_WEIGHTS = {1: 0.4, 2: 0.35, 3: 0.25}
+MAX_CHUNK_WORDS = 30
+# Sampling rate per card length, which brings the cards to roughly 35/40/25%, and the cap per film.
+SAMPLE_PER_MILLE = {1: 120, 2: 300, 3: 600}
+CARDS_PER_FILM = 20
 UNKNOWN_RANK = 100_000
 STRESS = '́'
 VOWELS = 'аеиоуыэюяё'
@@ -160,7 +172,8 @@ def base36(number: int) -> str:
 
 
 def dedupe_key(text: str) -> str:
-    text = NAMES.sub('', text.lower().replace('ё', 'е'))
+    # names go before lowercasing: the pattern matches their capitalized forms
+    text = NAMES.sub('', text).lower().replace('ё', 'е')
     return re.sub(r'[^а-я ]', '', text).replace('вы ', 'ты ').strip()
 
 
@@ -204,7 +217,8 @@ def clean_web(text: str) -> str | None:
     text = tidy_spaces(text)
     if not cyrillic_only(text) or '№' in text or '«' in text and '»' not in text:
         return None
-    if not re.match(r'[А-ЯЁ][а-яё]', text) or not re.search(r'[а-яё»)][.!?]$', text):
+    # a capital then a lowercase letter or a space: one-letter words like Я or В may start it
+    if not re.match(r'[А-ЯЁ][а-яё ]', text) or not re.search(r'[а-яё»)][.!?]$', text):
         return None
     if not 5 <= word_count(text) <= 16:
         return None
@@ -215,11 +229,44 @@ def clean_web(text: str) -> str | None:
     return text
 
 
+def chrf(hypothesis: str, reference: str, order: int = 4) -> float:
+    """Character n-gram F-score (n = 1..order), a simple, language-agnostic similarity."""
+    a = re.sub(r'\s+', ' ', hypothesis.lower()).strip()
+    b = re.sub(r'\s+', ' ', reference.lower()).strip()
+    precision = recall = 0.0
+    used = 0
+    for n in range(1, order + 1):
+        grams_a = Counter(a[i : i + n] for i in range(len(a) - n + 1))
+        grams_b = Counter(b[i : i + n] for i in range(len(b) - n + 1))
+        if not grams_a or not grams_b:
+            continue
+        common = sum((grams_a & grams_b).values())
+        precision += common / sum(grams_a.values())
+        recall += common / sum(grams_b.values())
+        used += 1
+    if not used or precision + recall == 0:
+        return 0.0
+    precision, recall = precision / used, recall / used
+    return 2 * precision * recall / (precision + recall)
+
+
+def chunk_sizes(length: int, seed: str) -> list[int]:
+    """Cuts a run of consecutive lines into cards of 1-3 lines, the same way on every run."""
+    rng = random.Random(seed)
+    sizes = []
+    while length > 0:
+        size = rng.choices(list(CHUNK_WEIGHTS), weights=list(CHUNK_WEIGHTS.values()))[0]
+        size = min(size, length)
+        sizes.append(size)
+        length -= size
+    return sizes
+
+
 # ---------------------------------------------------------------------------------------------
 # candidates per source
 
 
-def tatoeba_candidates(folder: Path) -> list[tuple[str, str, str, int]]:
+def tatoeba_candidates(folder: Path) -> list[tuple]:
     native = set()
     for line in open(folder / 'user_languages.csv', encoding='utf8'):
         parts = line.rstrip('\n').split('\t')
@@ -247,48 +294,85 @@ def tatoeba_candidates(folder: Path) -> list[tuple[str, str, str, int]]:
     audio = {int(line.split('\t')[0]) for line in open(folder / 'sentences_with_audio.csv')}
 
     return [
-        (f't{sid}', text, english[linked[sid]], 1 if sid in audio else 0)
+        (f't{sid}', text, english[linked[sid]], 1 if sid in audio else 0, [(text, english[linked[sid]])])
         for sid, text in russian.items()
         if linked.get(sid) in english
     ]
 
 
-def subtitle_candidates(folder: Path, keep: int) -> list[tuple[str, str, str, int]]:
-    """About `keep` usable lines, spread over many films: at most 12 lines from each film."""
+def subtitle_candidates(folder: Path, keep: int) -> list[tuple]:
+    """About `keep` cards of 1-3 consecutive one-speaker lines, at most CARDS_PER_FILM per film.
+
+    Lines are consecutive when both the Russian and the English subtitle sentence numbers follow
+    on directly within the same pair of files, so a card never skips a line of the scene.
+    """
     russian_lines = open(folder / 'OpenSubtitles.en-ru.ru', encoding='utf8')
     english_lines = open(folder / 'OpenSubtitles.en-ru.en', encoding='utf8')
     id_lines = open(folder / 'OpenSubtitles.en-ru.ids', encoding='utf8')
     per_film: Counter[str] = Counter()
     seen: set[str] = set()
-    found: list[tuple[str, str, str, int]] = []
+    found: list[tuple] = []
     usable = 0
+    run: list[tuple[str, str]] = []
+    run_key = ''
+    last: tuple[str, str, int, int] | None = None
+
+    def flush() -> None:
+        nonlocal run
+        if not run:
+            return
+        film = run_key.split('\t')[1].split('/')[2]
+        start = 0
+        for size in chunk_sizes(len(run), run_key):
+            parts = run[start : start + size]
+            start += size
+            russian = ' '.join(part[0] for part in parts)
+            english = ' '.join(part[1] for part in parts)
+            if word_count(russian) > MAX_CHUNK_WORDS:
+                continue
+            key = dedupe_key(russian)
+            if key in seen:
+                continue
+            seen.add(key)
+            # a hash decides which cards are sampled, so reruns pick the same ones; longer cards
+            # are rarer in the source (runs of clean lines are short), so they are sampled more
+            if int(hashlib.blake2b(key.encode(), digest_size=4).hexdigest(), 16) % 1000 >= SAMPLE_PER_MILLE[size]:
+                continue
+            if per_film[film] >= CARDS_PER_FILM:
+                continue
+            per_film[film] += 1
+            found.append((stable_id('s', russian), russian, english, 0, parts))
+        run = []
+
     for russian, english, ids in zip(russian_lines, english_lines, id_lines):
         parts = ids.rstrip('\n').split('\t')
         # one subtitle sentence on each side; merged or split alignments are less reliable
         if len(parts) != 4 or ' ' in parts[2] or ' ' in parts[3]:
+            flush()
+            last = None
             continue
+        documents = f'{parts[0]}\t{parts[1]}'
+        number = (int(parts[2]), int(parts[3]))
+        follows = last is not None and last[0] == documents and number == (last[1] + 1, last[2] + 1)
+        last = (documents, number[0], number[1])
         pair = clean_subtitle(russian, english)
+        if not follows or not pair:
+            flush()
         if not pair:
             continue
-        key = dedupe_key(pair[0])
-        if key in seen:
-            continue
-        seen.add(key)
         usable += 1
-        film = parts[1].split('/')[2]
-        # a hash decides which lines are sampled, so reruns pick the same ones
-        if int(hashlib.blake2b(key.encode(), digest_size=4).hexdigest(), 16) % 1000 >= 120:
-            continue
-        if per_film[film] >= 12:
-            continue
-        per_film[film] += 1
-        found.append((stable_id('s', pair[0]), pair[0], pair[1], 0))
-    print(f'subtitles: {usable} usable lines, {len(found)} sampled from {len(per_film)} films')
+        if not run:
+            run_key = f'{documents}\t{number[0]}'
+        run.append(pair)
+    flush()
+    lengths = Counter(len(candidate[4]) for candidate in found)
+    print(f'subtitles: {usable} usable lines, {len(found)} cards from {len(per_film)} films, '
+          f'lines per card {dict(sorted(lengths.items()))}', flush=True)
     random.Random(7).shuffle(found)
     return found[:keep]
 
 
-def web_candidates(path: Path) -> list[tuple[str, str, str, int]]:
+def web_candidates(path: Path) -> list[tuple]:
     found = []
     seen = set()
     for line in open(path, encoding='utf8'):
@@ -297,7 +381,7 @@ def web_candidates(path: Path) -> list[tuple[str, str, str, int]]:
         if not cleaned or dedupe_key(cleaned) in seen:
             continue
         seen.add(dedupe_key(cleaned))
-        found.append((stable_id('w', cleaned), cleaned, '', 4))
+        found.append((stable_id('w', cleaned), cleaned, '', 4, [(cleaned, '')]))
     print(f'web: {len(found)} usable sentences')
     return found
 
@@ -345,7 +429,7 @@ def bucket_of(rarest: int) -> int | None:
 
 
 def select(
-    candidates: list[tuple[str, str, str, int]],
+    candidates: list[tuple],
     lexicon: Lexicon,
     per_bucket: int,
     seen: set[str],
@@ -491,40 +575,60 @@ def write_zst(path: Path, data) -> None:
     path.write_bytes(zstandard.ZstdCompressor(level=19, write_checksum=False).compress(raw))
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--cache', type=Path, default=ROOT / '.cache/reader')
-    parser.add_argument('--scale', type=float, default=1.0, help='fraction of the full pool')
-    parser.add_argument('--workers', type=int, default=2)
-    parser.add_argument('--out', type=Path, default=OUT)
-    args = parser.parse_args()
+def aligned(parts: list[tuple[str, str]], machine: dict[str, str]) -> bool:
+    """Whether every line's English is close enough to a machine translation of its Russian."""
+    return all(chrf(machine[russian], english) >= ALIGN_THRESHOLD for russian, english in parts)
 
-    tatoeba = tatoeba_candidates(fetch_tatoeba(args.cache))
+
+def run(cache: Path, scale: float, workers: int, threads: int, out: Path) -> None:
+    tatoeba = tatoeba_candidates(fetch_tatoeba(cache))
     random.Random(72).shuffle(tatoeba)
     # recorded Tatoeba sentences go first so that deduplication keeps them
     tatoeba.sort(key=lambda candidate: not candidate[3] & 1)
-    print(f'tatoeba: {len(tatoeba)} native sentences with an English translation')
-    subtitles = subtitle_candidates(fetch_subtitles(args.cache), keep=400_000)
-    web = web_candidates(fetch_web(args.cache))
+    print(f'tatoeba: {len(tatoeba)} native sentences with an English translation', flush=True)
+    subtitles = subtitle_candidates(fetch_subtitles(cache), keep=600_000)
+    web = web_candidates(fetch_web(cache))
     random.Random(9).shuffle(web)
 
     lexicon = Lexicon()
     seen: set[str] = set()
     chosen: dict[str, dict[int, list]] = {}
     for source, candidates in [('t', tatoeba), ('s', subtitles), ('w', web)]:
-        per_bucket = int(TARGETS[source] * args.scale / len(BUCKET_LIMITS))
-        chosen[source] = select(candidates, lexicon, per_bucket, seen, cap_names=source == 't')
+        per_bucket = int(TARGETS[source] * scale / len(BUCKET_LIMITS))
+        extra = OVERSAMPLE if source != 'w' else 1.0
+        chosen[source] = select(
+            candidates, lexicon, int(per_bucket * extra), seen, cap_names=source == 't'
+        )
+
+    # Misaligned pairs: translate every human-translated line and drop cards whose English is
+    # far from the machine translation. Translations are cached, so reruns are quick.
+    checked = sorted({
+        russian
+        for source in ('t', 's')
+        for bucket in chosen[source].values()
+        for row in bucket
+        for russian, _ in row[4]
+    })
+    machine = dict(zip(checked, translate_all(checked, cache, threads)))
+    for source in ('t', 's', 'w'):
+        per_bucket = int(TARGETS[source] * scale / len(BUCKET_LIMITS))
+        for bucket, candidates in chosen[source].items():
+            kept = [row for row in candidates if source == 'w' or aligned(row[4], machine)]
+            dropped_here = len(candidates) - len(kept)
+            chosen[source][bucket] = kept[:per_bucket]
+            if dropped_here:
+                print(f'{source} bucket {bucket}: {dropped_here} misaligned of {len(candidates)}')
         print(source, {bucket: len(rows) for bucket, rows in sorted(chosen[source].items())})
 
-    rows = [row for buckets in chosen.values() for bucket in buckets.values() for row in bucket]
+    rows = [row[:4] for buckets in chosen.values() for bucket in buckets.values() for row in bucket]
     # the candidate lists are no longer needed; freeing them keeps the stress workers in memory
-    del tatoeba, subtitles, web, chosen
+    del tatoeba, subtitles, web, chosen, machine
     web_rows = [i for i, row in enumerate(rows) if row[0].startswith('w')]
     if web_rows:
-        english = translate_all([rows[i][1] for i in web_rows], args.cache, 2)
+        english = translate_all([rows[i][1] for i in web_rows], cache, threads)
         for i, translation in zip(web_rows, english):
             rows[i] = (rows[i][0], rows[i][1], translation, rows[i][3])
-    stressed = stress_all([row[1] for row in rows], args.workers, args.cache / 'stress.jsonl')
+    stressed = stress_all([row[1] for row in rows], workers, cache / 'stress.jsonl')
 
     words: dict[str, int] = {}
     marked_rows = []
@@ -552,10 +656,10 @@ def main() -> None:
 
     table = sorted(words.items(), key=lambda item: (item[1], item[0]))
     index = {lemma: i for i, (lemma, _) in enumerate(table)}
-    args.out.mkdir(parents=True, exist_ok=True)
-    for old in [*args.out.glob('*.json'), *args.out.glob('*.json.zst')]:
+    out.mkdir(parents=True, exist_ok=True)
+    for old in [*out.glob('*.json'), *out.glob('*.json.zst')]:
         old.unlink()
-    write_zst(args.out / 'words.json.zst', [[lemma, rank] for lemma, rank in table])
+    write_zst(out / 'words.json.zst', [[lemma, rank] for lemma, rank in table])
 
     manifest = {'words': len(table), 'buckets': [], 'sources': Counter()}
     for bucket in sorted(final):
@@ -566,7 +670,7 @@ def main() -> None:
             chunk = entries[start : start + SHARD_SIZE]
             name = f'b{bucket}-{number}.json.zst'
             write_zst(
-                args.out / name,
+                out / name,
                 [
                     [sid, text, english, flags, [index[t[0]] if t else -1 for t in tokens]]
                     for sid, text, english, flags, tokens in chunk
@@ -583,9 +687,7 @@ def main() -> None:
         })
         print(manifest['buckets'][-1]['bucket'], len(entries), 'sentences', len(shards), 'shards')
     manifest['sources'] = dict(sorted(manifest['sources'].items()))
-    (args.out / 'manifest.json').write_text(json.dumps(manifest, indent=1) + '\n')
+    (out / 'manifest.json').write_text(json.dumps(manifest, indent=1) + '\n')
     print('sources', manifest['sources'])
 
 
-if __name__ == '__main__':
-    main()

@@ -61,10 +61,13 @@ export function listenForSwipes(
     if (!start || event.changedTouches.length !== 1) return;
     const touch = event.changedTouches[0];
     const swipe = classifySwipe(touch.clientX - start.x, touch.clientY - start.y);
-    // a drag that scrolled an overflowing card was reading, not answering
+    // a vertical drag that scrolled an overflowing card was reading, not answering; a sideways
+    // swipe still answers even if the card moved a little on the way
     const scrolled = scrollPosition() !== start.scroll;
     start = undefined;
-    if (swipe && !scrolled && !hasTextSelection()) onSwipe(swipe);
+    if (!swipe || hasTextSelection()) return;
+    if (swipe === 'up' && scrolled) return;
+    onSwipe(swipe);
   };
   const onCancel = () => (start = undefined);
 

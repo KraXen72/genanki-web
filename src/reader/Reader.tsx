@@ -28,6 +28,10 @@ import { listenForSwipes, type Swipe } from './swipe';
 import { removeStress, transliterate } from './text';
 import { linesWithTokens, menuPosition, segments } from './tokens';
 
+/** Smallest front text size, as a fraction of the chosen size, and the step towards it. */
+const MIN_FIT = 0.7;
+const FIT_STEP = 0.05;
+
 /** AnkiDroid-style feedback after answering: dot count and colour per answer. */
 const FEEDBACK: Record<Rating, { dots: number; class: string }> = {
   again: { dots: 1, class: 'bg-error' },
@@ -309,6 +313,31 @@ export function Reader() {
     }
   }
 
+  /** The front shrinks its text in steps (down to MIN_FIT) until it fits and never scrolls; the
+   *  back keeps that size and scrolls vertically when it is taller than the card. */
+  function layoutCard(changed: boolean) {
+    const overflows = () => card.scrollHeight > card.clientHeight + 1;
+    if (!revealed()) {
+      let fit = 1;
+      card.style.setProperty('--reader-fit', '1');
+      while (overflows() && fit > MIN_FIT + 0.001) {
+        fit = Math.max(MIN_FIT, fit - FIT_STEP);
+        card.style.setProperty('--reader-fit', fit.toFixed(2));
+      }
+    }
+    card.classList.toggle('reader-card-scrolls', overflows());
+    if (changed) card.scrollTop = 0;
+  }
+
+  // a new text size changes what fits
+  createEffect(
+    on(
+      () => [settings().textSize, settings().latinSize, settings().transliteration],
+      () => card && queueMicrotask(() => layoutCard(false)),
+      { defer: true },
+    ),
+  );
+
   onMount(() => {
     void next();
     window.addEventListener('keydown', onKey);
@@ -319,14 +348,9 @@ export function Reader() {
       () => card.scrollTop,
     );
     // only a card taller than its box may be scrolled by touch; otherwise swipes own the page
-    const observer = new ResizeObserver(() => {
-      card.classList.toggle('reader-card-scrolls', card.scrollHeight > card.clientHeight + 1);
-    });
+    const observer = new ResizeObserver(() => layoutCard(false));
     observer.observe(card);
-    const content = new MutationObserver(() => {
-      card.classList.toggle('reader-card-scrolls', card.scrollHeight > card.clientHeight + 1);
-      card.scrollTop = 0;
-    });
+    const content = new MutationObserver(() => layoutCard(true));
     content.observe(card, { childList: true, subtree: true, characterData: true });
     onCleanup(() => {
       stopSwipes();

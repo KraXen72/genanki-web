@@ -1,0 +1,82 @@
+name: Export reader data
+
+# Rebuilds src/reader/data for genanki read (downloads, machine translation, stress marks), then
+# commits it to the default branch when the tests pass and starts a deploy. Runs only on demand:
+#   gh workflow run reader-data.yml [-f scale=0.01]
+on:
+  workflow_dispatch:
+    inputs:
+      scale:
+        description: Fraction of the full pool (0.01 for a quick test)
+        default: '1'
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: reader-data
+  cancel-in-progress: false
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      # Finished stress marks and translations are kept between runs, so a run that failed or
+      # timed out continues where it stopped. Downloads are fetched again each time.
+      - name: Restore finished work
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .cache/reader/stress.jsonl
+            .cache/reader/translations.jsonl
+          key: reader-data-${{ github.run_id }}
+          restore-keys: reader-data-
+
+      - name: Export
+        run: uv run --project tools/reader-data reader-data export --scale "${{ inputs.scale }}" --workers 2
+
+      - name: Save finished work
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .cache/reader/stress.jsonl
+            .cache/reader/translations.jsonl
+          key: reader-data-${{ github.run_id }}
+
+      - run: uv run --project tools/reader-data --extra test pytest -q tools/reader-data/tests
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm runtime:prepare
+      - run: pnpm typecheck
+      - run: pnpm test
+
+      - name: Commit the data
+        id: commit
+        run: |
+          git add src/reader/data
+          if git diff --cached --quiet; then
+            echo "No changes to the data"
+            exit 0
+          fi
+          git -c user.name=KraXen72 -c user.email=dpelech1@gmail.com \
+            commit -m "Update reader data (scale ${{ inputs.scale }})"
+          git pull --rebase origin "${{ github.ref_name }}"
+          git push origin "HEAD:${{ github.ref_name }}"
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+      # pushes made with the workflow token do not start other workflows, so start the deploy
+      - name: Deploy
+        if: steps.commit.outputs.pushed == 'true'
+        run: gh workflow run pages.yml --ref "${{ github.ref_name }}"
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -8,12 +8,16 @@ export function removeStress(text: string): string {
 }
 
 /**
- * Czech/Slovak-style scientific transliteration, keeping stress marks on the Latin vowels.
+ * Czech/Slovak-style scientific transliteration without stress marks (the Russian line above
+ * already shows them).
  * The scientific schema leaves ё untouched and writes х as x, so ё becomes jo and x becomes ch,
  * which read naturally to a Slovak speaker.
  */
 export function transliterate(text: string): string {
-  const latin = translate(text.normalize('NFC'), SCIENTIFIC);
+  const latin = translate(
+    text.normalize('NFD').replaceAll('\u0301', '').normalize('NFC'),
+    SCIENTIFIC,
+  );
   return latin
     .replaceAll('Ё', 'Jo')
     .replaceAll('ё', 'jo')

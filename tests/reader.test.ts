@@ -17,10 +17,11 @@ describe('reader text', () => {
     expect(removeStress('Её нет до́ма, все ушли́.')).toBe('Её нет дома, все ушли.');
   });
 
-  it('transliterates in Slovak-friendly scientific style with stress marks', () => {
-    expect(transliterate('Хорошо́, её нет.')).toBe('Chorošó, ejo net.'.normalize('NFC'));
-    expect(transliterate('Пришёл с рабо́ты.')).toBe('Prišjol s rabóty.');
-    expect(transliterate('Щу́ка в ручье́.')).toBe('Ščúka v ručʹé.');
+  it('transliterates in Slovak-friendly scientific style without stress marks', () => {
+    expect(transliterate('Хорошо́, её нет.')).toBe('Chorošo, ejo net.');
+    expect(transliterate('Пришёл с рабо́ты.')).toBe('Prišjol s raboty.');
+    expect(transliterate('Щу́ка в ручье́, мой.')).toBe('Ščuka v ručʹe, moj.');
+    expect(transliterate('Э́то')).toBe('Èto');
   });
 });
 

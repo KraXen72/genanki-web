@@ -1,0 +1,13 @@
+Metadata-Version: 2.4
+Name: genanki-reader-data
+Version: 0.1.0
+Summary: Build the sentence pool for genanki read from Tatoeba, OpenSubtitles, and Leipzig
+Requires-Python: >=3.11
+Requires-Dist: ctranslate2>=4.5
+Requires-Dist: pymorphy3>=2.0
+Requires-Dist: ruaccent>=1.5
+Requires-Dist: sentencepiece>=0.2
+Requires-Dist: wordfreq>=3.1
+Requires-Dist: zstandard>=0.23
+Provides-Extra: test
+Requires-Dist: pytest>=8; extra == "test"

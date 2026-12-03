@@ -190,6 +190,77 @@ test('the largest fonts wrap inside the card and let it scroll on its own', asyn
   await expect(page.getByRole('button', { name: 'Again' })).toBeInViewport();
 });
 
+const LONG_CARD =
+  'Я вчера весь вечер искал ключи от машины, но так и не нашёл их нигде в доме. ' +
+  'Потом позвонила сестра и сказала, что они всё это время лежали у неё в сумке. ' +
+  'Мы долго смеялись, а потом решили поехать за город на её машине.';
+
+test('a long card shrinks to fit on the front, then scrolls on the back while sideways swipes answer', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'Desktop Firefox has no Touch constructor');
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('./reader.html');
+  await page.evaluate(() => {
+    localStorage.setItem('genanki-web:reader:settings', JSON.stringify({ textSize: 40 }));
+    localStorage.setItem(
+      'genanki-web:reader:model',
+      JSON.stringify({ theta: Math.log(4000), answers: 0 }),
+    );
+  });
+  await page.reload();
+  const card = page.locator('.reader-card');
+  await expect(page.locator('.reader-sentence')).toBeVisible();
+
+  // the front shrinks its text instead of scrolling, but never below 70%
+  const front = await page.evaluate((text) => {
+    document.querySelector('.reader-sentence')!.textContent = text;
+    return new Promise<{ fit: number; overflow: number }>((resolve) =>
+      requestAnimationFrame(() => {
+        const node = document.querySelector<HTMLElement>('.reader-card')!;
+        resolve({
+          fit: Number(node.style.getPropertyValue('--reader-fit')),
+          overflow: node.scrollHeight - node.clientHeight,
+        });
+      }),
+    );
+  }, LONG_CARD);
+  expect(front.fit).toBeLessThan(1);
+  expect(front.fit).toBeGreaterThanOrEqual(0.7);
+  expect(front.fit === 0.7 || front.overflow <= 1).toBe(true);
+
+  await page.getByRole('button', { name: 'Show answer' }).click();
+  // make the back taller than the card, as a three-line card with transliteration is
+  await page.evaluate((text) => {
+    const extra = document.createElement('p');
+    extra.className = 'reader-sentence';
+    extra.textContent = `${text} ${text}`;
+    document.querySelector('.reader-card')!.append(extra);
+  }, LONG_CARD);
+  await expect(card).toHaveClass(/reader-card-scrolls/);
+  expect(await card.evaluate((node) => getComputedStyle(node).touchAction)).toContain('pan-y');
+  await card.evaluate((node) => (node.scrollTop = 200));
+  expect(await card.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+
+  // a sideways swipe answers even if the card scrolled a little during it
+  await page.evaluate(() => {
+    const node = document.querySelector('.reader-card')!;
+    const touch = (x: number, y: number) =>
+      new Touch({ identifier: 1, target: node, clientX: x, clientY: y });
+    const start = touch(300, 400);
+    const end = touch(150, 410);
+    window.dispatchEvent(
+      new TouchEvent('touchstart', { touches: [start], changedTouches: [start] }),
+    );
+    node.scrollTop += 10;
+    window.dispatchEvent(new TouchEvent('touchmove', { touches: [end], changedTouches: [end] }));
+    window.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [end] }));
+  });
+  await expect(page.getByText('1 today')).toBeVisible();
+  await expect(page.locator('[data-rating="good"]')).toBeVisible();
+});
+
 test('undo puts the last answered sentence back to answer again', async ({ page }) => {
   await page.goto('./reader.html');
   await page.getByRole('dialog').getByRole('button', { name: 'Close settings' }).first().click();

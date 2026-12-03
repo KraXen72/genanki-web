@@ -37,7 +37,7 @@ export function tatoebaId(sentence: Sentence): number | undefined {
 
 /**
  * One token per Cyrillic word, stress marks and hyphenated compounds included; mirrors WORD in
- * scripts/reader/build_sentences.py, so tokens line up with a sentence's word entries.
+ * tools/reader-data (reader_data/export.py), so tokens line up with a sentence's word entries.
  */
 export const WORD = /[А-Яа-яЁё\u0301-]+/g;
 

@@ -31,7 +31,8 @@ html:has(.reader-page) body {
 }
 
 .reader-sentence {
-  font-size: var(--reader-text-size, 26px);
+  /* --reader-fit shrinks the text of long cards so the front fits without scrolling */
+  font-size: calc(var(--reader-text-size, 26px) * var(--reader-fit, 1));
   line-height: 1.35;
 }
 

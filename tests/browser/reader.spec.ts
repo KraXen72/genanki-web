@@ -10,9 +10,13 @@ test('a new device chooses a level, reads a sentence, and keeps its progress', a
   const settings = page.getByRole('dialog');
   await expect(settings).toBeVisible();
 
-  await settings.getByRole('radio', { name: '2' }).click();
+  await settings.getByRole('radio', { name: '4,000 words' }).click();
+  await expect(settings.getByRole('radio', { name: '4,000 words' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
   await settings.getByRole('button', { name: 'Close settings' }).first().click();
-  await expect(page.getByText('Level 2')).toBeVisible();
+  await expect(page.getByTitle('Estimated vocabulary size')).toHaveText('≈ 4,000 words');
 
   const sentence = page.locator('.reader-sentence');
   await expect(sentence).toBeVisible();
@@ -28,7 +32,12 @@ test('a new device chooses a level, reads a sentence, and keeps its progress', a
 
   await page.reload();
   await expect(page.getByRole('dialog')).toBeHidden();
-  await expect(page.getByText('Level 2')).toBeVisible();
+  await expect(page.getByTitle('Estimated vocabulary size')).toHaveText(/≈ [\d,]+ words/);
+  const stored = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('genanki-web:reader:model') ?? 'null'),
+  );
+  expect(stored.answers).toBe(1);
+  expect(Math.exp(stored.theta)).toBeGreaterThan(4000);
   await expect(page.getByText('1 today')).toBeVisible();
 });
 
@@ -156,7 +165,10 @@ test('the largest fonts wrap inside the card and let it scroll on its own', asyn
       'genanki-web:reader:settings',
       JSON.stringify({ textSize: 48, latinSize: 32 }),
     );
-    localStorage.setItem('genanki-web:reader:level', '7.5');
+    localStorage.setItem(
+      'genanki-web:reader:model',
+      JSON.stringify({ theta: Math.log(16000), answers: 0 }),
+    );
   });
   await page.reload();
   await page.getByRole('button', { name: 'Show answer' }).click();
@@ -187,7 +199,7 @@ test('undo puts the last answered sentence back to answer again', async ({ page 
   const sentence = page.locator('.reader-sentence');
   await page.getByRole('button', { name: 'Show answer' }).click();
   const first = await sentence.textContent();
-  const level = await page.evaluate(() => localStorage.getItem('genanki-web:reader:level'));
+  const model = await page.evaluate(() => localStorage.getItem('genanki-web:reader:model'));
   await page.getByRole('button', { name: 'Good' }).click();
   await expect(page.getByText('1 today')).toBeVisible();
 
@@ -202,7 +214,7 @@ test('undo puts the last answered sentence back to answer again', async ({ page 
   await expect(page.getByText('0 today')).toBeVisible();
   expect(await sentence.textContent()).toBe(first);
   await expect(undo).toBeDisabled();
-  expect(await page.evaluate(() => localStorage.getItem('genanki-web:reader:level'))).toBe(level);
+  expect(await page.evaluate(() => localStorage.getItem('genanki-web:reader:model'))).toBe(model);
 
   await page.getByRole('button', { name: 'Again' }).click();
   await expect(page.locator('.reader-feedback')).toHaveAttribute('data-rating', 'again');
@@ -262,4 +274,15 @@ test('on phones the settings sheet follows a downward drag and closes past 30%',
   await drag(300, 10, 30);
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('button', { name: 'Show answer' })).toBeVisible();
+});
+
+test('an old level score becomes a vocabulary estimate', async ({ page }) => {
+  await page.goto('./reader.html');
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('genanki-web:reader:level', '4.5');
+  });
+  await page.reload();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByTitle('Estimated vocabulary size')).toHaveText('≈ 5,250 words');
 });

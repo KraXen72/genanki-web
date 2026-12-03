@@ -3,19 +3,22 @@ Builds the sentence pool for the reading page (reader.html).
 
 Usage:
     pip install pymorphy3 wordfreq ruaccent zstandard
-    python scripts/reader/build_sentences.py [--cache DIR] [--per-level N]
+    python scripts/reader/build_sentences.py [--cache DIR] [--per-bucket N]
 
 Downloads the Tatoeba exports into the cache directory (default: .cache/tatoeba), then:
 1. keeps Russian sentences written by native speakers that have an English translation,
 2. keeps 4-14 words and drops near-duplicates and most Tom/Mary sentences,
-3. scores each sentence by the frequency rank of its rarest word (lemmatized with pymorphy3,
-   ranked with wordfreq) and sorts it into a level,
+3. ranks every word by frequency (lemmatized with pymorphy3, ranked with wordfreq; names are
+   skipped) and sorts each sentence into a bucket by its rarest word,
 4. adds stress marks with ruaccent and flags sentences where a mark contradicts the ru-stress
    dictionary that the card validator uses,
-5. writes src/reader/data/level-N.json.
+5. writes src/reader/data/bucket-N.json and buckets.json.
 
-Each sentence is [tatoeba id, stressed Russian, English, flags], where flags is a bit set:
-1 = native audio exists on Tatoeba, 2 = at least one stress mark is uncertain.
+Each sentence is [tatoeba id, stressed Russian, English, flags, ranks]: flags is a bit set
+(1 = native audio exists on Tatoeba, 2 = at least one stress mark is uncertain), and ranks
+holds the frequency rank of each distinct word, rarest first, for the comprehension model in
+src/reader/model.ts. Buckets only let the app download the part of the pool near the reader's
+vocabulary; the model, not the bucket, decides which sentence comes next.
 """
 
 import argparse
@@ -40,8 +43,9 @@ FILES = {
     'user_languages.csv': 'user_languages.tar.bz2',
 }
 
-# Upper frequency rank of the rarest word in each level; level 1 is index 0.
-LEVEL_LIMITS = [500, 1000, 2000, 3500, 6000, 10000, 20000]
+# Upper frequency rank of the rarest word in each bucket; bucket 1 is index 0.
+BUCKET_LIMITS = [500, 1000, 2000, 3500, 6000, 10000, 20000]
+UNKNOWN_RANK = 100_000
 NAMES = re.compile(r'\b(Том|Тома|Тому|Томом|Томе|Мэри|Мэрии)\b')
 NAME_SHARE = 0.04
 STRESS = '́'
@@ -128,24 +132,27 @@ class Scorer:
             self.lemmas[word] = self.morph.parse(word)[0].normal_form.replace('ё', 'е')
         return self.lemmas[word]
 
-    def score(self, text: str) -> int:
-        words = WORD.findall(text)
-        ranks = []
-        for i, word in enumerate(words):
+    def ranks(self, text: str) -> list[int]:
+        """One 1-based frequency rank per distinct lemma, rarest first; names are skipped."""
+        by_lemma: dict[str, int] = {}
+        for i, word in enumerate(WORD.findall(text)):
             # a capital letter inside the sentence marks a name, which says nothing about difficulty
             if i > 0 and word[0].isupper():
                 continue
             plain = word.lower().replace('ё', 'е').strip('-')
             if not plain:
                 continue
-            ranks.append(min(self.rank.get(self.lemma(plain), 100_000), self.rank.get(plain, 100_000)))
-        return max(ranks, default=0)
+            lemma = self.lemma(plain)
+            rank = min(self.rank.get(lemma, UNKNOWN_RANK), self.rank.get(plain, UNKNOWN_RANK)) + 1
+            by_lemma[lemma] = min(rank, by_lemma.get(lemma, rank))
+        return sorted(by_lemma.values(), reverse=True)
 
 
-def level_of(score: int) -> int | None:
-    for level, limit in enumerate(LEVEL_LIMITS, start=1):
-        if score <= limit:
-            return level
+def bucket_of(ranks: list[int]) -> int | None:
+    rarest = ranks[0] if ranks else 1
+    for bucket, limit in enumerate(BUCKET_LIMITS, start=1):
+        if rarest <= limit:
+            return bucket
     return None
 
 
@@ -195,7 +202,7 @@ class Stresser:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--cache', type=Path, default=ROOT / '.cache/tatoeba')
-    parser.add_argument('--per-level', type=int, default=6000)
+    parser.add_argument('--per-bucket', type=int, default=6000)
     parser.add_argument('--seed', type=int, default=72)
     args = parser.parse_args()
 
@@ -212,48 +219,51 @@ def main() -> None:
 
     scorer = Scorer()
     seen: set[str] = set()
-    levels: dict[int, list[int]] = defaultdict(list)
+    buckets: dict[int, list[tuple[int, list[int]]]] = defaultdict(list)
     named: dict[int, int] = defaultdict(int)
     for sid in ids:
         text = pool[sid][0]
         key = dedupe_key(text)
         if key in seen:
             continue
-        level = level_of(scorer.score(text))
-        if level is None or len(levels[level]) >= args.per_level:
+        ranks = scorer.ranks(text)
+        bucket = bucket_of(ranks)
+        if not ranks or bucket is None or len(buckets[bucket]) >= args.per_bucket:
             continue
         if NAMES.search(text):
-            if named[level] >= args.per_level * NAME_SHARE:
+            if named[bucket] >= args.per_bucket * NAME_SHARE:
                 continue
-            named[level] += 1
+            named[bucket] += 1
         seen.add(key)
-        levels[level].append(sid)
-        if all(len(levels[n]) >= args.per_level for n in range(1, len(LEVEL_LIMITS) + 1)):
+        buckets[bucket].append((sid, ranks))
+        if all(len(buckets[n]) >= args.per_bucket for n in range(1, len(BUCKET_LIMITS) + 1)):
             break
 
     stresser = Stresser()
     OUT.mkdir(parents=True, exist_ok=True)
-    for old in OUT.glob('level-*.json'):
-        old.unlink()
-    summary = {}
-    for level in sorted(levels):
+    for old in [*OUT.glob('level-*.json'), *OUT.glob('bucket-*.json'), OUT / 'levels.json']:
+        old.unlink(missing_ok=True)
+    summary = []
+    for bucket in sorted(buckets):
         rows = []
-        for sid in sorted(levels[level]):
+        for sid, ranks in sorted(buckets[bucket]):
             text, english = pool[sid]
             stressed, uncertain = stresser.mark(text)
             flags = (1 if sid in audio else 0) | (2 if uncertain else 0)
-            rows.append([sid, stressed, english, flags])
-        with open(OUT / f'level-{level}.json', 'w', encoding='utf8') as file:
+            rows.append([sid, stressed, english, flags, ranks])
+        with open(OUT / f'bucket-{bucket}.json', 'w', encoding='utf8') as file:
             json.dump(rows, file, ensure_ascii=False, separators=(',', ':'))
-        summary[level] = {
+        summary.append({
+            'bucket': bucket,
+            'minRank': BUCKET_LIMITS[bucket - 2] + 1 if bucket > 1 else 1,
+            'maxRank': BUCKET_LIMITS[bucket - 1],
             'sentences': len(rows),
-            'maxRank': LEVEL_LIMITS[level - 1],
             'audio': sum(row[3] & 1 for row in rows),
             'uncertain': sum(row[3] >> 1 & 1 for row in rows),
-        }
-        print(f'level {level}: {summary[level]}')
+        })
+        print(summary[-1])
 
-    with open(OUT / 'levels.json', 'w', encoding='utf8') as file:
+    with open(OUT / 'buckets.json', 'w', encoding='utf8') as file:
         json.dump(summary, file, indent=2)
 
 

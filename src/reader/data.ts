@@ -1,7 +1,18 @@
 import { fetchDictionaryAsset } from '../validators/asset-cache';
+import bucketList from './data/buckets.json';
 import type { Sentence } from './session';
 
-const levelUrls = import.meta.glob<string>('./data/level-*.json', {
+export interface Bucket {
+  bucket: number;
+  minRank: number;
+  maxRank: number;
+  sentences: number;
+}
+
+/** Sentence files grouped by the rank of their rarest word, in ascending order. */
+export const BUCKETS: readonly Bucket[] = bucketList;
+
+const bucketUrls = import.meta.glob<string>('./data/bucket-*.json', {
   query: '?url',
   import: 'default',
   eager: true,
@@ -9,25 +20,25 @@ const levelUrls = import.meta.glob<string>('./data/level-*.json', {
 
 const loaded = new Map<number, Promise<Sentence[]>>();
 
-/** Downloads one level's sentences once; production builds also keep them in the asset cache. */
-export function loadLevel(level: number): Promise<Sentence[]> {
-  let sentences = loaded.get(level);
+/** Downloads one bucket's sentences once; production builds also keep them in the asset cache. */
+export function loadBucket(bucket: number): Promise<Sentence[]> {
+  let sentences = loaded.get(bucket);
   if (!sentences) {
-    sentences = download(level).catch((error: unknown) => {
+    sentences = download(bucket).catch((error: unknown) => {
       // let the next attempt try again instead of keeping the failure
-      loaded.delete(level);
+      loaded.delete(bucket);
       throw error;
     });
-    loaded.set(level, sentences);
+    loaded.set(bucket, sentences);
   }
   return sentences;
 }
 
-async function download(level: number): Promise<Sentence[]> {
-  const path = levelUrls[`./data/level-${level}.json`];
-  if (!path) throw new Error(`Level ${level} has no sentences.`);
+async function download(bucket: number): Promise<Sentence[]> {
+  const path = bucketUrls[`./data/bucket-${bucket}.json`];
+  if (!path) throw new Error(`Sentence group ${bucket} does not exist.`);
 
   const response = await fetchDictionaryAsset(new URL(path, location.href));
-  if (!response.ok) throw new Error(`Could not load level ${level}: ${response.status}`);
+  if (!response.ok) throw new Error(`Could not load sentences: ${response.status}`);
   return (await response.json()) as Sentence[];
 }

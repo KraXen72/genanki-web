@@ -1,22 +1,21 @@
 import { For, Show, createEffect, createSignal, on, onCleanup, onMount } from 'solid-js';
 import { playSentence, stopAudio } from './audio';
-import { loadLevel } from './data';
+import { BUCKETS, loadBucket } from './data';
+import { bucketsFor, pick, update, vocabularyOf, type LearnerState } from './model';
 import {
   AGAIN_DELAY,
   HAS_AUDIO,
   UNCERTAIN_STRESS,
-  levelOf,
-  pickSentence,
-  rate,
   remember,
   type Rating,
   type Sentence,
 } from './session';
 import {
+  estimateVersion,
+  learner,
   readRecent,
   readTodayCount,
-  score,
-  setScore,
+  setLearner,
   settings,
   writeRecent,
   writeTodayCount,
@@ -61,16 +60,15 @@ export function Reader() {
   /** Answers of this visit, newest last; undo restores the state from before an answer. */
   interface Answered {
     sentence: Sentence;
-    score: number;
+    learner: LearnerState;
     today: number;
     recent: number[];
     againQueue: { sentence: Sentence; due: number }[];
     shown: number;
   }
   const [history, setHistory] = createSignal<Answered[]>([]);
-  // bumped by undo so a sentence that is still downloading does not replace the undone one
+  // bumped by every new pick and by undo, so an older download never replaces a newer sentence
   let generation = 0;
-  let restoring = false;
 
   async function next() {
     stopAudio();
@@ -85,12 +83,20 @@ export function Reader() {
     }
 
     try {
-      const level = levelOf(score());
-      const sentences = await loadLevel(level);
-      // the level may have changed while downloading; the newer call shows its own sentence
-      if (levelOf(score()) !== level || started !== generation) return;
-      setSentence(pickSentence(sentences, new Set(recent)));
-      setError('');
+      const theta = learner().theta;
+      const groups = await Promise.all(
+        bucketsFor(BUCKETS, theta).map((bucket) => loadBucket(bucket.bucket)),
+      );
+      if (started !== generation) return;
+      const seen = new Set(recent);
+      const picked = pick(
+        groups.flat(),
+        (item) => item[4],
+        learner().theta,
+        (item) => seen.has(item[0]),
+      );
+      setSentence(picked?.item);
+      setError(picked ? '' : 'No sentences are available.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     }
@@ -119,7 +125,7 @@ export function Reader() {
       ...history(),
       {
         sentence: current,
-        score: score(),
+        learner: learner(),
         today: today(),
         recent,
         againQueue: [...againQueue],
@@ -129,7 +135,7 @@ export function Reader() {
     recent = remember(recent, current[0]);
     writeRecent(recent);
     if (rating === 'again') againQueue.push({ sentence: current, due: shown + AGAIN_DELAY });
-    setScore(rate(score(), rating));
+    setLearner(update(learner(), current[4], rating));
     setToday(today() + 1);
     writeTodayCount(today());
     showFeedback(rating);
@@ -147,9 +153,7 @@ export function Reader() {
     clearTimeout(feedbackTimer);
     setFeedback(undefined);
 
-    restoring = true;
-    setScore(last.score);
-    restoring = false;
+    setLearner(last.learner);
     setToday(last.today);
     writeTodayCount(last.today);
     recent = last.recent;
@@ -168,13 +172,13 @@ export function Reader() {
     feedbackTimer = setTimeout(() => setFeedback(undefined), FEEDBACK_MS);
   }
 
-  // a level picked in the settings replaces the sentence that belongs to the old level
+  // an estimate set by hand in the settings replaces the sentence picked for the old one
   createEffect(
     on(
-      () => levelOf(score()),
+      estimateVersion,
       () => {
-        if (restoring) return;
         againQueue = [];
+        setHistory([]);
         if (!revealed()) void next();
       },
       { defer: true },
@@ -275,7 +279,9 @@ export function Reader() {
         </div>
       </header>
       <div class="relative mb-3 mt-1 flex h-6 shrink-0 items-center gap-3 text-sm text-base-content/70">
-        <span>Level {levelOf(score())}</span>
+        <span title="Estimated vocabulary size">
+          ≈ {vocabularyOf(learner().theta).toLocaleString('en')} words
+        </span>
         <span aria-label={`${today()} sentences today`}>{today()} today</span>
         <Show when={feedback()} keyed>
           {(shown) => (

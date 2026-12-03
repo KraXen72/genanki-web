@@ -1,5 +1,6 @@
 import { createSignal } from 'solid-js';
-import { DEFAULT_LEVEL, RECENT_LIMIT, clampScore, scoreForLevel } from './session';
+import { initialState, migrateLevelScore, normalizeState, type LearnerState } from './model';
+import { RECENT_LIMIT } from './session';
 
 const PREFIX = 'genanki-web:reader:';
 
@@ -53,28 +54,41 @@ function remove(key: string): void {
   }
 }
 
-const savedScore = read<unknown>('level');
-/** False on a device that never chose a level, which opens the settings on the first visit. */
-export const hadSavedLevel = typeof savedScore === 'number' && Number.isFinite(savedScore);
+const savedModel = read<unknown>('model');
+// the 1–7 level score from before the comprehension model becomes a starting estimate
+const migrated = savedModel === undefined ? migrateLevelScore(read<unknown>('level')) : undefined;
+/** False on a device with no estimate yet, which opens the settings on the first visit. */
+export const hadSavedEstimate = savedModel !== undefined || migrated !== undefined;
 
-const [score, setScoreSignal] = createSignal(
-  hadSavedLevel ? clampScore(savedScore as number) : scoreForLevel(DEFAULT_LEVEL),
+const [learner, setLearnerSignal] = createSignal<LearnerState>(
+  migrated ?? (savedModel === undefined ? initialState() : normalizeState(savedModel)),
 );
+/** Bumped when the estimate is set by hand, so the shown sentence can follow it. */
+const [estimateVersion, setEstimateVersion] = createSignal(0);
 const [settings, setSettingsSignal] = createSignal<ReaderSettings>({
   ...DEFAULT_SETTINGS,
   ...read<Partial<ReaderSettings>>('settings'),
 });
 
-export { score, settings };
+export { estimateVersion, learner, settings };
 
-export function setScore(value: number): void {
-  const next = clampScore(value);
-  setScoreSignal(next);
-  write('level', next);
+/** Stores the learner state after an answer or an undo. */
+export function setLearner(state: LearnerState): void {
+  const next = normalizeState(state);
+  setLearnerSignal(next);
+  write('model', next);
+  remove('level');
 }
 
-export function resetLevel(): void {
-  setScore(scoreForLevel(DEFAULT_LEVEL));
+/** Sets the estimate by hand: a chosen vocabulary size, recalibrating from scratch. */
+export function setVocabulary(vocabulary?: number): void {
+  setLearner(initialState(vocabulary));
+  setEstimateVersion(estimateVersion() + 1);
+}
+
+/** Saves the shown estimate, e.g. when the first-visit settings close without a choice. */
+export function keepEstimate(): void {
+  setLearner(learner());
 }
 
 export function updateSettings(change: Partial<ReaderSettings>): void {

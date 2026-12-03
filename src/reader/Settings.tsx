@@ -1,23 +1,23 @@
 import { For, onCleanup, onMount, type JSX } from 'solid-js';
 import { ThemePicker } from '../components/ThemePicker';
-import levels from './data/levels.json';
+import { DEFAULT_VOCABULARY, TARGET, nearestPreset, vocabularyOf } from './model';
 import { attachSheetDrag } from './sheetDrag';
-import { DEFAULT_LEVEL, MAX_LEVEL, MIN_LEVEL, levelOf, scoreForLevel } from './session';
 import {
   DEFAULT_SETTINGS,
   FONT_SIZE_LIMITS,
-  hadSavedLevel,
-  resetLevel,
+  hadSavedEstimate,
+  keepEstimate,
+  learner,
   resetSettings,
-  score,
-  setScore,
+  setVocabulary,
   settings,
   updateSettings,
   type ReaderSettings,
 } from './settings';
 
-const levelNumbers = Array.from({ length: MAX_LEVEL - MIN_LEVEL + 1 }, (_, i) => MIN_LEVEL + i);
-const wordLimits = levels as Record<string, { maxRank: number; sentences: number }>;
+/** Starting points for the vocabulary estimate; answers refine it from there. */
+export const VOCABULARY_PRESETS = [500, 1000, 2000, 4000, 8000, 16000];
+const presetLabel = (size: number) => (size >= 1000 ? `${size / 1000}k` : String(size));
 
 function Toggle(props: { label: string; hint: string; key: keyof ReaderSettings }) {
   return (
@@ -97,7 +97,7 @@ function Section(props: { title: string; children: JSX.Element }) {
   );
 }
 
-/** Level choice and reading preferences, all stored in this browser's localStorage. */
+/** Vocabulary estimate and reading preferences, all stored in this browser's localStorage. */
 export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void }) {
   let dialog!: HTMLDialogElement;
   let box!: HTMLDivElement;
@@ -105,8 +105,8 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
 
   onMount(() => {
     props.ref(dialog);
-    // a new device starts by choosing a level instead of silently using the default
-    if (!hadSavedLevel) dialog.showModal();
+    // a new device starts by choosing a starting estimate instead of silently using the default
+    if (!hadSavedEstimate) dialog.showModal();
 
     // On phones the dialog is a bottom sheet: swiping down on it or on the dimmed area drags
     // it and dismisses it past 30% of its height or on a fast flick.
@@ -141,20 +141,16 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
     });
   });
 
-  // closing the first-visit dialog keeps the shown level so it does not open again
+  // closing the first-visit dialog keeps the shown estimate so it does not open again
   const close = () => {
-    setScore(score());
+    keepEstimate();
     dialog.close();
   };
 
-  const progress = () => Math.round((score() - levelOf(score())) * 100);
+  const selected = () => nearestPreset(learner().theta, VOCABULARY_PRESETS);
 
   return (
-    <dialog
-      ref={dialog}
-      class="modal modal-bottom sm:modal-middle"
-      onClose={() => setScore(score())}
-    >
+    <dialog ref={dialog} class="modal modal-bottom sm:modal-middle" onClose={keepEstimate}>
       <div
         ref={box}
         class="modal-box max-h-[95dvh] space-y-3 bg-base-100 px-5 py-4 text-[15px] outline-none"
@@ -175,31 +171,36 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
           </div>
         </div>
 
-        <Section title="Level">
-          <div class="join w-full" role="radiogroup" aria-label="Level">
-            <For each={levelNumbers}>
-              {(level) => (
+        <Section title="Vocabulary">
+          <div class="join w-full" role="radiogroup" aria-label="Starting vocabulary size">
+            <For each={VOCABULARY_PRESETS}>
+              {(size) => (
                 <button
                   class="btn join-item min-h-10 flex-1 justify-center px-0 py-1"
-                  classList={{ 'btn-primary': levelOf(score()) === level }}
+                  classList={{ 'btn-primary': selected() === size }}
                   role="radio"
-                  aria-checked={levelOf(score()) === level}
-                  onClick={() => setScore(scoreForLevel(level))}
+                  aria-checked={selected() === size}
+                  aria-label={`${size.toLocaleString('en')} words`}
+                  onClick={() => setVocabulary(size)}
                 >
-                  {level}
+                  {presetLabel(size)}
                 </button>
               )}
             </For>
           </div>
-          <p class="mt-1.5 text-sm text-base-content/70">
-            Top {wordLimits[levelOf(score())]?.maxRank.toLocaleString('en')} words · {progress()}%
-            to the next level
-          </p>
-          <div class="mt-1 flex items-center gap-3">
-            <progress class="progress progress-primary flex-1" value={progress()} max="100" />
-            <button class="btn btn-ghost btn-xs min-h-8 px-1.5" onClick={resetLevel}>
+          <div class="mt-1.5 flex items-center justify-between gap-2">
+            <p class="text-sm text-base-content/70">
+              ≈ {vocabularyOf(learner().theta).toLocaleString('en')} words · {learner().answers}{' '}
+              {learner().answers === 1 ? 'answer' : 'answers'} · aiming for{' '}
+              {Math.round(TARGET * 100)}%
+            </p>
+            <button
+              class="btn btn-ghost btn-xs min-h-8 shrink-0 px-1.5"
+              title={`Reset to ${DEFAULT_VOCABULARY.toLocaleString('en')} words`}
+              onClick={() => setVocabulary()}
+            >
               <span class="iconify lucide--rotate-ccw size-3.5" aria-hidden="true" />
-              Reset to {DEFAULT_LEVEL}
+              Reset
             </button>
           </div>
         </Section>
@@ -250,11 +251,9 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
             <dt class="text-base-content/65">Swipe</dt>
             <dd>up shows · left Good · right Again</dd>
             <dt class="text-base-content/65">Keyboard</dt>
-            <dd>Space shows · 1–4 answer · P plays · U undo</dd>
+            <dd>Space · 1–4 · P audio · U undo</dd>
           </dl>
-          <p class="mt-1 text-xs text-base-content/60">
-            Swipes work anywhere. Hold before dragging to select text.
-          </p>
+          <p class="mt-1 text-xs text-base-content/60">Hold before dragging to select text.</p>
         </Section>
       </div>
       <form ref={backdrop} method="dialog" class="modal-backdrop">

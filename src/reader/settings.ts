@@ -8,13 +8,24 @@ export interface ReaderSettings {
   transliteration: boolean;
   nativeAudio: boolean;
   speechRate: number;
+  /** Russian sentence size in CSS pixels. */
+  textSize: number;
+  /** Transliteration and translation size in CSS pixels. */
+  latinSize: number;
 }
+
+export const FONT_SIZE_LIMITS = {
+  textSize: { min: 14, max: 48 },
+  latinSize: { min: 11, max: 32 },
+} as const;
 
 export const DEFAULT_SETTINGS: ReaderSettings = {
   autoplay: true,
   transliteration: true,
   nativeAudio: true,
   speechRate: 0.9,
+  textSize: 26,
+  latinSize: 17,
 };
 
 function read<T>(key: string): T | undefined {

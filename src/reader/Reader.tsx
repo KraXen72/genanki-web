@@ -162,7 +162,13 @@ export function Reader() {
   });
 
   return (
-    <main class="reader-page mx-auto flex h-dvh max-w-2xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-6 sm:pt-10">
+    <main
+      class="reader-page mx-auto flex h-dvh max-w-2xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-6 sm:pt-10"
+      style={{
+        '--reader-text-size': `${settings().textSize}px`,
+        '--reader-latin-size': `${settings().latinSize}px`,
+      }}
+    >
       <header class="flex shrink-0 items-start justify-between gap-4">
         <h1 class="text-4xl font-medium tracking-[-0.055em] sm:text-5xl">
           <a href={import.meta.env.BASE_URL}>

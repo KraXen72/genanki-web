@@ -3,6 +3,8 @@ import { ThemePicker } from '../components/ThemePicker';
 import levels from './data/levels.json';
 import { DEFAULT_LEVEL, MAX_LEVEL, MIN_LEVEL, levelOf, scoreForLevel } from './session';
 import {
+  DEFAULT_SETTINGS,
+  FONT_SIZE_LIMITS,
   hadSavedLevel,
   resetLevel,
   resetSettings,
@@ -27,6 +29,59 @@ function Toggle(props: { label: string; hint: string; key: keyof ReaderSettings 
         onChange={(event) => updateSettings({ [props.key]: event.currentTarget.checked })}
       />
     </label>
+  );
+}
+
+function FontSize(props: { label: string; key: keyof typeof FONT_SIZE_LIMITS }) {
+  const limits = FONT_SIZE_LIMITS[props.key];
+  const set = (value: number) => {
+    if (Number.isFinite(value)) {
+      updateSettings({
+        [props.key]: Math.min(limits.max, Math.max(limits.min, Math.round(value))),
+      });
+    }
+  };
+  const step = 'btn btn-square btn-ghost btn-xs size-6 min-h-6 justify-center p-0';
+
+  return (
+    <div class="flex shrink-0 items-center">
+      <span class="mr-1 shrink-0 text-sm text-base-content/70">{props.label}</span>
+      <button
+        class={step}
+        aria-label={`Smaller ${props.label}`}
+        onClick={() => set(settings()[props.key] - 1)}
+      >
+        <span class="iconify lucide--minus size-4" aria-hidden="true" />
+      </button>
+      <input
+        type="number"
+        inputmode="numeric"
+        class="reader-number input input-xs h-7 w-9 px-0.5 text-center"
+        aria-label={`${props.label} size in pixels`}
+        min={limits.min}
+        max={limits.max}
+        value={settings()[props.key]}
+        onChange={(event) => {
+          set(Number(event.currentTarget.value));
+          event.currentTarget.value = String(settings()[props.key]);
+        }}
+      />
+      <button
+        class={step}
+        aria-label={`Larger ${props.label}`}
+        onClick={() => set(settings()[props.key] + 1)}
+      >
+        <span class="iconify lucide--plus size-4" aria-hidden="true" />
+      </button>
+      <button
+        class={step}
+        aria-label={`Reset ${props.label} size`}
+        title={`Reset to ${DEFAULT_SETTINGS[props.key]}`}
+        onClick={() => set(DEFAULT_SETTINGS[props.key])}
+      >
+        <span class="iconify lucide--rotate-ccw size-3.5" aria-hidden="true" />
+      </button>
+    </div>
   );
 }
 
@@ -67,7 +122,7 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
     >
       <div class="modal-box max-h-[95dvh] space-y-3 bg-base-100 px-5 py-4 text-[15px]">
         <div class="flex items-center justify-between gap-3">
-          <h2 class="text-lg font-medium">Reader settings</h2>
+          <h2 class="text-lg font-medium whitespace-nowrap">Settings</h2>
           <div class="flex items-center gap-2">
             <ThemePicker />
             <button class="btn btn-square btn-ghost" aria-label="Close settings" onClick={close}>
@@ -136,6 +191,10 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
               {settings().speechRate.toFixed(2)}×
             </span>
           </label>
+          <div class="flex flex-wrap justify-between gap-x-2 gap-y-1 py-1">
+            <FontSize label="Text" key="textSize" />
+            <FontSize label="Latin" key="latinSize" />
+          </div>
           <button class="btn btn-ghost btn-xs min-h-8 px-1.5" onClick={resetSettings}>
             Reset reading settings
           </button>

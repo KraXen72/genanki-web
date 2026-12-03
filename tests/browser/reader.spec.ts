@@ -125,3 +125,25 @@ test('answers flash AnkiDroid-style dots above the card', async ({ page }) => {
   }
   await expect(page.locator('.reader-feedback')).toHaveCount(0, { timeout: 3000 });
 });
+
+test('font sizes change with the buttons, the input, and reset', async ({ page }) => {
+  await page.goto('./reader.html');
+  const dialog = page.getByRole('dialog');
+  const size = () =>
+    page.locator('.reader-sentence').evaluate((node) => getComputedStyle(node).fontSize);
+
+  await dialog.getByRole('button', { name: 'Larger Text' }).click();
+  await dialog.getByRole('button', { name: 'Larger Text' }).click();
+  await expect(dialog.getByLabel('Text size in pixels')).toHaveValue('28');
+  await dialog.getByLabel('Latin size in pixels').fill('99');
+  await dialog.getByLabel('Latin size in pixels').press('Enter');
+  await expect(dialog.getByLabel('Latin size in pixels')).toHaveValue('32');
+  await dialog.getByRole('button', { name: 'Close settings' }).first().click();
+  expect(await size()).toBe('28px');
+
+  await page.reload();
+  expect(await size()).toBe('28px');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await dialog.getByRole('button', { name: 'Reset Text size' }).click();
+  await expect(dialog.getByLabel('Text size in pixels')).toHaveValue('26');
+});

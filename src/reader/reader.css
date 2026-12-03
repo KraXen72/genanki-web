@@ -17,7 +17,7 @@ html:has(.reader-page) body {
 }
 
 .reader-sentence {
-  font-size: 1.625rem;
+  font-size: var(--reader-text-size, 26px);
   line-height: 1.35;
 }
 
@@ -35,7 +35,7 @@ html:has(.reader-page) body {
 .reader-latin,
 .reader-translation {
   color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
-  font-size: 1.05rem;
+  font-size: var(--reader-latin-size, 17px);
   line-height: 1.4;
 }
 
@@ -69,4 +69,14 @@ html:has(.reader-page) body {
   100% {
     opacity: 0;
   }
+}
+
+/* Font size inputs are too narrow for the browser's spin buttons; +/- buttons replace them. */
+.reader-number {
+  appearance: textfield;
+}
+.reader-number::-webkit-inner-spin-button,
+.reader-number::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
 }

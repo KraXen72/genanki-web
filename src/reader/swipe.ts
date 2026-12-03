@@ -17,34 +17,60 @@ export function classifySwipe(dx: number, dy: number): Swipe | undefined {
   return undefined;
 }
 
+/** A finger that rests this long before moving is selecting text, not swiping. */
+const LONG_PRESS_MS = 350;
+
+function hasTextSelection(): boolean {
+  const selection = globalThis.getSelection?.();
+  return !!selection && !selection.isCollapsed && selection.toString().trim() !== '';
+}
+
 /** Calls `onSwipe` for swipes anywhere on the page until the returned function is called. */
 export function listenForSwipes(
   onSwipe: (swipe: Swipe) => void,
   ignore: (target: EventTarget | null) => boolean,
 ): () => void {
-  let start: { x: number; y: number } | undefined;
+  let start: { x: number; y: number; time: number; moved: boolean } | undefined;
 
   const onStart = (event: TouchEvent) => {
     // pinch zoom and touches on sliders or the settings are not swipes
     start =
       event.touches.length === 1 && !ignore(event.target)
-        ? { x: event.touches[0].clientX, y: event.touches[0].clientY }
+        ? {
+            x: event.touches[0].clientX,
+            y: event.touches[0].clientY,
+            time: event.timeStamp,
+            moved: false,
+          }
         : undefined;
+  };
+  const onMove = (event: TouchEvent) => {
+    if (!start || start.moved || event.touches.length !== 1) {
+      if (event.touches.length > 1) start = undefined;
+      return;
+    }
+    const touch = event.touches[0];
+    if (Math.hypot(touch.clientX - start.x, touch.clientY - start.y) < 10) return;
+    start.moved = true;
+    // a long press before moving starts or extends a text selection
+    if (event.timeStamp - start.time > LONG_PRESS_MS) start = undefined;
   };
   const onEnd = (event: TouchEvent) => {
     if (!start || event.changedTouches.length !== 1) return;
     const touch = event.changedTouches[0];
     const swipe = classifySwipe(touch.clientX - start.x, touch.clientY - start.y);
     start = undefined;
-    if (swipe) onSwipe(swipe);
+    if (swipe && !hasTextSelection()) onSwipe(swipe);
   };
   const onCancel = () => (start = undefined);
 
   window.addEventListener('touchstart', onStart, { passive: true });
+  window.addEventListener('touchmove', onMove, { passive: true });
   window.addEventListener('touchend', onEnd, { passive: true });
   window.addEventListener('touchcancel', onCancel, { passive: true });
   return () => {
     window.removeEventListener('touchstart', onStart);
+    window.removeEventListener('touchmove', onMove);
     window.removeEventListener('touchend', onEnd);
     window.removeEventListener('touchcancel', onCancel);
   };

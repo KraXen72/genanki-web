@@ -49,9 +49,9 @@ test('swipes reveal and answer anywhere on the page', async ({ page, browserName
   await page.getByRole('dialog').getByRole('button', { name: 'Close settings' }).first().click();
   await expect(page.locator('.reader-sentence')).toBeVisible();
 
-  const swipe = (dx: number, dy: number) =>
+  const swipe = (dx: number, dy: number, holdMs = 0) =>
     page.evaluate(
-      ([dx, dy]) => {
+      async ([dx, dy, holdMs]) => {
         const touch = (x: number, y: number) =>
           new Touch({ identifier: 1, target: document.body, clientX: x, clientY: y });
         const start = touch(200, 400);
@@ -59,10 +59,18 @@ test('swipes reveal and answer anywhere on the page', async ({ page, browserName
         window.dispatchEvent(
           new TouchEvent('touchstart', { touches: [start], changedTouches: [start] }),
         );
+        await new Promise((resolve) => setTimeout(resolve, holdMs));
+        window.dispatchEvent(
+          new TouchEvent('touchmove', { touches: [end], changedTouches: [end] }),
+        );
         window.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [end] }));
       },
-      [dx, dy],
+      [dx, dy, holdMs],
     );
+
+  // a long press before moving selects text instead of swiping
+  await swipe(0, -120, 500);
+  await expect(page.getByRole('button', { name: 'Show answer' })).toBeVisible();
 
   await swipe(0, -120);
   await expect(page.getByRole('button', { name: 'Good' })).toBeVisible();
@@ -76,4 +84,20 @@ test('swipes reveal and answer anywhere on the page', async ({ page, browserName
   await swipe(0, -120);
   await swipe(120, 0);
   await expect(page.getByText('2 today')).toBeVisible();
+});
+
+test('fits one phone screen without page scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto('./reader.html');
+  await page.getByRole('dialog').getByRole('button', { name: 'Close settings' }).first().click();
+  await page.getByRole('button', { name: 'Show answer' }).click();
+  await page.getByText('Translation').click();
+
+  const sizes = await page.evaluate(() => ({
+    scroll: document.scrollingElement!.scrollHeight,
+    viewport: innerHeight,
+  }));
+  expect(sizes.scroll).toBeLessThanOrEqual(sizes.viewport);
+  await expect(page.getByRole('button', { name: 'Again' })).toBeInViewport();
+  await expect(page.getByText('genanki', { exact: true })).toBeInViewport();
 });

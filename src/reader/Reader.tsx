@@ -142,8 +142,8 @@ export function Reader() {
   });
 
   return (
-    <main class="mx-auto flex min-h-dvh max-w-2xl flex-col px-4 pb-4 pt-5 sm:px-6 sm:pt-10">
-      <header class="mb-5 flex items-center justify-between gap-3 text-sm text-base-content/70">
+    <main class="reader-page mx-auto flex h-dvh max-w-2xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-6 sm:pt-10">
+      <header class="mb-5 flex shrink-0 items-center justify-between gap-3 text-sm text-base-content/70">
         <a class="hover:text-primary" href={import.meta.env.BASE_URL}>
           <span class="text-primary">genanki</span> reader
         </a>
@@ -161,7 +161,7 @@ export function Reader() {
       </header>
 
       <section
-        class="reader-card flex-1 rounded-box border border-base-content/10 bg-base-200/40 px-5 py-6 sm:px-7"
+        class="reader-card min-h-0 flex-1 overflow-y-auto rounded-box border border-base-content/10 bg-base-200/40 px-5 py-6 sm:px-7"
         onClick={reveal}
       >
         <Show when={error()}>
@@ -215,7 +215,7 @@ export function Reader() {
         </Show>
       </section>
 
-      <div class="sticky bottom-0 bg-base-100 pt-4">
+      <div class="shrink-0 pt-4">
         <Show
           when={revealed()}
           fallback={

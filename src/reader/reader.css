@@ -1,3 +1,17 @@
+/* The reader is exactly one screen tall: the page never scrolls, and vertical swipes belong to
+   the reader instead of the browser. Pinch zoom and long-press text selection still work. */
+html:has(.reader-page),
+html:has(.reader-page) body {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.reader-page {
+  touch-action: pinch-zoom;
+}
+
 .reader-card {
   font-family: Arial, sans-serif;
 }

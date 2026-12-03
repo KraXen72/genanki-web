@@ -18,14 +18,11 @@ const wordLimits = levels as Record<string, { maxRank: number; sentences: number
 
 function Toggle(props: { label: string; hint: string; key: keyof ReaderSettings }) {
   return (
-    <label class="flex cursor-pointer items-start justify-between gap-4 py-2">
-      <span>
-        <span class="block">{props.label}</span>
-        <span class="block text-sm text-base-content/65">{props.hint}</span>
-      </span>
+    <label class="flex cursor-pointer items-center justify-between gap-4 py-1" title={props.hint}>
+      <span>{props.label}</span>
       <input
         type="checkbox"
-        class="toggle toggle-primary mt-1 shrink-0"
+        class="toggle toggle-primary toggle-sm shrink-0"
         checked={settings()[props.key] as boolean}
         onChange={(event) => updateSettings({ [props.key]: event.currentTarget.checked })}
       />
@@ -35,8 +32,8 @@ function Toggle(props: { label: string; hint: string; key: keyof ReaderSettings 
 
 function Section(props: { title: string; children: JSX.Element }) {
   return (
-    <section class="border-t border-base-content/10 pt-4">
-      <h3 class="mb-2 text-sm font-medium uppercase tracking-wide text-base-content/60">
+    <section class="border-t border-base-content/10 pt-3">
+      <h3 class="mb-1.5 text-xs font-medium uppercase tracking-wide text-base-content/60">
         {props.title}
       </h3>
       {props.children}
@@ -68,12 +65,15 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
       class="modal modal-bottom sm:modal-middle"
       onClose={() => setScore(score())}
     >
-      <div class="modal-box max-h-[90dvh] space-y-4 bg-base-100">
-        <div class="flex items-center justify-between gap-4">
-          <h2 class="text-xl font-medium">Reader settings</h2>
-          <button class="btn btn-square btn-ghost" aria-label="Close settings" onClick={close}>
-            <span class="iconify lucide--x size-5" aria-hidden="true" />
-          </button>
+      <div class="modal-box max-h-[95dvh] space-y-3 bg-base-100 px-5 py-4 text-[15px]">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="text-lg font-medium">Reader settings</h2>
+          <div class="flex items-center gap-2">
+            <ThemePicker />
+            <button class="btn btn-square btn-ghost" aria-label="Close settings" onClick={close}>
+              <span class="iconify lucide--x size-5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         <Section title="Level">
@@ -81,7 +81,7 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
             <For each={levelNumbers}>
               {(level) => (
                 <button
-                  class="btn join-item flex-1 px-0"
+                  class="btn join-item min-h-10 flex-1 justify-center px-0 py-1"
                   classList={{ 'btn-primary': levelOf(score()) === level }}
                   role="radio"
                   aria-checked={levelOf(score()) === level}
@@ -92,16 +92,17 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
               )}
             </For>
           </div>
-          <p class="mt-2 text-sm text-base-content/70">
-            Every word is among the {wordLimits[levelOf(score())]?.maxRank.toLocaleString('en')}{' '}
-            most common Russian words. Answers move the level: {progress()}% of the way to the next
-            one.
+          <p class="mt-1.5 text-sm text-base-content/70">
+            Top {wordLimits[levelOf(score())]?.maxRank.toLocaleString('en')} words · {progress()}%
+            to the next level
           </p>
-          <progress class="progress progress-primary mt-2 w-full" value={progress()} max="100" />
-          <button class="btn btn-sm btn-ghost mt-2 px-2" onClick={resetLevel}>
-            <span class="iconify lucide--rotate-ccw size-4" aria-hidden="true" />
-            Reset to level {DEFAULT_LEVEL}
-          </button>
+          <div class="mt-1 flex items-center gap-3">
+            <progress class="progress progress-primary flex-1" value={progress()} max="100" />
+            <button class="btn btn-ghost btn-xs min-h-8 px-1.5" onClick={resetLevel}>
+              <span class="iconify lucide--rotate-ccw size-3.5" aria-hidden="true" />
+              Reset to {DEFAULT_LEVEL}
+            </button>
+          </div>
         </Section>
 
         <Section title="Reading">
@@ -120,46 +121,36 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
             hint="Shows Latin letters under the stressed sentence."
             key="transliteration"
           />
-          <label class="block py-2">
-            <span class="flex justify-between">
-              <span>Browser voice speed</span>
-              <span class="text-base-content/65">{settings().speechRate.toFixed(2)}×</span>
-            </span>
+          <label class="flex items-center gap-3 py-1">
+            <span class="shrink-0">Voice speed</span>
             <input
               type="range"
-              class="range range-primary range-sm mt-2 w-full"
+              class="range range-primary range-xs flex-1"
               min="0.5"
               max="1.2"
               step="0.05"
               value={settings().speechRate}
               onInput={(event) => updateSettings({ speechRate: Number(event.currentTarget.value) })}
             />
+            <span class="w-11 text-right text-base-content/65">
+              {settings().speechRate.toFixed(2)}×
+            </span>
           </label>
+          <button class="btn btn-ghost btn-xs min-h-8 px-1.5" onClick={resetSettings}>
+            Reset reading settings
+          </button>
         </Section>
 
         <Section title="Controls">
-          <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[15px]">
-            <dt class="text-base-content/65">Swipe up</dt>
-            <dd>Show the answer</dd>
-            <dt class="text-base-content/65">Swipe left</dt>
-            <dd>Good</dd>
-            <dt class="text-base-content/65">Swipe right</dt>
-            <dd>Again</dd>
+          <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-sm">
+            <dt class="text-base-content/65">Swipe</dt>
+            <dd>up shows · left Good · right Again</dd>
             <dt class="text-base-content/65">Keyboard</dt>
-            <dd>Space shows · 1–4 answer · P plays audio</dd>
+            <dd>Space shows · 1–4 answer · P plays</dd>
           </dl>
-          <p class="mt-2 text-sm text-base-content/65">
-            Swipes work anywhere on the page. Hold a moment before dragging to select text.
+          <p class="mt-1 text-xs text-base-content/60">
+            Swipes work anywhere. Hold before dragging to select text.
           </p>
-        </Section>
-
-        <Section title="Appearance">
-          <div class="flex items-center justify-between gap-4">
-            <ThemePicker />
-            <button class="btn btn-sm btn-ghost" onClick={resetSettings}>
-              Reset reading settings
-            </button>
-          </div>
         </Section>
       </div>
       <form method="dialog" class="modal-backdrop">

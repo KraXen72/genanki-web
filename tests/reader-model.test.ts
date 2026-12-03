@@ -387,7 +387,7 @@ describe('vocabulary conversions and stored state', () => {
   });
 });
 
-describe('picking', () => {
+describe('picking', { timeout: 30_000 }, () => {
   const ranksOf = (ranks: number[]) => ranks;
   const never = () => false;
 
@@ -670,7 +670,11 @@ describe('the real sentence pool', { timeout: 30_000 }, () => {
   });
 
   it('calibrates a simulated reader on the real sentences', () => {
-    const pool = buckets.flatMap((bucket) => load(bucket.bucket)).map(ranksOf);
+    // every 10th sentence keeps the simulation quick while covering every bucket
+    const pool = buckets
+      .flatMap((bucket) => load(bucket.bucket))
+      .filter((_, index) => index % 10 === 0)
+      .map(ranksOf);
     for (const [truth, start] of [
       [700, 2000],
       [5000, 1500],

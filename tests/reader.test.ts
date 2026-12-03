@@ -56,7 +56,8 @@ describe('reader sentences', () => {
   });
 });
 
-describe('reader data', () => {
+// the full pool is about 200,000 sentences; checking each one takes several seconds on CI
+describe('reader data', { timeout: 60_000 }, () => {
   const directory = new URL('../src/reader/data/', import.meta.url);
   const unpack = <T>(file: string) =>
     JSON.parse(new TextDecoder().decode(decompress(readFileSync(new URL(file, directory))))) as T;

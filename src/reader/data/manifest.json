@@ -1,11 +1,11 @@
 {
- "words": 6375,
+ "words": 6434,
  "buckets": [
   {
    "bucket": 1,
    "minRank": 1,
    "maxRank": 500,
-   "sentences": 36577,
+   "sentences": 36943,
    "shards": [
     {
      "file": "b1-1.json.zst",
@@ -57,7 +57,7 @@
     },
     {
      "file": "b1-13.json.zst",
-     "sentences": 577
+     "sentences": 943
     }
    ]
   },
@@ -65,7 +65,7 @@
    "bucket": 2,
    "minRank": 501,
    "maxRank": 1000,
-   "sentences": 28159,
+   "sentences": 27647,
    "shards": [
     {
      "file": "b2-1.json.zst",
@@ -105,7 +105,7 @@
     },
     {
      "file": "b2-10.json.zst",
-     "sentences": 1159
+     "sentences": 647
     }
    ]
   },
@@ -113,7 +113,7 @@
    "bucket": 3,
    "minRank": 1001,
    "maxRank": 2000,
-   "sentences": 30855,
+   "sentences": 30812,
    "shards": [
     {
      "file": "b3-1.json.zst",
@@ -157,7 +157,7 @@
     },
     {
      "file": "b3-11.json.zst",
-     "sentences": 855
+     "sentences": 812
     }
    ]
   },
@@ -165,7 +165,7 @@
    "bucket": 4,
    "minRank": 2001,
    "maxRank": 3500,
-   "sentences": 30120,
+   "sentences": 30131,
    "shards": [
     {
      "file": "b4-1.json.zst",
@@ -209,7 +209,7 @@
     },
     {
      "file": "b4-11.json.zst",
-     "sentences": 120
+     "sentences": 131
     }
    ]
   },
@@ -217,7 +217,7 @@
    "bucket": 5,
    "minRank": 3501,
    "maxRank": 6000,
-   "sentences": 27989,
+   "sentences": 27965,
    "shards": [
     {
      "file": "b5-1.json.zst",
@@ -257,7 +257,7 @@
     },
     {
      "file": "b5-10.json.zst",
-     "sentences": 989
+     "sentences": 965
     }
    ]
   },
@@ -305,7 +305,7 @@
    "bucket": 7,
    "minRank": 10001,
    "maxRank": 20000,
-   "sentences": 22384,
+   "sentences": 22489,
    "shards": [
     {
      "file": "b7-1.json.zst",
@@ -337,7 +337,7 @@
     },
     {
      "file": "b7-8.json.zst",
-     "sentences": 1384
+     "sentences": 1489
     }
    ]
   }
@@ -345,6 +345,6 @@
  "sources": {
   "s": 79996,
   "t": 89999,
-  "w": 29324
+  "w": 29227
  }
 }

@@ -62,14 +62,19 @@ jobs:
 
       - name: Commit the data
         id: commit
+        # author and committer for both the commit and the rebase onto newer commits
+        env:
+          GIT_AUTHOR_NAME: KraXen72
+          GIT_AUTHOR_EMAIL: dpelech1@gmail.com
+          GIT_COMMITTER_NAME: KraXen72
+          GIT_COMMITTER_EMAIL: dpelech1@gmail.com
         run: |
           git add src/reader/data
           if git diff --cached --quiet; then
             echo "No changes to the data"
             exit 0
           fi
-          git -c user.name=KraXen72 -c user.email=dpelech1@gmail.com \
-            commit -m "Update reader data (scale ${{ inputs.scale }})"
+          git commit -m "Update reader data (scale ${{ inputs.scale }})"
           git pull --rebase origin "${{ github.ref_name }}"
           git push origin "HEAD:${{ github.ref_name }}"
           echo "pushed=true" >> "$GITHUB_OUTPUT"

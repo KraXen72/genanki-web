@@ -21,6 +21,7 @@ import {
   MIN_VOCABULARY,
   SLOPE,
   STEP_FLOOR,
+  STEP_MULTIPLIER,
   STEP_START,
   TARGET,
   bucketsFor,
@@ -872,6 +873,25 @@ describe('word updates with marks', () => {
     expect(unmarked[0].offset).toBeLessThan(unmarked[1].offset);
     expect(marked[1].offset).toBeLessThan(-0.5);
     expect(marked[0].offset).toBeGreaterThan(0);
+  });
+
+  it('count every word as known when only a name was marked', () => {
+    const ranks = [12_000, 90];
+    for (const rating of ['again', 'hard', 'good'] as Rating[]) {
+      const next = updateWords(theta, ranks, stats(2), rating, [false, false], true);
+      ranks.forEach((rank, i) => {
+        const c = UNMARKED_CONFIDENCE[rating];
+        const expected = Math.min(
+          MAX_WORD_STEP,
+          WORD_STEP_START * STEP_MULTIPLIER[rating] * c * (1 - wordKnown(theta, rank)),
+        );
+        expect(next[i].offset).toBeCloseTo(expected, 12);
+      });
+    }
+    // with a word marked too, that word still takes the blame
+    const both = updateWords(theta, ranks, stats(2), 'again', [false, true], true);
+    expect(both[1].offset).toBeLessThan(0);
+    expect(both[0].offset).toBeGreaterThan(0);
   });
 
   it('treat a short or empty mark list as unmarked words', () => {

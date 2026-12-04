@@ -4,6 +4,7 @@ from reader_data.export import (
     ALIGN_THRESHOLD,
     CHUNK_WEIGHTS,
     aligned,
+    complete,
     bucket_of,
     chrf,
     chunk_sizes,
@@ -60,6 +61,8 @@ def test_clean_web_rejects_lists_legalese_and_names():
     assert clean_web('Совет Министров Российской Федерации утвердил план.') is None
     assert clean_web('короткая фраза без заглавной буквы.') is None
     assert clean_web('В городе сегодня было тихо и спокойно.') is not None
+    assert clean_web('Каждый день, каждый день… - Я знаю!') is None
+    assert clean_web('Он пришёл домой. Потом он долго спал.') is None
     assert clean_web('ВНИМАНИЕ всем жителям нашего дома сегодня.') is None
 
 
@@ -75,3 +78,17 @@ def test_buckets_follow_the_rarest_rank():
     assert bucket_of(501) == 2
     assert bucket_of(20_000) == 7
     assert bucket_of(20_001) is None
+
+
+def test_complete_rejects_translations_that_drop_a_clause():
+    assert complete('Каждый день, каждый день, я знаю!', 'Every day, every day, I know!')
+    assert not complete('Посмотреть рейтинг темы А какая у вас машина?', "What's your car?")
+
+
+def test_capitals_after_a_sentence_end_are_words_not_names():
+    from reader_data.export import Lexicon
+
+    lexicon = Lexicon()
+    tokens = lexicon.tokens('Ты где? Я тут, Маша. - Да!')
+    # the lone dash is a token without a word
+    assert [token is None for token in tokens] == [False, False, False, False, True, True, False]

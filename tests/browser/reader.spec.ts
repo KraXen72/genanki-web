@@ -261,6 +261,34 @@ test('a long card shrinks to fit on the front, then scrolls on the back while si
   await expect(page.locator('[data-rating="good"]')).toBeVisible();
 });
 
+test('names can be marked, and a miss blamed only on a name keeps the estimate', async ({
+  page,
+}) => {
+  await page.goto('./reader.html');
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'genanki-web:reader:model',
+      JSON.stringify({ theta: Math.log(4000), answers: 3 }),
+    ),
+  );
+  await page.reload();
+  const name = page.locator('.reader-word[data-word^="-"]');
+  // names are common (Tom and Mary on Tatoeba), so a few sentences are enough to meet one
+  for (let i = 0; i < 60; i++) {
+    await page.getByRole('button', { name: 'Show answer' }).click();
+    if (await name.count()) break;
+    await page.getByRole('button', { name: 'Good' }).click();
+  }
+  await expect(name.first()).toBeVisible();
+  const before = await page.evaluate(() => localStorage.getItem('genanki-web:reader:model'));
+
+  await name.first().click();
+  await page.getByRole('menuitem', { name: "Didn't know" }).click();
+  await expect(name.first()).toHaveClass(/reader-word-marked/);
+  await page.getByRole('button', { name: 'Again' }).click();
+  expect(await page.evaluate(() => localStorage.getItem('genanki-web:reader:model'))).toBe(before);
+});
+
 test('undo puts the last answered sentence back to answer again', async ({ page }) => {
   await page.goto('./reader.html');
   await page.getByRole('dialog').getByRole('button', { name: 'Close settings' }).first().click();

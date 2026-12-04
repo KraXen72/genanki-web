@@ -1,7 +1,15 @@
 import { For, Show, createEffect, createSignal, on, onCleanup, onMount } from 'solid-js';
 import { playSentence, stopAudio } from './audio';
 import { MANIFEST, loadShard, loadWords, pruneCache } from './data';
-import { pick, update, updateWords, vocabularyOf, type LearnerState, type WordStat } from './model';
+import {
+  OUTCOME,
+  pick,
+  update,
+  updateWords,
+  vocabularyOf,
+  type LearnerState,
+  type WordStat,
+} from './model';
 import { SentencePool } from './pool';
 import { Progress, type SentenceRecord } from './progress';
 import {
@@ -27,6 +35,9 @@ import { SettingsDialog } from './Settings';
 import { listenForSwipes, type Swipe } from './swipe';
 import { removeStress, transliterate } from './text';
 import { linesWithTokens, menuPosition, segments } from './tokens';
+
+/** Marking key for a name (a word without a word-table entry) at a token position. */
+const nameKey = (token: number) => -1 - token;
 
 /** Smallest front text size, as a fraction of the chosen size, and the step towards it. */
 const MIN_FIT = 0.7;
@@ -166,6 +177,7 @@ export function Reader() {
     const ranks = pool.ranks(current);
     const stats = lemmas.map((lemma) => progress.word(lemma));
     const marks = words.map((index) => marked().has(index));
+    const namesMarked = [...marked()].some((key) => key < 0);
     const before = learner();
 
     setHistory([
@@ -181,15 +193,19 @@ export function Reader() {
         shown,
       },
     ]);
-    const nextStats = updateWords(before.theta, ranks, stats, rating, marks);
-    setLearner(
-      update(
-        before,
-        ranks,
-        rating,
-        stats.map((stat) => stat.offset),
-      ),
-    );
+    const nextStats = updateWords(before.theta, ranks, stats, rating, marks, namesMarked);
+    // a miss blamed only on a name says nothing about the reader's vocabulary
+    const blamedOnNames = namesMarked && !marks.some(Boolean) && OUTCOME[rating] < 1;
+    if (!blamedOnNames) {
+      setLearner(
+        update(
+          before,
+          ranks,
+          rating,
+          stats.map((stat) => stat.offset),
+        ),
+      );
+    }
     progress.setWords(lemmas.map((lemma, i) => [lemma, nextStats[i]]));
     progress.record(current[0], rating);
     if (rating === 'again') againQueue.push({ sentence: current, due: shown + AGAIN_DELAY });
@@ -449,8 +465,16 @@ export function Reader() {
                         <div>
                           <For each={segments(entry.line, entry.first)}>
                             {(segment) => {
-                              const word = current()[4][segment.token] ?? -1;
-                              return word < 0 ? (
+                              // names have no word entry; they get a negative key so they can
+                              // still be marked as the reason a sentence was hard
+                              const entry = current()[4][segment.token] ?? -1;
+                              const word =
+                                entry >= 0
+                                  ? entry
+                                  : segment.token >= 0 && /\p{L}/u.test(segment.text)
+                                    ? nameKey(segment.token)
+                                    : undefined;
+                              return word === undefined ? (
                                 segment.text
                               ) : (
                                 <span

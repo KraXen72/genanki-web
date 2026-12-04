@@ -75,6 +75,8 @@ ALIGN_THRESHOLD = 0.3
 # Lines per subtitle card and how often each length is cut from a run of consecutive lines.
 CHUNK_WEIGHTS = {1: 0.4, 2: 0.35, 3: 0.25}
 MAX_CHUNK_WORDS = 30
+# Machine translations shorter than this fraction of the Russian probably dropped a clause.
+MIN_LENGTH_RATIO = 0.55
 # Sampling rate per card length, which brings the cards to roughly 35/40/25%, and the cap per film.
 SAMPLE_PER_MILLE = {1: 120, 2: 300, 3: 600}
 CARDS_PER_FILM = 20
@@ -221,6 +223,9 @@ def clean_web(text: str) -> str | None:
     if not re.match(r'[А-ЯЁ][а-яё ]', text) or not re.search(r'[а-яё»)][.!?]$', text):
         return None
     if not 5 <= word_count(text) <= 16:
+        return None
+    # one sentence only: a sentence end inside is usually quoted dialogue or a run-on snippet
+    if re.search(r'[.!?…]\s', text):
         return None
     # long chains of capitalized words are usually names of laws, places, or organizations
     capitals = sum(1 for word in WORD.findall(text)[1:] if word[0].isupper())
@@ -409,10 +414,14 @@ class Lexicon:
     def tokens(self, text: str) -> list[tuple[str, int] | None]:
         """(lemma, rank) per WORD token, or None for names and fragments."""
         out: list[tuple[str, int] | None] = []
-        for i, word in enumerate(WORD.findall(text)):
+        for match in WORD.finditer(text):
+            word = match.group()
             plain = word.replace(STRESS, '').lower().replace('ё', 'е').strip('-')
-            # a capital letter inside the sentence marks a name, which says nothing about difficulty
-            if not plain or (i > 0 and word[0].isupper()):
+            # a capital letter inside a sentence marks a name, which says nothing about difficulty;
+            # cards of several subtitle lines have several sentence starts
+            before = text[: match.start()].rstrip(' -–—«"„')
+            sentence_start = not before or before[-1] in '.!?…'
+            if not plain or (not sentence_start and word[0].isupper()):
                 out.append(None)
                 continue
             lemma = self.lemma(plain)
@@ -580,6 +589,11 @@ def aligned(parts: list[tuple[str, str]], machine: dict[str, str]) -> bool:
     return all(chrf(machine[russian], english) >= ALIGN_THRESHOLD for russian, english in parts)
 
 
+def complete(russian: str, english: str) -> bool:
+    """Whether a machine translation is long enough to cover the whole Russian sentence."""
+    return len(english.strip()) >= MIN_LENGTH_RATIO * len(russian)
+
+
 def run(cache: Path, scale: float, workers: int, threads: int, out: Path) -> None:
     tatoeba = tatoeba_candidates(fetch_tatoeba(cache))
     random.Random(72).shuffle(tatoeba)
@@ -595,17 +609,18 @@ def run(cache: Path, scale: float, workers: int, threads: int, out: Path) -> Non
     chosen: dict[str, dict[int, list]] = {}
     for source, candidates in [('t', tatoeba), ('s', subtitles), ('w', web)]:
         per_bucket = int(TARGETS[source] * scale / len(BUCKET_LIMITS))
-        extra = OVERSAMPLE if source != 'w' else 1.0
         chosen[source] = select(
-            candidates, lexicon, int(per_bucket * extra), seen, cap_names=source == 't'
+            candidates, lexicon, int(per_bucket * OVERSAMPLE), seen, cap_names=source == 't'
         )
 
-    # Misaligned pairs: translate every human-translated line and drop cards whose English is
-    # far from the machine translation. Translations are cached, so reruns are quick.
+    # Translate every line. Human-translated cards whose English is far from the machine
+    # translation are misaligned; web sentences take the machine translation, unless it is so
+    # much shorter than the Russian that the model probably dropped part of it. Translations
+    # are cached, so reruns are quick.
     checked = sorted({
         russian
-        for source in ('t', 's')
-        for bucket in chosen[source].values()
+        for buckets in chosen.values()
+        for bucket in buckets.values()
         for row in bucket
         for russian, _ in row[4]
     })
@@ -613,21 +628,23 @@ def run(cache: Path, scale: float, workers: int, threads: int, out: Path) -> Non
     for source in ('t', 's', 'w'):
         per_bucket = int(TARGETS[source] * scale / len(BUCKET_LIMITS))
         for bucket, candidates in chosen[source].items():
-            kept = [row for row in candidates if source == 'w' or aligned(row[4], machine)]
+            if source == 'w':
+                kept = [
+                    (row[0], row[1], machine[row[1]], row[3])
+                    for row in candidates
+                    if complete(row[1], machine[row[1]])
+                ]
+            else:
+                kept = [row[:4] for row in candidates if aligned(row[4], machine)]
             dropped_here = len(candidates) - len(kept)
             chosen[source][bucket] = kept[:per_bucket]
             if dropped_here:
-                print(f'{source} bucket {bucket}: {dropped_here} misaligned of {len(candidates)}')
+                print(f'{source} bucket {bucket}: {dropped_here} rejected of {len(candidates)}')
         print(source, {bucket: len(rows) for bucket, rows in sorted(chosen[source].items())})
 
-    rows = [row[:4] for buckets in chosen.values() for bucket in buckets.values() for row in bucket]
+    rows = [row for buckets in chosen.values() for bucket in buckets.values() for row in bucket]
     # the candidate lists are no longer needed; freeing them keeps the stress workers in memory
     del tatoeba, subtitles, web, chosen, machine
-    web_rows = [i for i, row in enumerate(rows) if row[0].startswith('w')]
-    if web_rows:
-        english = translate_all([rows[i][1] for i in web_rows], cache, threads)
-        for i, translation in zip(web_rows, english):
-            rows[i] = (rows[i][0], rows[i][1], translation, rows[i][3])
     stressed = stress_all([row[1] for row in rows], workers, cache / 'stress.jsonl')
 
     words: dict[str, int] = {}

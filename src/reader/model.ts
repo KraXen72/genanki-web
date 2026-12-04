@@ -231,11 +231,13 @@ export function updateWords(
   stats: readonly WordStat[],
   rating: Rating,
   marked: readonly boolean[] = [],
+  /** Something without a word entry (a name) was marked, so unmarked words count as known. */
+  otherMarked = false,
 ): WordStat[] {
   const safeTheta = clampTheta(theta);
   const offsets = stats.map((stat) => safeOffset(stat?.offset));
   const known = ranks.map((rank, i) => wordKnown(safeTheta, rank, offsets[i]));
-  const anyMarked = marked.some(Boolean);
+  const anyMarked = otherMarked || marked.some(Boolean);
 
   let logP = 0;
   let unknownTotal = 0;

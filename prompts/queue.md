@@ -13,11 +13,11 @@ The app chooses the destination from the notes’ sources.
 
 ## Screenshot & source context handling
 - For subtitle screenshots, treat the highlighted word (usually yellow) as the requested vocabulary entry and use surrounding lines as context for the intended meaning.
-- **Explicit example given** (`ex`, `ex.sen.`, `example`, or any clear instruction to use context as an example): use it. Clean up punctuation, capitalization, and spoken disfluencies (`э-э`, `ну`, stutters). If the example needs a short dialogue exchange or second punchline sentence for the meaning or humor to land, keep the full compact exchange (using `\n- ` for speaker turns).
-- **No explicit example instruction:** use or lightly adapt the supplied source line for whichever meaning row it illustrates whenever it is a natural, self-contained, non-gross sentence—provided no other note in the batch already uses that line.
+- **Explicit example given** (`ex`, `ex.sen.`, `example`, or any clear instruction to use context as an example): use it, keeping the full clause intact. Clean up punctuation, capitalization, and spoken disfluencies (`э-э`, `ну`, stutters). If the example needs a short dialogue exchange or second punchline sentence for the meaning or humor to land, keep the full compact exchange (using `\n- ` for speaker turns).
+- **No explicit example instruction:** use or lightly adapt the supplied source line for whichever meaning row it illustrates whenever it is a literal, natural, self-contained, non-gross sentence—provided no other note in the batch already uses that line.
 - **Fall back to an original prototypical scenario** for any meaning row where:
   - no source context was supplied
-  - the source line is fragmented, meta, a list, gross/unusable, or already claimed by another note in the batch
+  - the source line is fragmented, meta, a list, gross/unusable, surreal/non-literal out of context (e.g. "Бума́га вре́дная."), or already claimed by another note in the batch
   - the source uses a single-meaning word in a niche or figurative edge case where a standard everyday example is clearer
   - the note includes additional meanings not covered by the supplied source line
   - my supplied example is broken beyond repair, ambiguous, or does not demonstrate the meaning (flag it)

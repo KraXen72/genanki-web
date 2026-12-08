@@ -30,29 +30,22 @@ Create Russian vocabulary notes for a Slovak learner. Follow the supplied queue 
 - MEANINGS
   - include 1-3 common, distinct meanings, ordered from most common everyday sense to secondary, specialized, or slang senses (promote a contextual sense to #1 only if it is also a primary everyday meaning).
   - each meaning has a concise Slovak translation (`sk`) and matching English gloss (`en`).
-  - keep `sk` to 1-2 everyday Slovak equivalents, preferring natural Slovak words over Russian cognates or internationalisms (`podstavec, stojan`, not `piedestál`). Prefer not putting parenthetical qualifiers on meaning #1 (`hviezda`, `pohár`); You may use them on secondary meanings to disambiguate (`baterka (svietidlo)`). Keep `en` concise without parentheticals unless needed.
+  - keep `sk` to 1-2 natural everyday Slovak equivalents, listing the most common spoken word first. Prefer everyday Slovak words over jargon, Russian cognates, literal calques of Russian metaphors (e.g. `тёлка`: `"teľa, jalovica"`, not just `"jalovica"`; figurative `хрома́ть`: `"viaznuť, zaostávať"`, not `"pokrivkávať"`), or internationalisms (`podstavec, stojan`, not `piedestál`).
+  - Prefer not putting parenthetical qualifiers on meaning #1 (`hviezda`, `pohár`); You may use them on secondary meanings to disambiguate (`baterka (svietidlo)`). Keep `en` concise without parentheticals unless needed.
   - do not euphemize or sanitize slang, drugs, sex, or profanity in `sk` or `en` glosses; use the direct, accurate everyday term.
   - group close synonyms in one meaning; separate genuinely different senses into different rows; do not add obscure meanings just to fill all three rows.
-  - example for тупо́й:
-    - sk: "hlúpy"; en: "stupid"
-    - sk: "tupý"; en: "blunt"
-  - make Slovak translations precise enough to distinguish the word from similar Russian words during reverse recall.
-  - when Russian separates what Slovak merges, make the difference explicit, e.g. голубо́й: "svetlomodrý, belasý"; си́ний: "modrý, tmavomodrý". List the most common Slovak word first.
+  - make Slovak translations precise enough to distinguish the word from similar Russian words during reverse recall, especially where Russian separates what Slovak merges (e.g. голубо́й: `"svetlomodrý, belasý"`; си́ний: `"modrý, tmavomodrý"`).
 
 - EXAMPLES
   - every meaning must have one Russian sentence and its Slovak translation, chosen per the source-handling rules in the queue instructions.
   - **Russian sentence:**
-    - aim for 4-9 words in one crisp clause or two tightly linked clauses (up to ~10 for a 2-turn dialogue), adding a brief anchor clause when a short statement feels floating ("Иди́ ко мне, ты уже́ вся гори́шь.").
-    - prefer bare nouns and unmodified verbs unless a modifier carries the point; cut filler intensifiers (`о́чень`, `глубоко́`, `ти́хо`, `совсе́м`).
-    - write spoken Russian with clear communicative intent (a reaction, warning, refusal, or everyday problem) in domestic or street settings. Avoid bland narration, textbook drills, transit announcements, generic "Where is my X?" fillers, abstract platitudes, and literary or soap-opera clichés.
-    - keep the premise self-contained with zero unexplained backstory that distracts from the target word.
-    - include the target word, inflected as needed, so its specific meaning is unmistakable. Vary structures across a batch (questions, negations, tenses, persons; max 25% imperatives) and never reuse a sentence or frame within a batch.
-    - example for тупо́й:
-      - "Э́то тупо́й вопро́с." / "To je hlúpa otázka."
-      - "Нож тупо́й." / "Nôž je tupý."
+    - aim for 5-11 words in one crisp clause or two tightly linked clauses (up to ~12 for a 2-turn dialogue).
+    - ground the target word in a concrete everyday situation, cause-and-effect, or natural collocation so its specific meaning is unmistakable from the sentence alone (e.g. `"Нача́льник свали́л всю вину́ на меня́, э́то подста́ва."` rather than `"Не верь ему́, э́то чи́стая подста́ва."`).
+    - write authentic spoken Russian (a reaction, warning, everyday problem, or lived detail). Avoid encyclopedia/textbook descriptions (`"У́тром пасту́х выгоня́ет ста́до на луг."`), generic `"Where is my X?"` fillers, awkward passive constructions, and filler intensifiers (`о́чень`, `совсе́м`) that add nothing.
+    - vary structures across a batch (questions, negations, tenses, persons; max 25% imperatives) and never reuse a sentence or frame within a batch.
   - **Slovak translation:**
-    - translate into natural spoken Slovak rather than mirroring Russian syntax: follow Slovak sentence focus (new information at the end; verb at the end of subordinate clauses like "Nezaujíma ma, koľko tvoje oblečenie stojí"), drop redundant subject pronouns while keeping implied dative pronouns in direct address ("Hovorím ti..."), prefer personal phrasing ("nič nevidím") over stiff impersonal forms ("tu nič nevidno"), use relational adjectives ("mäsové špízy"), and use spoken connectors (`či`).
-    - use contemporary everyday Slovak vocabulary and register-matched particles (`proste` over stiff `jednoducho` in casual speech), keeping established English loanwords rather than forced respellings or stiff textbook nouns, and choosing the everyday word for the context ("obloha", not "nebo").
+    - translate the meaning and register into natural, idiomatic spoken Slovak as a native speaker would actually say it—do not mirror Russian syntax, calque Russian metaphors, or mechanically rearrange word order into stiff/bookish phrasing (e.g. avoid stiff 1st-person plural imperatives like `"prekontrolujme"` or awkward fronting like `"za barom balil"`).
+    - keep natural Slovak rhythm: drop redundant subject pronouns, keep implied dative pronouns in direct address (`"Hovorím ti..."`), prefer personal phrasing (`"nič nevidím"`) over stiff impersonal forms (`"tu nič nevidno"`), and use everyday spoken vocabulary and connectors (`či`, `proste`, `"obloha"` over `"nebo"`).
     - use Slovak quotation marks (`„...“`), never Russian guillemets (`«...»`).
 
 - IDS

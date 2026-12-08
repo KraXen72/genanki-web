@@ -22,7 +22,7 @@ The derived dictionaries and supplements are distributed under CC BY-SA 4.0. Sou
 `src/reader/data/` is built by `tools/reader-data` from:
 
 - Sentences and English translations from [Tatoeba](https://tatoeba.org), under [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/). Recordings play from Tatoeba's servers and keep their own licenses.
-- Film and TV subtitle lines from [OpenSubtitles.org](https://www.opensubtitles.org), as aligned in the [OPUS](https://opus.nlpl.eu) OpenSubtitles v2018 corpus (P. Lison and J. Tiedemann, 2016, *OpenSubtitles2016: Extracting Large Parallel Corpora from Movie and TV Subtitles*).
+- Film and TV subtitle lines from [OpenSubtitles.org](https://www.opensubtitles.org), as aligned in the [OPUS](https://opus.nlpl.eu) OpenSubtitles v2018 corpus (P. Lison and J. Tiedemann, 2016, _OpenSubtitles2016: Extracting Large Parallel Corpora from Movie and TV Subtitles_).
 - Web sentences from the [Leipzig Corpora Collection](https://wortschatz.uni-leipzig.de), corpus `rus-ru_web-public_2019_1M`.
 - Word frequency ranks from [wordfreq](https://github.com/rspeer/wordfreq), whose data is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - Stress marks from [ruaccent](https://github.com/Den4ikAI/ruaccent), MIT license.

@@ -46,3 +46,5 @@ _artifacts/
 __pycache__/
 /.cache/
 *.egg-info/
+
+*:Zone.Identifier

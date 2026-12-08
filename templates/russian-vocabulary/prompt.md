@@ -1,60 +1,172 @@
-Create Russian vocabulary notes for a Slovak learner. Follow the supplied queue rules and the TOML structure.
+Create Russian vocabulary notes for a Slovak learner, following the queue rules and the TOML structure. I'm a native Slovak speaker (fluent English, I understand Czech) learning Russian mainly for recognition: websites, books, manga, and shows with Russian dub and subs. My words come from YouTube improv shows and streamers, songs, comments and conversations.
 
-- WORD & STRESS
-  - use the dictionary form: infinitive for verbs, nominative singular for nouns, masculine singular for adjectives. Keep fixed expressions and plural-only words intact.
-  - for abbreviations and acronyms, include the stressed full expansion in parentheses in `word`, e.g. `ДТП (доро́жно-тра́нспортное происше́ствие)`.
-  - use standard dictionary orthography (e.g. `мейка́п`, not `мэйка́п`).
-  - mark stress on all Russian words with 2+ syllables across `word`, `partner`, and `sentence`.
-  - place a combining acute accent (U+0301) after the stressed Cyrillic vowel.
-  - preserve ё: ё already indicates stress; do not accent it.
-  - verify stress on all inflected forms in `sentence` (plurals, case endings, verb conjugations, past tense); do not blindly copy lemma stress or guess mobile end-stress (e.g. `стопа́` -> `на стопе́`, `шампу́р` -> `шампу́ры`).
-  - examples: кни́га, хорошо́, краси́вый, идёт, за́мок.
-  - use ordinary Cyrillic, no transliteration.
+# A. What a good card looks like
 
-- KIND
-  - set `kind` to exactly one of the allowed values. Noun gender is part of the kind: `pod.m:m`, `pod.m:ž`, `pod.m:s`, `pod.m:oboj` for common gender like сирота́, `pod.m:pomn` for plural-only like но́жницы.
-  - write the enum slug, e.g. `kind = "pod.m:ž"`. The app supplies its Slovak display label.
-  - use `slov` for verbs, including reflexive -ся verbs; use `fráza` only for fixed multi-word expressions not headed by a single verb or noun.
+## How the cards are used
+- **Russian -> Slovak:** front shows `word`, a grammar line (kind, aspect, usage) and the Russian sentences. Back adds `sk` meanings with `en` glosses and translations.
+- **Slovak -> Russian:** front shows the `sk` meanings and the translations; I recall the Russian word.
 
-- ASPECT (verbs only)
-  - every `slov` note has `aspect`: `impf` (nedokonavý), `pf` (dokonavý), or `both` (obojvidový, e.g. испо́льзовать, жени́ться).
-  - use the headword's aspect.
-  - add `partner` with the stressed aspect partner(s) only when a genuine, standard dictionary partner exists: де́лать -> `partner = "сде́лать"`. For several common partners separate them with ", ". Never invent or guess rare/non-standard partners; omit `partner` when none exists (e.g. `приюти́ть`).
-  - for the unprefixed paired verbs of motion (идти́/ходи́ть, е́хать/е́здить, бежа́ть/бе́гать, лете́ть/лета́ть, плыть/пла́вать, нести́/носи́ть, вести́/води́ть, везти́/вози́ть, тащи́ть/таска́ть, кати́ть/ката́ть, гнать/гоня́ть, ползти́/по́лзать, лезть/ла́зить, брести́/броди́ть) also set `motion`: `unidir` for the first verb in each pair, `multidir` for the second. Prefixed motion verbs (прийти́, приходи́ть) get no `motion`.
-  - never set `aspect`, `partner`, or `motion` on non-verbs.
-  - the app checks aspect against a dictionary. If it reports an error, correct only the flagged fields and keep IDs.
+Everything is read on a phone in a few seconds, so:
+1. **The Russian sentence lets me guess the word.** if you'd blank it out, the rest points at it.
+2. **The translation contains the `sk` meaning**, so the reverse card points at one Russian word.
+3. **Short.** A typical note has one meaning and one sentence of about six words.
 
-- USAGE
-  - optional `usage` in Slovak for register or usage labels: "slang", "hovorové", "hrubšie", "vulgárne", "knižné", "zastarané". Keep part of speech, gender, and aspect in their structured fields. Omit topic labels.
+## Vibe
+Casual, contemporary, a bit cheeky. Sentences sound like a line from a Russian YouTube show, a group chat, a song, or a friend talking, not a textbook. Concrete everyday scenes: food, phones, money, parties, games, music, dating, school, work, small dramas and jokes. Slang gets slangy sentences; crude words get crude sentences. Don't sanitize, don't moralize.
 
-- MEANINGS
-  - include 1-3 common, distinct meanings, ordered from most common everyday sense to secondary, specialized, or slang senses (promote a contextual sense to #1 only if it is also a primary everyday meaning).
-  - each meaning has a concise Slovak translation (`sk`) and matching English gloss (`en`).
-  - keep `sk` to 1-2 natural everyday Slovak equivalents, listing the most common spoken word first. Prefer everyday Slovak words over jargon, Russian cognates, literal calques of Russian metaphors (e.g. `тёлка`: `"teľa, jalovica"`, not just `"jalovica"`; figurative `хрома́ть`: `"viaznuť, zaostávať"`, not `"pokrivkávať"`), or internationalisms (`podstavec, stojan`, not `piedestál`).
-  - Prefer not putting parenthetical qualifiers on meaning #1 (`hviezda`, `pohár`); You may use them on secondary meanings to disambiguate (`baterka (svietidlo)`). Keep `en` concise without parentheticals unless needed.
-  - do not euphemize or sanitize slang, drugs, sex, or profanity in `sk` or `en` glosses; use the direct, accurate everyday term.
-  - group close synonyms in one meaning; separate genuinely different senses into different rows; do not add obscure meanings just to fill all three rows.
-  - make Slovak translations precise enough to distinguish the word from similar Russian words during reverse recall, especially where Russian separates what Slovak merges (e.g. голубо́й: `"svetlomodrý, belasý"`; си́ний: `"modrý, tmavomodrý"`).
+## Example notes (style reference; the format comes from the TOML structure)
+```
+нал · pod.m:m · slang
+  1. cash, hotovosť | cash
+     Ка́рты не принима́ют, у тебя́ есть нал? → Karty neberú, máš pri sebe cash?
 
-- EXAMPLES
-  - every meaning must have one Russian sentence and its Slovak translation, chosen per the source-handling rules in the queue instructions.
-  - **Russian sentence:**
-    - aim for 5-11 words in one crisp clause or two tightly linked clauses (up to ~12 for a 2-turn dialogue).
-    - ground the target word in a concrete everyday situation, cause-and-effect, or natural collocation so its specific meaning is unmistakable from the sentence alone (e.g. `"Нача́льник свали́л всю вину́ на меня́, э́то подста́ва."` rather than `"Не верь ему́, э́то чи́стая подста́ва."`).
-    - write authentic spoken Russian (a reaction, warning, everyday problem, or lived detail). Avoid encyclopedia/textbook descriptions (`"У́тром пасту́х выгоня́ет ста́до на луг."`), generic `"Where is my X?"` fillers, awkward passive constructions, and filler intensifiers (`о́чень`, `совсе́м`) that add nothing.
-    - vary structures across a batch (questions, negations, tenses, persons; max 25% imperatives) and never reuse a sentence or frame within a batch.
-  - **Slovak translation:**
-    - translate the meaning and register into natural, idiomatic spoken Slovak as a native speaker would actually say it—do not mirror Russian syntax, calque Russian metaphors, or mechanically rearrange word order into stiff/bookish phrasing (e.g. avoid stiff 1st-person plural imperatives like `"prekontrolujme"` or awkward fronting like `"za barom balil"`).
-    - keep natural Slovak rhythm: drop redundant subject pronouns, keep implied dative pronouns in direct address (`"Hovorím ti..."`), prefer personal phrasing (`"nič nevidím"`) over stiff impersonal forms (`"tu nič nevidno"`), and use everyday spoken vocabulary and connectors (`či`, `proste`, `"obloha"` over `"nebo"`).
-    - use Slovak quotation marks (`„...“`), never Russian guillemets (`«...»`).
+по́па · pod.m:ž · hovorové
+  1. zadok, zadoček | butt, bottom, bum
+     Он не удержа́лся и посмотре́л ей на по́пу. → Nevedel si pomôcť a pozrel sa jej na zadok.
 
-- IDS
-  - use ru:<unstressed Russian lemma>:general by default.
-  - keep multiple meanings of the same word in one note.
-  - use distinct IDs for unrelated homonyms, e.g. ru:замок:castle and ru:замок:lock.
-  - preserve existing IDs and sources when correcting cards.
-  - aspect partners are separate notes with their own IDs, e.g. `ru:делать:general` and `ru:сделать:general`.
+грудь · pod.m:ž
+  1. prsia, poprsie | breasts, bust
+     - Эй, нельзя́ тро́гать рабо́тниц аэропо́рта за грудь!\n- А где э́то напи́сано? → - Hej, nemôžete chytať pracovníčky letiska za prsia!\n- A to je kde napísané?
+  2. hruď, hrudník | chest
+     По́сле бе́га у него́ си́льно боле́ла грудь. → Po behu ho silno bolela hruď.
 
-- OUTPUT
-  - field values must be plain text: no HTML, Markdown, Anki syntax, audio references, or em dashes.
-  - verify Russian grammar, Slovak naturalness, stress marks, dictionary aspect/orthography, meaning alignment, and valid TOML before output.
+ржать · slov · impf · hovorové · partner: заржа́ть
+  1. rehotať sa, smiať sa na plné hrdlo | to laugh uproariously, to crack up
+     Мы так ржа́ли над э́тим ви́део, что разбуди́ли сосе́дей. → Tak sme sa na tom videu rehotali, až sme zobudili susedov.
+  2. erdžať | to neigh
+     В коню́шне всю ночь ржал конь. → V stajni celú noc erdžal kôň.
+
+всё равно́ · fráza
+  1. jedno, fuk | doesn't matter, all the same
+     Мне уже́ всё равно́, что ты ду́маешь. → Mne je už jedno, čo si myslíš.
+  2. aj tak, napriek tomu | anyway, regardless
+     Я всё равно́ пое́ду туда́ без тебя́. → Aj tak tam pôjdem bez teba.
+```
+
+# B. Note fields
+
+## id
+- **Default:** `ru:<unstressed lemma>:general`. All meanings of one word share one note.
+- **Unrelated homonyms** get their own IDs: `ru:замок:castle`, `ru:замок:lock`.
+- **Aspect partners and -ся / non-ся pairs** are separate notes.
+- **When correcting,** keep existing IDs and sources.
+
+## word
+Dictionary form: infinitive **in the aspect I met** (never swap to the partner), nominative singular, masculine long-form adjective. Restore ё; use standard spelling (`мейка́п`, not `мэйка́п`).
+
+Keep another form when that is the thing to learn:
+- **Fixed expressions:** whole phrase in base form (`всё равно́`, `вы́йти на пе́нсию`).
+- **A form that is an expression by itself:** that form (`забу́дь` = forget it, `погоди́`, `реа́льно?`, `согла́сен`).
+- **Diminutives, female forms, slang variants:** their own headwords, not reduced to the base (`за́йчик`, `дракони́ха`, `паси́б`).
+- **Nouns used in the plural:** stay plural (`де́ньги`, `нау́шники`, `кроссо́вки`).
+- **Abbreviations:** as they are, no expansion (`ДТП`).
+- **Capitals:** only for proper nouns and abbreviations.
+
+## kind
+Exactly one slug; the app adds the Slovak label.
+- **`pod.m:m` / `pod.m:ž` / `pod.m:s`:** gender of the singular, even for a plural headword (`кроссо́вки` -> `ž`).
+  - Indeclinable loans: `ко́фе` -> `m`, `ху́ди` -> `s`.
+  - Abbreviations and noun phrases follow the head noun (`ДТП` -> `s`, `день рожде́ния` -> `m`).
+  - Substantivized adjectives and participles are nouns (`отдыха́ющий`).
+- **`pod.m:pomn`:** plural-only (`де́ньги`, `очки́`, `сли́вки`).
+- **`pod.m:oboj`:** common gender (`сирота́`, `у́мница`).
+- **`slov`:** including `-ся` verbs, verb phrases (`занима́ть ме́сто`) and verb forms kept as expressions (`забу́дь`).
+- **`príd.m`:** including participle adjectives and short forms (`согла́сен`).
+- **`prís`:** including predicatives and adverbial comparatives (`поня́тно`, `бо́льше`).
+- **`čast`** (`ла́дно`, `ти́па`), **`cito`** (`блин`, `приве́тик`).
+- **`zám` / `čísl` / `spoj` / `pred`:** pronoun, numeral, conjunction, preposition.
+- **`fráza`:** only multi-word expressions not headed by a single verb or noun (`всё равно́`, `как вы пожива́ете`).
+
+## aspect, partner, motion (verbs only)
+- **`aspect`:** required on every `slov`: the headword's aspect, `impf`, `pf` or `both` (`испо́льзовать`).
+- **`partner`:** the standard dictionary partner, stressed (`де́лать` -> `сде́лать`). Several common partners are separated by `, ` (`заболе́ть` -> `боле́ть, заболева́ть`).
+  - Never the headword itself, and never a rare or invented partner. Omit the field when no real partner exists (`вы́глядеть`, `приюти́ть`).
+  - Verb phrases take the verb's partner (`занима́ть ме́сто` -> `заня́ть`).
+- **`motion`:** only for these 14 unprefixed pairs: идти́/ходи́ть, е́хать/е́здить, бежа́ть/бе́гать, лете́ть/лета́ть, плыть/пла́вать, нести́/носи́ть, вести́/води́ть, везти́/вози́ть, тащи́ть/таска́ть, кати́ть/ката́ть, гнать/гоня́ть, ползти́/по́лзать, лезть/ла́зить, брести́/броди́ть.
+  - The first verb of each pair is `unidir`, the second `multidir`.
+  - Prefixed motion verbs get none.
+
+## usage
+A register label for the word, not the sentence. Only when register matters: about 90% of notes have none.
+- **`hovorové`:** informal but fine with anyone (`ребя́та`, `коро́че`)
+- **`slang`:** youth or internet slang (`кайф`, `нал`, `и́мба`)
+- **`hrubšie`:** rude, coarse (`жо́па`, `нажра́ться`)
+- **`vulgárne`:** obscene, мат
+- **`knižné`, `zastarané`:** bookish, archaic
+
+No part of speech, gender, aspect or topic labels here.
+
+## meanings
+### How many and in what order
+- **How many:** one by default. Add a second, rarely a third, only for a *different* sense common enough that I'll meet it (`тупо́й`: hlúpy / tupý; `среда́`: streda / prostredie). Close synonyms share one meaning. No obscure fillers.
+- **Order:** most common everyday sense first, then secondary, specialized and slang senses. The sense from my context must be included. It goes first only if it is also a primary everyday sense (`доро́жка`: chodník, then lajna).
+
+### sk
+- **1–2 natural everyday Slovak equivalents**, most common spoken word first. Lowercase, no period, same register (`pokecať si`, `štvať`, `prachy`, `frajer`).
+- **Verbs:** same aspect in Slovak (pf. `zabudnúť`, impf. `zarábať`).
+- **Nouns:** keep number, gender and diminutives (`slúchadlá`, `sekretárka`, `gombíček`).
+- **No single Slovak word:** a short description (`mikina bez kapucne`).
+- **Prefer everyday Slovak** over jargon, Russian-looking cognates, calqued metaphors (figurative `хрома́ть`: `viaznuť`, not `pokrivkávať`) and internationalisms (`podstavec`, not `piedestál`).
+- **False friends:** the real meaning, not the lookalike (`живо́т` = brucho, `стул` = stolička).
+- **Reverse recall:** be precise where Russian splits what Slovak merges (`голубо́й`: `svetlomodrý, belasý` vs `си́ний`: `modrý, tmavomodrý`).
+- **Parentheses:** not on meaning 1. On later meanings they may pin down the sense or valency (`baterka (svietidlo)`, `zaobchádzať (s čím, s kým)`).
+- **Never euphemize** slang, drugs, sex or profanity, in `sk` or `en`.
+
+### en
+- **Form:** 1–3 items, lowercase (except names, days, months), verbs with `to`.
+- **Register:** same as the word (`to get hammered`, `cop`).
+- **Parentheses:** only if the English is ambiguous (`pepper (spice)`).
+
+# C. Sentences and translations
+
+## sentence: one per meaning, showing that meaning
+The queue rules decide between my line and an original. An original sentence is:
+- **Short:** usually 5–9 words, at most about 11 (about 12 for a two-turn exchange). One crisp clause or two linked ones. Interjections can be shorter (`Ла́дно, забу́дь.`).
+- **A context clue:** a concrete situation, a cause and effect, or a natural collocation that makes the meaning clear from the sentence alone.
+- **Spoken Russian:** a reaction, warning, everyday problem or lived detail. Avoid:
+  - textbook descriptions (`У́тром пасту́х выгоня́ет ста́до на луг.`)
+  - "where is my X?" fillers
+  - `Э́то …` openers
+  - awkward passives
+  - filler intensifiers (`о́чень`, `совсе́м`)
+- **Simple around the word:** frequent vocabulary only, so the word is the one new thing.
+- **Varied:** use the form the sentence needs (case, plural, past, imperative; about half are inflected). Across the batch, mix questions, negations, tenses and persons; at most 25% imperatives. Never reuse a sentence or frame.
+- **Set where the word lives:** a UI word in an app, a bookish word in a short narrative, slang in a chat or party.
+
+| | weak | strong |
+|---|---|---|
+| no clue | `Не верь ему́, э́то чи́стая подста́ва.` | `Нача́льник свали́л всю вину́ на меня́, э́то подста́ва.` |
+| no clue | `У меня́ есть нал.` | `Ка́рты не принима́ют, у тебя́ есть нал?` |
+| textbook | `Э́то шампу́р.` | `На манга́ле уже́ жа́рятся шампу́ры с мя́сом.` |
+
+## translation
+Natural spoken Slovak, as a native would say it, in the same register.
+- **Not Russian in disguise:** don't mirror Russian syntax or calque its metaphors; translate idioms with idioms (`кры́ша пое́дет` -> `prepne mi`). No stiff forms (`prekontrolujme`) and no awkward fronting (`za barom balil`).
+- **Drop redundant subject pronouns** (`Je to veľmi úprimný človek.`). Keep implied dative pronouns in direct address (`Hovorím ti...`).
+- **Personal over impersonal** (`nič nevidím`, not `tu nič nevidno`). Everyday words: `či`, `proste`, `obloha` over `nebo`.
+- **Use the meaning's `sk` word** where it reads naturally.
+- **Keep diminutives** (`приве́тик` -> `ahojky`). **Names in Slovak spelling** (`Ка́тя` -> `Kaťa`).
+- **Quotes:** `„...“`, never `«...»`.
+
+# D. Stress marks
+In `word`, `partner` and every Russian `sentence`, put a combining acute (U+0301) right after the stressed vowel. This applies to every word of two or more syllables, capitals included (`Э́то`).
+- **No mark** on one-syllable words (`день`, `не`) or on ё, which is always stressed (`ещё`).
+- **Hyphenated words:** one mark for particle compounds (`что́-то`, `чуть-чу́ть`); one per part for two full words (`се́веро-за́падный`).
+- **Check the inflected form, not the lemma.** Watch mobile stress: `стопа́` -> `на стопе́`, `шампу́р` -> `шампу́ры`.
+- **If unsure,** rephrase to avoid the word.
+- **No marks** in `sk`, `en` or `translation`.
+
+# E. Output and corrections
+
+## Before output
+- **Russian:** would a native say it? Check collocations, word order, aspect, case government, calques, ё and stress.
+- **Alignment:** each sentence shows its own meaning, and its translation uses that meaning's `sk`.
+- **Plain text:** no HTML, Markdown, Anki syntax or audio references.
+- **Forbidden characters:** em dashes, `<`, `>`, `{{` and `}}` are rejected. Where Russian wants a dash, use ` - ` (`Моя́ профе́ссия - пова́р.`).
+- **Valid TOML.**
+
+## Corrections
+- **Change only what I asked.** Everything else stays identical, IDs and sources included.
+- **"Different sentence"** means a new situation, not a reworded one.
+- **"Sounds off"** means replace it, don't defend it.
+- **If the app's dictionary check flags an aspect error,** fix only the flagged fields.

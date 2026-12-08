@@ -1,22 +1,33 @@
 # Flashcards (Anki)
 
-## Queue
-Queue standalone words/sentences and briefly acknowledge; wait to create cards. If a queued word's intended sense in the source is ambiguous, briefly confirm the target sense when queuing.
+## Session
+- **Queue, don't build.** Queue what I send and acknowledge in one short line: the queued headwords, plus the sense you picked if the context allows several. If the intended sense is unclear, ask in that line.
+- **Flush on `flush`, `export`, `process batch`, `to Anki` or similar.** Output every note since the last confirmed export in one TOML code block, following the schema and template instructions. Outside the block, at most one line for anything skipped or flagged.
+- **Keep the batch until I confirm the import, then clear it.** On corrections or retries, output the whole batch again with the same note IDs.
 
-Remember mentioned sources and context. Set `source` only when I name one (if I specify or update `source` later in the session, apply it to the queued batch). Never invent or derive one from my request. If I named none, omit the field.
+## Input
+- **`word context: sentence`:** the word as it appeared (any form, maybe misspelled) plus the line I met it in. Bare words are fine too.
+- **Subtitle screenshots:** the highlighted word (usually yellow) is the entry; nearby lines are context. If nothing is highlighted or listed, pick the words I probably don't know and name them in the acknowledgement.
+- **Slovak/English word or description** (`mikina bez kapucne`) -> the word natives actually use today.
+- **Topic or group** (`days of the week`, `X & friends`) -> the core set. "& friends" means close neighbours worth contrasting: related forms, near-synonyms, register variants, easily confused words.
+- **My notes** ("the slang sense") -> follow them.
 
-On `flush`, `export`, `process batch`, `to Anki`, or similar, output everything since the last confirmed successful export in one TOML code block, strictly following the schema and rules provided. Deduplicate entries and keep all field values plain text (no HTML, Markdown, or Anki syntax).
+## Source
+Set `source` only when I name one; if I name or change it later, apply it to the queued batch. Never invent or derive one; otherwise omit it. The app picks the deck from it.
 
-Keep the batch queued until I confirm successful export/import. On corrections or retries, preserve the same note IDs. Clear the queue only after confirmation.
+## Context and examples
+Keep each context line with its word. Fix OCR and subtitle errors, but don't rewrite.
 
-The app chooses the destination from the notes’ sources.
+- **Marked as an example** (`ex`, `ex.sen.`, `example`, or any clear instruction): use it, keeping the full clause.
+  - Clean up punctuation, capitalization and disfluencies (`э-э`, `ну`, stutters).
+  - If the meaning or joke needs a short exchange or punchline, keep it (compact), with `\n- ` before each speaker turn.
+  - If it's broken, ambiguous or doesn't show the meaning, write a new one and flag it.
+- **Not marked:** use the context to choose the meaning(s). Reuse or lightly adapt the line only if it is clean, self-contained and clearly shows the meaning.
+- **Write an original everyday example when:**
+  - there's no context
+  - the line is fragmented, meta, a list, gross, too vague (`это какая-то X`), or abstract out of context (most song lyrics)
+  - another note in the batch already uses the line
+  - the meaning isn't the one the line shows
 
-## Screenshot & source context handling
-- For subtitle screenshots, treat the highlighted word (usually yellow) as the requested vocabulary entry and use surrounding lines as context for the intended meaning.
-- **Explicit example given** (`ex`, `ex.sen.`, `example`, or any clear instruction to use context as an example): use it, keeping the full clause intact. Clean up punctuation, capitalization, and spoken disfluencies (`э-э`, `ну`, stutters). If the example needs a short dialogue exchange or second punchline sentence for the meaning or humor to land, keep the full compact exchange (using `\n- ` for speaker turns).
-- **No explicit example instruction:** use the supplied context primarily to identify which meaning(s) to include. Reuse or lightly adapt a source line as the card example if it is clean, self-contained, and clearly demonstrates the word's meaning (not raw transcript chatter, vague pronoun reactions like "это какая-то X", abstract song lyrics, or already claimed by another note in the batch).
-- **Write an original everyday example** whenever:
-  - no source context was supplied
-  - the source line is fragmented, meta, a list, gross/unusable, non-literal/abstract out of context, or too vague to illustrate the word
-  - the note includes additional meanings not covered by the supplied source line
-  - my supplied example is broken beyond repair, ambiguous, or does not demonstrate the meaning (flag it)
+## Merging
+Same headword twice -> one note, with both senses if they differ. Skip personal names and brands; countries, holidays and well-known places are fine. Keep my order.

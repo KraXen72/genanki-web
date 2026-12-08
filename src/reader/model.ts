@@ -260,6 +260,40 @@ export interface Candidate<T> {
 	predicted: number;
 }
 
+/** Pools larger than this are sampled; scoring every item took up to 200 ms per answer. */
+const SAMPLE_FROM = 2000;
+/** Random probes before a sampled pick gives up and scores every item. */
+const SAMPLE_TRIES = 3000;
+
+/**
+ * Probes random items until MIN_CANDIDATES distinct fresh ones are in the band, then picks one
+ * of them. Every fresh in-band item is equally likely, as with a full scan. Returns undefined
+ * when the probes find too few, so the caller scores every item instead.
+ */
+function sampleInBand<T>(
+	items: readonly T[],
+	predict: (item: T) => number,
+	isRecent: (item: T) => boolean,
+	random: () => number,
+): Candidate<T> | undefined {
+	const found = new Map<T, number>();
+	for (let tries = 0; tries < SAMPLE_TRIES && found.size < MIN_CANDIDATES; tries++) {
+		const item = items[randomIndex(items.length, random)];
+		if (found.has(item) || isRecent(item)) continue;
+		const predicted = predict(item);
+		if (predicted >= BAND[0] && predicted <= BAND[1]) found.set(item, predicted);
+	}
+	if (found.size < MIN_CANDIDATES) return undefined;
+
+	const candidates = [...found].map(([item, predicted]) => ({ item, predicted }));
+	return candidates[randomIndex(candidates.length, random)];
+}
+
+/** A random index below `length`, also for generators that stray outside [0, 1). */
+function randomIndex(length: number, random: () => number): number {
+	return Math.max(0, Math.min(length - 1, Math.floor(random() * length)));
+}
+
 /**
  * Picks a random fresh item whose predicted comprehension is in the target band. With too few
  * in the band it picks among the MIN_CANDIDATES fresh items closest to the target, and only
@@ -276,6 +310,11 @@ export function pick<T>(
 	if (!items.length) return undefined;
 
 	const predict = (item: T) => comprehension(theta, ranksOf(item), offsetsOf?.(item));
+	if (items.length > SAMPLE_FROM) {
+		const sampled = sampleInBand(items, predict, isRecent, random);
+		if (sampled) return sampled;
+	}
+
 	const scored: Candidate<T>[] = [];
 	for (const item of items) {
 		if (!isRecent(item)) scored.push({ item, predicted: predict(item) });
@@ -288,8 +327,7 @@ export function pick<T>(
 			.sort((a, b) => Math.abs(a.predicted - TARGET) - Math.abs(b.predicted - TARGET))
 			.slice(0, MIN_CANDIDATES);
 	}
-	const index = Math.min(candidates.length - 1, Math.floor(random() * candidates.length));
-	return candidates[Math.max(0, index)];
+	return candidates[randomIndex(candidates.length, random)];
 }
 
 /**

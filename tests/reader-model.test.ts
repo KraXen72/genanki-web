@@ -429,9 +429,35 @@ describe("picking", { timeout: 30_000 }, () => {
 	});
 
 	it("survives random generators that return the edges of their range", () => {
-		const pool = zipfPool(100, 12);
-		for (const value of [0, 0.999999999, 1, -0.2, 7]) {
-			expect(pick(pool, ranksOf, Math.log(1500), never, () => value)).toBeDefined();
+		for (const size of [100, 5000]) {
+			const pool = zipfPool(size, 12);
+			for (const value of [0, 0.999999999, 1, -0.2, 7]) {
+				expect(pick(pool, ranksOf, Math.log(1500), never, () => value)).toBeDefined();
+			}
+		}
+	});
+
+	it("scores only a sample of a large pool", () => {
+		const pool = zipfPool(100_000, 15);
+		let scored = 0;
+		const counting = (ranks: number[]) => {
+			scored++;
+			return ranks;
+		};
+
+		const picked = pick(pool, counting, Math.log(3000), never, mulberry32(16))!;
+
+		expect(picked.predicted).toBeGreaterThanOrEqual(BAND[0]);
+		expect(picked.predicted).toBeLessThanOrEqual(BAND[1]);
+		expect(scored).toBeLessThan(1000);
+	});
+
+	it("scores the whole large pool when sampling finds too few fresh sentences in the band", () => {
+		const pool = zipfPool(5000, 17);
+		const fresh = new Set(pool.slice(0, 3));
+		const random = mulberry32(18);
+		for (let i = 0; i < 20; i++) {
+			expect(fresh.has(pick(pool, ranksOf, Math.log(1500), (item) => !fresh.has(item), random)!.item)).toBe(true);
 		}
 	});
 

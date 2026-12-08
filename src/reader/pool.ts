@@ -58,6 +58,21 @@ export class SentencePool {
 		return this.loaded.get(bucket)?.length ?? 0;
 	}
 
+	/** Whether the loaded sentences hold FRESH_TARGET usable ones in the target band; stops counting there. */
+	private hasFresh(
+		theta: number,
+		usable: (sentence: Sentence) => boolean,
+		offsetsOf: (sentence: Sentence) => readonly number[] | undefined,
+	): boolean {
+		let fresh = 0;
+		for (const sentence of this.candidates(theta)) {
+			if (!usable(sentence)) continue;
+			const p = comprehension(theta, this.ranks(sentence), offsetsOf(sentence));
+			if (p >= BAND[0] && p <= BAND[1] && ++fresh >= FRESH_TARGET) return true;
+		}
+		return false;
+	}
+
 	/**
 	 * Loads shards until the useful buckets hold FRESH_TARGET fresh in-band sentences, or until
 	 * every one of their shards is loaded. Each round loads the next shard of every useful bucket.
@@ -69,13 +84,9 @@ export class SentencePool {
 	): Promise<void> {
 		const useful = bucketsFor(this.buckets, theta);
 		for (;;) {
-			const fresh = this.candidates(theta).filter((sentence) => {
-				if (!usable(sentence)) return false;
-				const p = comprehension(theta, this.ranks(sentence), offsetsOf(sentence));
-				return p >= BAND[0] && p <= BAND[1];
-			}).length;
+			if (this.hasFresh(theta, usable, offsetsOf)) return;
 			const missing = useful.filter((bucket) => (this.loaded.get(bucket.bucket)?.length ?? 0) < bucket.shards.length);
-			if (fresh >= FRESH_TARGET || !missing.length) return;
+			if (!missing.length) return;
 
 			await Promise.all(
 				missing.map(async (bucket) => {

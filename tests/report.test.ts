@@ -49,6 +49,21 @@ describe("Report", () => {
 		expect(report.result().reviewWarnings).toEqual(['note "ru:a:general": same text']);
 		expect(report.findings.map((finding) => finding.rule)).toEqual(["rule.one", "rule.two"]);
 	});
+
+	it("collects a large batch's findings in linear time", () => {
+		const noteIds = Array.from({ length: 5000 }, (_, i) => `ru:word${i}:general`);
+		const report = new Report(noteIds);
+		for (const noteId of noteIds) {
+			for (let i = 0; i < 8; i++) report.add("review", "rule", `finding ${i}`, { noteId });
+		}
+
+		const started = performance.now();
+		const { reviewWarnings } = report.result();
+
+		expect(reviewWarnings).toHaveLength(40_000);
+		// checking each line against every earlier one took seconds here
+		expect(performance.now() - started).toBeLessThan(500);
+	});
 });
 
 describe("preloadValidators", () => {

@@ -53,9 +53,12 @@ export class Report {
 		const ordered = [...this.findings].sort((left, right) => position(left) - position(right));
 
 		const result: ValidatorResult = { errors: [], reviewWarnings: [], notices: [] };
+		const reported = { errors: new Set<string>(), reviewWarnings: new Set<string>(), notices: new Set<string>() };
 		for (const finding of ordered) {
-			const lines = result[RESULT_KEYS[finding.severity]];
-			if (!lines.includes(finding.text)) lines.push(finding.text);
+			const key = RESULT_KEYS[finding.severity];
+			if (reported[key].has(finding.text)) continue;
+			reported[key].add(finding.text);
+			result[key].push(finding.text);
 		}
 		return result;
 	}

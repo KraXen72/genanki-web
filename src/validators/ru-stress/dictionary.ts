@@ -1,9 +1,7 @@
 import { decompress } from "fzstd";
 import { fetchDictionaryAsset } from "../asset-cache";
 import { FrontCodedList } from "../front-coded";
-
-const STRESS_MARK = "\u0301";
-const VOWELS = new Set("аеиоуыэюя");
+import { STRESS_MARK, STRESSABLE_VOWELS } from "../text";
 
 /**
  * The sorted list of stressed word forms built by `scripts/build-ru-stress.mjs`.
@@ -23,7 +21,7 @@ export class StressDictionary {
 		const forms: string[] = [];
 
 		for (let i = 0; i < unstressed.length; i++) {
-			if (!VOWELS.has(unstressed[i])) continue;
+			if (!STRESSABLE_VOWELS.includes(unstressed[i])) continue;
 
 			const candidate = unstressed.slice(0, i + 1) + STRESS_MARK + unstressed.slice(i + 1);
 			if (this.forms.has(candidate)) forms.push(candidate);
@@ -38,7 +36,7 @@ let dictionary: Promise<StressDictionary> | undefined;
 /** Downloads and prepares the stress dictionary once; later calls reuse the result. */
 export function loadStressDictionary(): Promise<StressDictionary> {
 	dictionary ??= downloadDictionary().catch((error: unknown) => {
-		// let the next validation try again instead of keeping the failure
+		// forget the failure, so the next validation downloads again
 		dictionary = undefined;
 		throw error;
 	});

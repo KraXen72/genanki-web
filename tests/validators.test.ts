@@ -60,6 +60,10 @@ it("only mentions words missing from the dictionary", () => {
 	});
 });
 
+it("leaves hyphenated parts and one-syllable words out of the unknown-word notice", () => {
+	expect(check("по-ру́сски, кто́-нибудь, бла́бла-бла́бла и са́м").notices).toEqual([]);
+});
+
 it("finds stress marks in decomposed text", () => {
 	expect(check("футбо́лка".normalize("NFD")).reviewWarnings).toEqual([]);
 });

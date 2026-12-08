@@ -1,17 +1,26 @@
 import type { StressDictionary } from "./dictionary";
 import type { CheckedNote, Validator } from "../types";
 import type { Report } from "../report";
-import { STRESS_MARK, syllables, wordGroups } from "../text";
+import { STRESS_MARK, STRESSABLE_VOWELS, syllables, wordGroups } from "../text";
 
-// biome-ignore lint/suspicious/noMisleadingCharacterClass: the stress mark is matched on its own, after any letter
-const RUSSIAN_WORD = /[\p{Script=Cyrillic}\u0301]+/gu;
 /** Parts of hyphenated groups that take no stress of their own, as in `кто́-нибудь`. */
 const PARTICLES = new Set(["нибудь", "либо", "кое", "таки"]);
-const STRESSABLE_VOWEL = /[аеиоуыэюяАЕИОУЫЭЮЯ]/u;
-/** Characters that look like a stress mark: grave accent, acute accent, modifier letter acute and prime. */
-const LOOKALIKE_AFTER_VOWEL = /([аеиоуыэюяАЕИОУЫЭЮЯ])[\u0300\u00B4\u02CA\u02B9]/gu;
+const STRESSABLE_VOWEL = new RegExp(`[${STRESSABLE_VOWELS}]`, "iu");
+/**
+ * Characters that look like a stress mark: grave accent, acute accent, modifier letters acute,
+ * grave and prime, prime, and backtick.
+ */
+const LOOKALIKE_AFTER_VOWEL = new RegExp(
+	`([${STRESSABLE_VOWELS}])[\\u0300\\u00B4\\u02CA\\u02CB\\u02B9\\u2032\`]`,
+	"giu",
+);
 /** An apostrophe between a vowel and another Cyrillic letter, as in `де'лать`. */
-const APOSTROPHE_IN_WORD = /([аеиоуыэюяАЕИОУЫЭЮЯ])['’](?=\p{Script=Cyrillic})/gu;
+const APOSTROPHE_IN_WORD = new RegExp(`([${STRESSABLE_VOWELS}])['’](?=\\p{Script=Cyrillic})`, "giu");
+/** Cyrillic vowels by the Latin letters that look the same. */
+const CYRILLIC_BY_LATIN: Record<string, string> = { a: "а", e: "е", o: "о", y: "у", A: "А", E: "Е", O: "О", Y: "У" };
+/** A decomposed Latin vowel with an accent next to a Cyrillic letter, as in `слóво` typed with ó. */
+const ACCENTED_LATIN_VOWEL =
+	/(?<=\p{Script=Cyrillic})([aeoyAEOY])[\u0300\u0301]|([aeoyAEOY])[\u0300\u0301](?=\p{Script=Cyrillic})/gu;
 
 type FieldLocation = { noteId: string; field: string };
 
@@ -48,10 +57,23 @@ function checkLookalikes(text: string, report: Report, at: FieldLocation): strin
 			at,
 		);
 	}
+	for (const match of decomposed.matchAll(ACCENTED_LATIN_VOWEL)) {
+		const word = tokenAt(decomposed, match.index).normalize("NFC");
+		report.add(
+			"error",
+			"stress.lookalike",
+			`"${word}" has a Latin letter with an accent; use the Russian vowel and the combining acute accent U+0301.`,
+			at,
+		);
+	}
 
 	return decomposed
 		.replace(LOOKALIKE_AFTER_VOWEL, `$1${STRESS_MARK}`)
 		.replace(APOSTROPHE_IN_WORD, `$1${STRESS_MARK}`)
+		.replace(ACCENTED_LATIN_VOWEL, (_match, before: string | undefined, after: string | undefined) => {
+			const latin = before ?? after ?? "";
+			return CYRILLIC_BY_LATIN[latin] + STRESS_MARK;
+		})
 		.normalize("NFC");
 }
 
@@ -72,14 +94,19 @@ function countMarks(text: string): number {
 	return text.split(STRESS_MARK).length - 1;
 }
 
-/** Each Russian word of two or more syllables needs exactly one mark; one-syllable words need none. */
+function hasYo(text: string): boolean {
+	return /[ёЁ]/u.test(text);
+}
+
+/**
+ * Each Russian word of two or more syllables needs exactly one mark; one-syllable words need none.
+ * Words with ё need no mark, because ё is always stressed.
+ */
 function checkWords(text: string, report: Report, at: FieldLocation) {
 	for (const group of wordGroups(text)) {
 		const letters = group.text.replaceAll(STRESS_MARK, "").replaceAll("-", "");
 		// abbreviations such as ДТП are read letter by letter
 		if (letters.length >= 2 && letters === letters.toUpperCase()) continue;
-		// ё always carries the stress
-		if (/[ёЁ]/u.test(group.text)) continue;
 
 		for (const part of group.parts) {
 			if (countMarks(part) > 1) {
@@ -90,16 +117,19 @@ function checkWords(text: string, report: Report, at: FieldLocation) {
 		const groupMarks = countMarks(group.text);
 		const unmarkedParts = group.parts.filter((part) => {
 			const isParticle = PARTICLES.has(part.toLowerCase());
-			return !isParticle && countMarks(part) === 0 && syllables(part) >= 2;
+			return !isParticle && !hasYo(part) && countMarks(part) === 0 && syllables(part) >= 2;
 		});
-		if (groupMarks === 0 && syllables(group.text) >= 2) {
+		const groupHasStress = groupMarks > 0 || hasYo(group.text);
+		if (!groupHasStress && syllables(group.text) >= 2) {
 			report.add("error", "stress.missing", `"${group.text}" has no stress mark.`, at);
 		} else if (unmarkedParts.length) {
 			const listed = unmarkedParts.map((part) => `"${part}"`).join(", ");
-			report.add("error", "stress.missing", `"${group.text}": ${listed} has no stress mark.`, at);
+			const verb = unmarkedParts.length === 1 ? "has" : "have";
+			report.add("error", "stress.missing", `"${group.text}": ${listed} ${verb} no stress mark.`, at);
 		}
 
-		if (group.parts.length === 1 && groupMarks === 1 && syllables(group.text) === 1) {
+		const isOneSyllable = group.parts.length === 1 && syllables(group.text) === 1;
+		if (isOneSyllable && groupMarks === 1 && !hasYo(group.text)) {
 			report.add(
 				"review",
 				"stress.monosyllable",
@@ -129,23 +159,31 @@ interface StressedWord {
 	written: string;
 	stressed: string;
 	unstressed: string;
+	/** Part of a hyphenated group such as `по-ру́сски`; the dictionary often lacks such parts. */
+	inGroup: boolean;
 }
 
 /**
- * Words without a mark have nothing to check, and ё already shows the stress. Words with several
- * or misplaced marks are left to the hygiene rules.
+ * Finds words of two or more syllables with one mark after a vowel. Words without a mark have
+ * nothing to check, and ё already shows the stress. Words with several or misplaced marks are
+ * left to the hygiene rules.
  */
 function findStressedWords(noteId: string, field: string, text: string): StressedWord[] {
-	const words = text.normalize("NFC").match(RUSSIAN_WORD) ?? [];
-	const checkable = words.filter((word) => {
-		const marks = word.match(/.\u0301/gu) ?? [];
-		return marks.length === 1 && STRESSABLE_VOWEL.test(marks[0][0]) && !/[ёЁ]/.test(word);
-	});
+	const words: StressedWord[] = [];
 
-	return checkable.map((written) => {
-		const stressed = written.toLowerCase();
-		return { noteId, field, written, stressed, unstressed: stressed.replaceAll(STRESS_MARK, "") };
-	});
+	for (const group of wordGroups(text.normalize("NFC"))) {
+		for (const written of group.parts) {
+			const marks = written.match(/.\u0301/gu) ?? [];
+			const isCheckable = marks.length === 1 && STRESSABLE_VOWEL.test(marks[0][0]) && !hasYo(written);
+			if (!isCheckable || syllables(written) < 2) continue;
+
+			const stressed = written.toLowerCase();
+			const unstressed = stressed.replaceAll(STRESS_MARK, "");
+			words.push({ noteId, field, written, stressed, unstressed, inGroup: group.parts.length > 1 });
+		}
+	}
+
+	return words;
 }
 
 /** Compares stress marks with the dictionary; words it lacks are only listed. */
@@ -163,7 +201,7 @@ function checkDictionary(notes: readonly CheckedNote[], dictionary: StressDictio
 	for (const word of words) {
 		const accepted = acceptedForms.get(word.unstressed);
 		if (!accepted) {
-			uncheckedWords.add(word.stressed);
+			if (!word.inGroup) uncheckedWords.add(word.stressed);
 		} else if (!accepted.includes(word.stressed)) {
 			const listed = accepted.map((form) => `"${form}"`).join(" or ");
 			report.add(

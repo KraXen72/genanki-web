@@ -1,8 +1,10 @@
 /** Shared Russian text helpers for validators. */
 
 export const STRESS_MARK = "\u0301";
+/** Lowercase Russian vowels that take a written stress mark; ё is always stressed and takes none. */
+export const STRESSABLE_VOWELS = "аеиоуыэюя";
 /** Lowercase Russian vowels; each one is a syllable. */
-export const VOWELS = "аеиоуыэюяё";
+export const VOWELS = `${STRESSABLE_VOWELS}ё`;
 const VOWEL = /[аеиоуыэюяё]/giu;
 
 /** Cyrillic letters and stress marks, joined by hyphens: `по-ру́сски`, `кто́-нибудь`, `сло́во`. */

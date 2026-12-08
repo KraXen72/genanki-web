@@ -38,6 +38,18 @@ describe("stress.missing", () => {
 		expect(rulesFor("кто-то")).toEqual(["error stress.missing"]);
 	});
 
+	it("reports an unmarked part next to a part with ё", () => {
+		expect(check("чёрно-белый").errors).toEqual([
+			`note "${NOTE_ID}", Sentence1: "чёрно-белый": "белый" has no stress mark.`,
+		]);
+	});
+
+	it("names every unmarked part of a hyphenated group with a plural verb", () => {
+		expect(check("Ри́о-де-Жанейро-Сантьяго").errors).toEqual([
+			`note "${NOTE_ID}", Sentence1: "Ри́о-де-Жанейро-Сантьяго": "Жанейро", "Сантьяго" have no stress mark.`,
+		]);
+	});
+
 	it("names the unmarked part of a hyphenated group", () => {
 		expect(check("Росто́в-на-Дону").errors).toEqual([
 			`note "${NOTE_ID}", Sentence1: "Росто́в-на-Дону": "Дону" has no stress mark.`,
@@ -89,7 +101,18 @@ describe("stress.lookalike", () => {
 		["acute accent U+00B4", "де\u00B4лать"],
 		["modifier letter acute U+02CA", "де\u02CAлать"],
 		["modifier letter prime U+02B9", "де\u02B9лать"],
+		["modifier letter grave U+02CB", "де\u02CBлать"],
+		["prime U+2032", "де\u2032лать"],
+		["backtick", "де`лать"],
 	])("reports a %s after a vowel as a single error", (_name, word) => {
+		expect(rulesFor(`Я люблю́ ${word}.`)).toEqual(["error stress.lookalike"]);
+	});
+
+	it.each([
+		["ó", "слóво"],
+		["á", "дáча"],
+		["é", "дéло"],
+	])("reports a Latin %s inside a Russian word as a single error", (_letter, word) => {
 		expect(rulesFor(`Я люблю́ ${word}.`)).toEqual(["error stress.lookalike"]);
 	});
 

@@ -5,8 +5,17 @@ import manifestSchema from "../../schemas/manifest.schema.json";
 import envelopeSchema from "../../schemas/envelope.schema.json";
 import type { PackManifest } from "./manifest.generated";
 import type { ExportPayload } from "./export.generated";
+import { errorMessage } from "./errors";
 import { schemaExample } from "./prompt";
-import { ajv, byteLength, controlCharacterErrors, LIMITS, rejectIfAny, validationErrors } from "./validation";
+import {
+	ajv,
+	byteLength,
+	controlCharacterErrors,
+	formatLimit,
+	LIMITS,
+	rejectIfAny,
+	validationErrors,
+} from "./validation";
 import type { Schema } from "./schema";
 import { checkSchema } from "./schema";
 
@@ -64,8 +73,17 @@ function checkValidatorFields(manifest: PackManifest): void {
 	}
 }
 
+/** Parses a pack file, naming the file in the error. */
+function parsePackFile<T>(name: string, text: string, parseText: (text: string) => T): T {
+	try {
+		return parseText(text);
+	} catch (error) {
+		throw new Error(`${name}: ${errorMessage(error)}`);
+	}
+}
+
 function parseManifest(text: string): PackManifest {
-	const manifest = parse(text);
+	const manifest = parsePackFile("template.toml", text, parse);
 	if (!validateManifest(manifest)) {
 		throw new Error(validationErrors(validateManifest.errors, manifest).join("\n"));
 	}
@@ -114,8 +132,10 @@ function checkSchemaHeader(schema: Schema, manifest: PackManifest): void {
 }
 
 function parseInputSchema(text: string, manifest: PackManifest): Schema {
-	if (byteLength(text) > 64 * 1024) throw new Error("Input schema exceeds 64 KiB.");
-	const schema: Schema = JSON.parse(text);
+	if (byteLength(text) > LIMITS.schemaBytes) {
+		throw new Error(`Input schema exceeds ${formatLimit(LIMITS.schemaBytes)}.`);
+	}
+	const schema: Schema = parsePackFile(manifest.schema, text, JSON.parse);
 	checkSchema(schema);
 	checkSchemaHeader(schema, manifest);
 	return schema;
@@ -175,11 +195,18 @@ export function loadPack(files: PackFiles): Pack {
 	return pack;
 }
 
+/** Finder adds resource forks under `__MACOSX/` and `.DS_Store` files when it zips a folder. */
+function isMacMetadata(path: string): boolean {
+	return path.startsWith("__MACOSX/") || path === ".DS_Store" || path.endsWith("/.DS_Store");
+}
+
 function extractZipFiles(bytes: Uint8Array): PackFiles {
 	let expandedBytes = 0;
 	const names = new Set<string>();
 	const members = unzipSync(bytes, {
 		filter(file) {
+			if (isMacMetadata(file.name)) return false;
+
 			const path = file.name.endsWith("/") ? file.name.slice(0, -1) : file.name;
 			if (!isSafePath(path) || names.has(file.name)) {
 				throw new Error(`Unsafe or duplicate ZIP member: ${file.name}`);
@@ -206,14 +233,22 @@ function extractZipFiles(bytes: Uint8Array): PackFiles {
 
 	const files: PackFiles = Object.create(null);
 	for (const path of paths) {
-		files[path.slice(root.length)] = decoder.decode(members[path]);
+		files[path.slice(root.length)] = decodeMember(path, members[path]);
 	}
 	return files;
 }
 
+function decodeMember(path: string, bytes: Uint8Array): string {
+	try {
+		return decoder.decode(bytes);
+	} catch {
+		throw new Error(`Pack file is not UTF-8 text: ${path}`);
+	}
+}
+
 /** Imports a local ZIP without writing files or rendering its HTML/CSS. */
 export function importPack(bytes: Uint8Array): Pack {
-	if (bytes.byteLength > LIMITS.packBytes) throw new Error("Pack ZIP exceeds 2 MiB.");
+	if (bytes.byteLength > LIMITS.packBytes) throw new Error(`Pack ZIP exceeds ${formatLimit(LIMITS.packBytes)}.`);
 	return loadPack(extractZipFiles(bytes));
 }
 

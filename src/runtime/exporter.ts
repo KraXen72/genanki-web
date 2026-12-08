@@ -6,6 +6,11 @@ export class Exporter {
 	private worker?: Worker;
 	private reject?: (reason: Error) => void;
 
+	/** True while an export waits for the worker. */
+	get running(): boolean {
+		return this.reject !== undefined;
+	}
+
 	/** Builds one verified package and reports worker stages. Rejects overlapping requests. */
 	export(payload: ExportPayload, onStage: (stage: ExportStage) => void): Promise<ExportResult> {
 		if (this.reject) return Promise.reject(new Error("An export is already running."));

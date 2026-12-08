@@ -425,6 +425,19 @@ test("imports a local pack, exports without renderer changes, and forgets it on 
 	await expect(page.getByLabel("Note type").locator("option")).toHaveCount(2);
 });
 
+test("shows template import errors next to the template picker", async ({ page }) => {
+	await page.goto("./");
+	await page.getByLabel("Import template ZIP", { exact: true }).setInputFiles({
+		name: "broken.zip",
+		mimeType: "application/zip",
+		buffer: Buffer.from(zipSync({ "template.toml": strToU8("key = ") })),
+	});
+
+	const alert = page.getByRole("alert");
+	await expect(alert).toContainText("Could not import the template: template.toml:");
+	await expect(page.getByText("Could not complete the batch")).toHaveCount(0);
+});
+
 test("follows system appearance, persists explicit choices, and stores no user content", async ({ page }) => {
 	await page.emulateMedia({ colorScheme: "dark" });
 	await page.goto("./");

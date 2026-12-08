@@ -1,4 +1,4 @@
-import { For } from "solid-js";
+import { For, Show } from "solid-js";
 import type { Pack } from "../core/packs";
 import { FileButton } from "./FileButton";
 import { QueuePrompt } from "./QueuePrompt";
@@ -7,6 +7,7 @@ interface TemplatePickerProps {
 	packs: Pack[];
 	selected: Pack;
 	busy: boolean;
+	importError: string;
 	onSelect: (key: string) => void;
 	onCopy: () => void;
 	onImport: (file: File) => void;
@@ -50,6 +51,11 @@ export function TemplatePicker(props: TemplatePickerProps) {
 					onSelect={props.onImport}
 				/>
 			</div>
+			<Show when={props.importError}>
+				<p class="mt-3 text-[15px] text-error" role="alert">
+					Could not import the template: {props.importError}
+				</p>
+			</Show>
 			<QueuePrompt />
 		</aside>
 	);

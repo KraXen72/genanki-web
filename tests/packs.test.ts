@@ -75,7 +75,15 @@ it("rejects invalid UTF-8 and corrupt archives", () => {
 	expect(() => importPack(new Uint8Array([1, 2, 3]))).toThrow();
 	const members = Object.fromEntries(Object.entries(files()).map(([key, value]) => [key, strToU8(value)]));
 	members["prompt.md"] = new Uint8Array([255]);
-	expect(() => importPack(zipSync(members))).toThrow();
+	expect(() => importPack(zipSync(members))).toThrow("not UTF-8 text: prompt.md");
+});
+
+it("ignores the metadata files Finder adds to a zipped folder", () => {
+	const members = Object.fromEntries(Object.entries(files()).map(([key, value]) => [`my-pack/${key}`, strToU8(value)]));
+	members["my-pack/.DS_Store"] = new Uint8Array([0, 0, 0, 1, 255]);
+	members["__MACOSX/my-pack/._template.toml"] = new Uint8Array([0, 5, 22, 7, 255]);
+
+	expect(importPack(zipSync(members)).manifest.key).toBe("basic");
 });
 
 it.each([
@@ -92,6 +100,15 @@ it.each([
 			schema.properties.notes.items.properties.question.pattern = "(a+)+$";
 		},
 		"pattern",
+	],
+	[
+		"schema dependencies",
+		(schema: any) => {
+			schema.properties.notes.items.dependencies = {
+				question: { type: "object", properties: { answer: { type: "string", pattern: "^(a+)+$" } } },
+			};
+		},
+		"dependencies must list property names",
 	],
 	[
 		"open objects",

@@ -10,7 +10,7 @@ import { errorMessage } from "./core/errors";
 import type { Pack } from "./core/packs";
 import { bundledPacks, importPack } from "./core/packs";
 import { assemblePrompt } from "./core/prompt";
-import { LIMITS } from "./core/validation";
+import { formatLimit, LIMITS } from "./core/validation";
 import { Exporter } from "./runtime/exporter";
 import { preloadValidators } from "./validators";
 
@@ -24,6 +24,7 @@ function App() {
 	const [isFileInput, setIsFileInput] = createSignal(false);
 	const [error, setError] = createSignal("");
 	const [notice, setNotice] = createSignal("");
+	const [importError, setImportError] = createSignal("");
 	const [promptFallback, setPromptFallback] = createSignal("");
 	const [compilation, setCompilation] = createSignal<Compilation>();
 	const [stage, setStage] = createSignal<ProcessingStage>("");
@@ -56,6 +57,7 @@ function App() {
 		setSelectedKey(key);
 		setPromptFallback("");
 		setNotice("");
+		setImportError("");
 	}
 
 	async function copyPrompt() {
@@ -73,7 +75,7 @@ function App() {
 
 	async function openToml(file: File) {
 		try {
-			if (file.size > LIMITS.inputBytes) throw new Error("TOML file exceeds 4 MiB.");
+			if (file.size > LIMITS.inputBytes) throw new Error(`TOML file exceeds ${formatLimit(LIMITS.inputBytes)}.`);
 			const buffer = await file.arrayBuffer();
 			const text = new TextDecoder("utf-8", { fatal: true }).decode(buffer);
 			editInput(text, true);
@@ -97,14 +99,15 @@ function App() {
 	}
 
 	async function openPack(file: File) {
+		setImportError("");
 		try {
-			if (file.size > LIMITS.packBytes) throw new Error("Pack ZIP exceeds 2 MiB.");
+			if (file.size > LIMITS.packBytes) throw new Error(`Pack ZIP exceeds ${formatLimit(LIMITS.packBytes)}.`);
 			const bytes = new Uint8Array(await file.arrayBuffer());
 			const imported = importPack(bytes);
 			addPack(imported);
 			setNotice(`Imported ${imported.manifest.name} for this session.`);
 		} catch (error) {
-			setError(errorMessage(error));
+			setImportError(errorMessage(error));
 		}
 	}
 
@@ -138,11 +141,16 @@ function App() {
 		}
 	}
 
-	function cancelExport() {
+	function cancelBatch() {
 		// ignore any compilation/export completion that arrives after cancellation
 		operation++;
-		exporter.cancel();
 		setStage("");
+		if (!exporter.running) {
+			// compilation runs on this page, so the idle worker keeps its loaded runtime
+			setError("Cancelled. Your TOML is still available; you can retry.");
+			return;
+		}
+		exporter.cancel();
 		setError("Export cancelled. Your TOML is still available; you can retry.");
 	}
 
@@ -173,6 +181,7 @@ function App() {
 					busy={!!stage()}
 					onSelect={selectPack}
 					onCopy={copyPrompt}
+					importError={importError()}
 					onImport={openPack}
 				/>
 				<BatchEditor
@@ -186,7 +195,7 @@ function App() {
 					onValidate={() => processBatch("validate")}
 					onGenerate={() => processBatch("export")}
 					onExportAnyway={() => processBatch("export-reviewed")}
-					onCancel={cancelExport}
+					onCancel={cancelBatch}
 				/>
 				<Show when={notice()}>
 					<p class="text-[15px] text-primary md:col-start-2" role="status">

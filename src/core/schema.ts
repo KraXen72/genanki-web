@@ -36,6 +36,9 @@ const supportedTypes: Record<string, true> = {
 	boolean: true,
 };
 
+/** Bounds that keep validation of an imported schema fast. */
+const SCHEMA_LIMITS = { nodes: 512, depth: 12, enumValues: 64, stringLength: 4000 } as const;
+
 /** Checks local schema rules; traversal separately bounds the whole schema's complexity. */
 function checkNodeRules(node: Schema): void {
 	if (node.type === undefined && node.const === undefined) {
@@ -59,13 +62,20 @@ function checkNodeRules(node: Schema): void {
 		throw new Error("Schema objects must reject unknown properties.");
 	}
 	if (node.type === "array" && (!Number.isInteger(node.maxItems) || node.maxItems > LIMITS.notes)) {
-		throw new Error("Schema arrays require maxItems ≤ 2000.");
+		throw new Error(`Schema arrays require maxItems ≤ ${LIMITS.notes}.`);
 	}
-	if (node.enum && node.enum.length > 64) {
-		throw new Error("Schema enums are limited to 64 values.");
+	if (node.enum && node.enum.length > SCHEMA_LIMITS.enumValues) {
+		throw new Error(`Schema enums are limited to ${SCHEMA_LIMITS.enumValues} values.`);
 	}
-	if (node.type === "string" && (!Number.isInteger(node.maxLength) || node.maxLength > 4000)) {
-		throw new Error("Schema strings require maxLength ≤ 4000.");
+	if (node.type === "string" && (!Number.isInteger(node.maxLength) || node.maxLength > SCHEMA_LIMITS.stringLength)) {
+		throw new Error(`Schema strings require maxLength ≤ ${SCHEMA_LIMITS.stringLength}.`);
+	}
+
+	// a dependency may also be a whole schema, which would skip these checks
+	for (const required of Object.values(node.dependencies ?? {})) {
+		if (!Array.isArray(required) || !required.every((name) => typeof name === "string")) {
+			throw new Error("Schema dependencies must list property names.");
+		}
 	}
 }
 
@@ -74,8 +84,11 @@ export function checkSchema(schema: Schema): void {
 	let nodes = 0;
 
 	function visit(node: Schema, depth: number): void {
-		if (!node || typeof node !== "object" || Array.isArray(node) || ++nodes > 512 || depth > 12) {
-			throw new Error("Input schema exceeds the supported complexity (512 nodes / 12 levels).");
+		const tooComplex = ++nodes > SCHEMA_LIMITS.nodes || depth > SCHEMA_LIMITS.depth;
+		if (!node || typeof node !== "object" || Array.isArray(node) || tooComplex) {
+			throw new Error(
+				`Input schema exceeds the supported complexity (${SCHEMA_LIMITS.nodes} nodes / ${SCHEMA_LIMITS.depth} levels).`,
+			);
 		}
 		checkNodeRules(node);
 

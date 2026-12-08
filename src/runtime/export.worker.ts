@@ -6,8 +6,8 @@ import lock from "../../runtime.lock.json";
 import { errorMessage } from "../core/errors";
 import type { ExportStage, WorkerReply, WorkerRequest } from "./protocol";
 
+// the client terminates this worker after any error, so a failed startup is never retried here
 let runtime: Promise<PyodideInterface> | undefined;
-let busy = false;
 
 function send(message: WorkerReply, transfer: Transferable[] = []) {
 	self.postMessage(message, transfer);
@@ -68,24 +68,14 @@ function buildPackage(pyodide: PyodideInterface, payload: WorkerRequest["payload
 }
 
 self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
-	if (busy) {
-		send({ type: "error", message: "An export is already running." });
-		return;
-	}
-	busy = true;
 	const start = performance.now();
 
 	try {
-		runtime ??= initialize(event.data.runtimeUrl).catch((error) => {
-			runtime = undefined;
-			throw error;
-		});
+		runtime ??= initialize(event.data.runtimeUrl);
 		const pyodide = await runtime;
 		const buffer = buildPackage(pyodide, event.data.payload);
 		send({ type: "complete", bytes: buffer, elapsedMs: performance.now() - start }, [buffer]);
 	} catch (error) {
 		reportError(error);
-	} finally {
-		busy = false;
 	}
 };

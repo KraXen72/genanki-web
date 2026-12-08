@@ -38,8 +38,10 @@ def _verify_model_and_deck(connection, payload):
     if field_names != expected_model["fields"]:
         raise ValueError("Stored field order mismatch")
 
-    template_keys = ("name", "qfmt", "afmt")
-    cards = [{key: card[key] for key in template_keys} for card in model["tmpls"]]
+    cards = [
+        {"name": card["name"], "qfmt": card["qfmt"], "afmt": card["afmt"]}
+        for card in model["tmpls"]
+    ]  # fmt: off
     if cards != expected_model["cards"] or model["css"] != expected_model["css"]:
         raise ValueError("Stored card templates or stylesheet mismatch")
 

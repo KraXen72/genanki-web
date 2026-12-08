@@ -17,11 +17,6 @@ const CLEAN_TAIL_START_ID = "ru:лапша:general";
 const BATCH_SIZE = 30;
 /** A review rule that fires on more notes than this share is too noisy and becomes a notice. */
 const MAX_REVIEW_SHARE = 0.02;
-/**
- * Notes with stray stress marks on one-syllable verbs and partners that list the verb itself.
- * The validator plan fixes these by hand in Anki; until then they would count as false alarms.
- */
-const NOTES_FIXED_BY_HAND = new Set(["ru:скрыть:general", "ru:врать:general", "ru:ржать:general", "ru:грызть:general"]);
 
 const russian = bundledPacks().find((pack) => pack.manifest.key === "russian-vocabulary")!;
 
@@ -91,9 +86,7 @@ describe.skipIf(!existsSync(VETTED_NOTES))("validators on the vetted deck", () =
 
 	it("keeps every review rule at or below 2% of notes", () => {
 		const limit = Math.floor(notes.length * MAX_REVIEW_SHARE);
-		const counted = findings.filter((finding) => !NOTES_FIXED_BY_HAND.has(finding.noteId ?? ""));
-
-		const noisy = Object.entries(countByRule(counted, "review")).filter(([, n]) => n > limit);
+		const noisy = Object.entries(countByRule(findings, "review")).filter(([, n]) => n > limit);
 
 		expect(noisy).toEqual([]);
 	});

@@ -4,6 +4,7 @@ import { Report } from './report';
 import { ruAspect } from './ru-aspect';
 import { loadAspectDictionary } from './ru-aspect/dictionary';
 import { ruStress } from './ru-stress';
+import { ruText } from './ru-text';
 import { loadStressDictionary } from './ru-stress/dictionary';
 import type { AssetName, Assets, CheckedNote, Validator, ValidatorResult } from './types';
 
@@ -15,6 +16,7 @@ type ValidatorName = NonNullable<Pack['manifest']['validators']>[number]['name']
 const validators: Record<ValidatorName, Validator> = {
   'ru-stress': ruStress,
   'ru-aspect': ruAspect,
+  'ru-text': ruText,
 };
 
 // each loader is memoized and retries after a failed download
@@ -45,11 +47,8 @@ function collectNotes(
   });
 }
 
-/** Runs the validators a pack opted into, one after another. Packs that declare none get an empty result. */
-export async function runValidators(
-  pack: Pack,
-  notes: Record<string, unknown>[],
-): Promise<ValidatorResult> {
+/** Runs the validators a pack opted into, one after another, and returns every finding. */
+export async function validateNotes(pack: Pack, notes: Record<string, unknown>[]): Promise<Report> {
   const report = new Report(notes.map((note) => note.id as string));
 
   for (const { name, fields } of pack.manifest.validators ?? []) {
@@ -58,7 +57,15 @@ export async function runValidators(
     validator.check(collectNotes(notes, pack, fields), assets as Assets, report);
   }
 
-  return report.result();
+  return report;
+}
+
+/** Runs the validators a pack opted into. Packs that declare none get an empty result. */
+export async function runValidators(
+  pack: Pack,
+  notes: Record<string, unknown>[],
+): Promise<ValidatorResult> {
+  return (await validateNotes(pack, notes)).result();
 }
 
 /** Starts downloading only the assets this pack's validators use, so the first validation is not slowed. */

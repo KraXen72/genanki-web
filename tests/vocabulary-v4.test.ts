@@ -150,7 +150,7 @@ it('compiles the specification examples with display labels and raw kind tags', 
       {
         sk: 'urobiť, spraviť',
         en: 'to do, to make',
-        sentence: 'Я сде́лал это сам.',
+        sentence: 'Я сде́лал э́то сам.',
         translation: 'Urobil som to sám.',
       },
     ],
@@ -164,6 +164,14 @@ it('compiles the specification examples with display labels and raw kind tags', 
       aspect: 'impf',
       partner: undefined,
       motion: 'multidir',
+      meanings: [
+        {
+          sk: 'chodiť',
+          en: 'to walk',
+          sentence: 'Я ча́сто хожу́ пешко́м.',
+          translation: 'Často chodím pešo.',
+        },
+      ],
     },
     {
       ...original,
@@ -173,6 +181,9 @@ it('compiles the specification examples with display labels and raw kind tags', 
       aspect: undefined,
       partner: undefined,
       usage: 'hovorové',
+      meanings: [
+        { sk: 'auto', en: 'car', sentence: 'Кла́ссная та́чка!', translation: 'Super auto!' },
+      ],
     },
   );
 

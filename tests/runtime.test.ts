@@ -75,6 +75,8 @@ it('exports the configured maximum note count with stable identity and cleanup',
   document.notes = Array.from({ length: 2000 }, (_, index) => ({
     ...original,
     id: `ru:benchmark:${index}`,
+    // the batch may not repeat a sentence
+    meanings: [{ ...original.meanings[0], sentence: `Я де́лаю э́то ${index} раз.` }],
   }));
   const compilation = await compileBatch(stringify(document), packs);
   const before = [...python.FS.readdir('/tmp')].sort();

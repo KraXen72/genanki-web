@@ -70,11 +70,11 @@ it.each([1, 2, 3])('compiles %i paired meanings in exact field/card order', asyn
 
 it('keeps optional pairs empty, combining stress and ё unchanged', async () => {
   const document = example();
-  document.notes[0].word = 'всё ещё́';
+  document.notes[0].word = 'всё ещё до́ма';
   delete document.notes[0].meanings[0].sentence;
   delete document.notes[0].meanings[0].translation;
   const result = await compile(document);
-  expect(result.payload.notes[0].fields[1]).toBe('всё ещё́');
+  expect(result.payload.notes[0].fields[1]).toBe('всё ещё до́ма');
   expect(result.payload.notes[0].fields.slice(13)).toEqual(['', '', '', '', '', '']);
 });
 
@@ -113,8 +113,9 @@ it.each([
   const document = example();
   document.notes = sources.map((source, index) => ({
     ...document.notes[0],
-    id: `entry:${index}`,
+    id: `ru:делать:entry${index}`,
     source,
+    meanings: [{ ...document.notes[0].meanings[0], sentence: `Я де́лаю э́то ${index} раз.` }],
   }));
   // smol-toml correctly omits undefined object properties.
   const result = await compile(document);
@@ -159,8 +160,15 @@ it('deduplicates identical IDs, blocks conflicts, and warns for distinct IDs wit
   expect((await compile(document)).duplicates).toBe(1);
   document.notes[1].word = 'до́м';
   await expect(compile(document)).rejects.toThrow('conflicting content');
-  document.notes[1] = { ...document.notes[0], id: 'ru:other' };
-  expect((await compile(document)).warnings).toHaveLength(1);
+  document.notes[1] = { ...document.notes[0], id: 'ru:делать:other' };
+  await expect(compile(document)).rejects.toThrow('repeats the sentence of note');
+
+  const basic = packs.find((pack) => pack.manifest.key === 'basic')!;
+  const basicDocument = schemaExample(basic) as any;
+  basicDocument.notes.push({ ...basicDocument.notes[0], id: 'other' });
+  expect((await compile(basicDocument)).warnings).toEqual([
+    'ID "other" has the same content as another ID. Check whether these are separate entries.',
+  ]);
 });
 
 it('deduplicates reordered nested properties but rejects reordered meanings', async () => {

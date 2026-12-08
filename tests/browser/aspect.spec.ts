@@ -5,7 +5,7 @@ import { stringify } from 'smol-toml';
 const meaning = {
   sk: 'urobiť, spraviť',
   en: 'to do, to make',
-  sentence: 'Я сде́лал это сам.',
+  sentence: 'Я сде́лал э́то сам.',
   translation: 'Urobil som to sám.',
 };
 const notes = [

@@ -37,15 +37,15 @@ it('accepts common words that only the supplement lists', async () => {
 });
 
 it('knows words that OpenRussian added after its last export', async () => {
-  expect(check('Он порезал мизи́нчик.')).toEqual({
+  expect(check('Он поре́зал мизи́нчик.')).toEqual({
     errors: [],
     reviewWarnings: [],
     notices: [],
   });
 });
 
-it('skips unmarked words and words with ё', async () => {
-  expect(check('футболка идёт ещё кот')).toEqual({
+it('skips words with ё, which already shows the stress', async () => {
+  expect(check('Кот идёт ещё.')).toEqual({
     errors: [],
     reviewWarnings: [],
     notices: [],

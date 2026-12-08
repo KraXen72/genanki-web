@@ -91,7 +91,7 @@ describe('compileBatch normalization', () => {
     const result = await compileBatch(stringify(document), packs);
 
     expect(result.payload.notes[0].id).toBe(decomposedId);
-    expect(result.warnings).toEqual([]);
+    expect(result.warnings.filter((warning) => warning.startsWith('Normalized'))).toEqual([]);
   });
 
   it('treats notes as duplicates when they differ only in encoding', async () => {

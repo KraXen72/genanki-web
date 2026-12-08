@@ -20,6 +20,9 @@ fields = ["Word", "Partner", "Sentence1", "Sentence2", "Sentence3"]
 [[validators]]
 name = "ru-aspect"
 fields = ["Word", "Kind", "Aspect", "Partner", "Motion"]
+[[validators]]
+name = "ru-text"
+fields = ["Word", "Kind", "SlovakMeaning1", "SlovakMeaning2", "SlovakMeaning3", "EnglishGloss1", "EnglishGloss2", "EnglishGloss3", "Sentence1", "Sentence2", "Sentence3", "Translation1", "Translation2", "Translation3"]
 
 [[tags]]
 prefix = "genanki"

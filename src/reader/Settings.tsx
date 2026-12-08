@@ -9,6 +9,7 @@ import type { ReaderSettings } from "./settings";
 import {
 	DEFAULT_SETTINGS,
 	FONT_SIZE_LIMITS,
+	SPEECH_RATE_LIMITS,
 	hadSavedEstimate,
 	keepEstimate,
 	learner,
@@ -149,15 +150,12 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
 		});
 	});
 
-	// closing the first-visit dialog keeps the shown estimate so it does not open again
-	const close = () => {
-		keepEstimate();
-		dialog.close();
-	};
+	const close = () => dialog.close();
 
 	const selected = () => nearestPreset(learner().theta, VOCABULARY_PRESETS);
 
 	return (
+		// closing the first-visit dialog keeps the shown estimate so it does not open again
 		<dialog ref={dialog} class="modal modal-bottom sm:modal-middle" onClose={keepEstimate}>
 			<div
 				ref={box}
@@ -246,8 +244,8 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
 							type="range"
 							data-sheet-no-drag
 							class="range range-primary range-xs flex-1"
-							min="0.5"
-							max="1.2"
+							min={SPEECH_RATE_LIMITS.min}
+							max={SPEECH_RATE_LIMITS.max}
 							step="0.05"
 							value={settings().speechRate}
 							onInput={(event) => updateSettings({ speechRate: Number(event.currentTarget.value) })}

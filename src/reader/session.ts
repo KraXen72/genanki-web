@@ -46,7 +46,5 @@ export function sentenceRanks(sentence: Sentence, words: readonly Word[]): numbe
 	return sentenceWords(sentence).map((index) => words[index]?.[1] ?? 1);
 }
 
-export type { Rating } from "./model";
-
 /** Sentences rated "again" come back after this many other sentences. */
 export const AGAIN_DELAY = 5;

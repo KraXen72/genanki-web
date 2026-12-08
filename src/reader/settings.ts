@@ -2,8 +2,7 @@ import { createSignal } from "solid-js";
 import type { LearnerState } from "./model";
 import { initialState, migrateLevelScore, normalizeState } from "./model";
 import type { Source } from "./session";
-
-const PREFIX = "genanki-web:reader:";
+import { readJson, remove, writeJson } from "./storage";
 
 export interface ReaderSettings {
 	autoplay: boolean;
@@ -23,6 +22,8 @@ export const FONT_SIZE_LIMITS = {
 	latinSize: { min: 11, max: 32 },
 } as const;
 
+export const SPEECH_RATE_LIMITS = { min: 0.5, max: 1.2 } as const;
+
 export const DEFAULT_SETTINGS: ReaderSettings = {
 	autoplay: true,
 	transliteration: true,
@@ -33,34 +34,9 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
 	sources: { t: true, s: true, w: true },
 };
 
-function read<T>(key: string): T | undefined {
-	try {
-		const value = localStorage.getItem(PREFIX + key);
-		return value === null ? undefined : (JSON.parse(value) as T);
-	} catch {
-		return undefined;
-	}
-}
-
-function write(key: string, value: unknown): void {
-	try {
-		localStorage.setItem(PREFIX + key, JSON.stringify(value));
-	} catch {
-		// reading still works for this visit when browser storage is unavailable
-	}
-}
-
-function remove(key: string): void {
-	try {
-		localStorage.removeItem(PREFIX + key);
-	} catch {
-		// nothing to clear when browser storage is unavailable
-	}
-}
-
-const savedModel = read<unknown>("model");
+const savedModel = readJson("model");
 // the 1–7 level score from before the comprehension model becomes a starting estimate
-const migrated = savedModel === undefined ? migrateLevelScore(read<unknown>("level")) : undefined;
+const migrated = savedModel === undefined ? migrateLevelScore(readJson("level")) : undefined;
 /** False on a device with no estimate yet, which opens the settings on the first visit. */
 export const hadSavedEstimate = savedModel !== undefined || migrated !== undefined;
 
@@ -69,12 +45,7 @@ const [learner, setLearnerSignal] = createSignal<LearnerState>(
 );
 /** Bumped when the estimate is set by hand, so the shown sentence can follow it. */
 const [estimateVersion, setEstimateVersion] = createSignal(0);
-const savedSettings = read<Partial<ReaderSettings>>("settings") ?? {};
-const [settings, setSettingsSignal] = createSignal<ReaderSettings>({
-	...DEFAULT_SETTINGS,
-	...savedSettings,
-	sources: { ...DEFAULT_SETTINGS.sources, ...savedSettings.sources },
-});
+const [settings, setSettingsSignal] = createSignal<ReaderSettings>(normalizeSettings(readJson("settings")));
 
 export { estimateVersion, learner, settings };
 
@@ -82,7 +53,7 @@ export { estimateVersion, learner, settings };
 export function setLearner(state: LearnerState): void {
 	const next = normalizeState(state);
 	setLearnerSignal(next);
-	write("model", next);
+	writeJson("model", next);
 	remove("level");
 }
 
@@ -100,7 +71,7 @@ export function keepEstimate(): void {
 export function updateSettings(change: Partial<ReaderSettings>): void {
 	const next = { ...settings(), ...change };
 	setSettingsSignal(next);
-	write("settings", next);
+	writeJson("settings", next);
 }
 
 export function resetSettings(): void {
@@ -108,16 +79,54 @@ export function resetSettings(): void {
 	remove("settings");
 }
 
-function today(): string {
+/** Stored settings with every missing or wrongly typed field replaced by its default. */
+export function normalizeSettings(value: unknown): ReaderSettings {
+	const saved = isRecord(value) ? value : {};
+	const savedSources = isRecord(saved.sources) ? saved.sources : {};
+	const flag = (stored: unknown, fallback: boolean) => (typeof stored === "boolean" ? stored : fallback);
+	const fontSize = (key: keyof typeof FONT_SIZE_LIMITS) => {
+		const stored = saved[key];
+		const { min, max } = FONT_SIZE_LIMITS[key];
+		if (typeof stored !== "number" || !Number.isFinite(stored)) return DEFAULT_SETTINGS[key];
+		return Math.min(max, Math.max(min, Math.round(stored)));
+	};
+	const speechRate = saved.speechRate;
+	const validSpeechRate = typeof speechRate === "number" && Number.isFinite(speechRate);
+
+	return {
+		autoplay: flag(saved.autoplay, DEFAULT_SETTINGS.autoplay),
+		transliteration: flag(saved.transliteration, DEFAULT_SETTINGS.transliteration),
+		nativeAudio: flag(saved.nativeAudio, DEFAULT_SETTINGS.nativeAudio),
+		speechRate: validSpeechRate
+			? Math.min(SPEECH_RATE_LIMITS.max, Math.max(SPEECH_RATE_LIMITS.min, speechRate))
+			: DEFAULT_SETTINGS.speechRate,
+		textSize: fontSize("textSize"),
+		latinSize: fontSize("latinSize"),
+		sources: {
+			t: flag(savedSources.t, DEFAULT_SETTINGS.sources.t),
+			s: flag(savedSources.s, DEFAULT_SETTINGS.sources.s),
+			w: flag(savedSources.w, DEFAULT_SETTINGS.sources.w),
+		},
+	};
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** The local calendar date, e.g. "2026-12-08", which the daily count belongs to. */
+export function currentDay(): string {
 	return new Date().toLocaleDateString("sv");
 }
 
-/** How many sentences were rated today on this device. */
-export function readTodayCount(): number {
-	const saved = read<{ day: string; count: number }>("today");
-	return saved?.day === today() ? saved.count : 0;
+/** How many sentences were rated on a day on this device; today by default. */
+export function readTodayCount(day = currentDay()): number {
+	const saved = readJson("today");
+	if (!isRecord(saved) || saved.day !== day) return 0;
+	const count = saved.count;
+	return Number.isInteger(count) && (count as number) >= 0 ? (count as number) : 0;
 }
 
-export function writeTodayCount(count: number): void {
-	write("today", { day: today(), count });
+export function writeTodayCount(count: number, day = currentDay()): void {
+	writeJson("today", { day, count });
 }

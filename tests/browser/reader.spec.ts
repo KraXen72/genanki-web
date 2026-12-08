@@ -479,3 +479,68 @@ test("the source filter limits sentences and explains when none is on", async ({
 	await expect(page.getByRole("alert")).toContainText("Turn on at least one sentence source");
 	await expect(page.getByRole("button", { name: "Show answer" })).toBeDisabled();
 });
+
+test("an Again sentence comes back after five other sentences", async ({ page }) => {
+	await page.goto("./reader.html");
+	await closeFirstVisit(page);
+	const card = page.locator(".reader-card");
+
+	await page.getByRole("button", { name: "Show answer" }).click();
+	const missed = await card.getAttribute("data-sentence");
+	await page.getByRole("button", { name: "Again" }).click();
+	for (let i = 0; i < 5; i++) {
+		await expect(card).not.toHaveAttribute("data-sentence", missed!);
+		await page.getByRole("button", { name: "Show answer" }).click();
+		await page.getByRole("button", { name: "Good" }).click();
+	}
+
+	await expect(card).toHaveAttribute("data-sentence", missed!);
+});
+
+test("while the next sentences download, the answered one cannot be answered again", async ({ page }) => {
+	await page.goto("./reader.html");
+	const dialog = page.getByRole("dialog");
+	await dialog.getByRole("radio", { name: "500 words" }).click();
+	await closeFirstVisit(page);
+	const card = page.locator(".reader-card");
+	await page.getByRole("button", { name: "Show answer" }).click();
+	const answered = await card.getAttribute("data-sentence");
+
+	// a much larger vocabulary needs shards that fail to download
+	await page.route(/\/b[2-7]-[^/]*\.json\.zst$/, (route) => route.abort());
+	await page.getByRole("button", { name: "Settings" }).click();
+	await dialog.getByRole("radio", { name: "16,000 words" }).click();
+	await closeFirstVisit(page);
+	await page.getByRole("button", { name: "Good" }).click();
+
+	await expect(page.getByRole("alert")).toBeVisible();
+	await expect(card).not.toHaveAttribute("data-sentence", answered!);
+	await expect(page.getByRole("button", { name: "Show answer" })).toBeDisabled();
+	await expect(page.getByText("1 today")).toBeVisible();
+});
+
+test.describe("at midnight", () => {
+	test.use({ timezoneId: "Europe/Prague" });
+
+	test("the daily count starts over", async ({ page }) => {
+		await page.clock.install({ time: new Date("2026-12-08T23:58:00+01:00") });
+		await page.goto("./reader.html");
+		await closeFirstVisit(page);
+		for (let i = 0; i < 2; i++) {
+			await page.getByRole("button", { name: "Show answer" }).click();
+			await page.getByRole("button", { name: "Good" }).click();
+		}
+		await expect(page.getByText("2 today")).toBeVisible();
+
+		await page.clock.setSystemTime(new Date("2026-12-09T00:05:00+01:00"));
+		await page.getByRole("button", { name: "Show answer" }).click();
+		await page.getByRole("button", { name: "Good" }).click();
+		await expect(page.getByText("1 today")).toBeVisible();
+
+		// undoing an answer from before midnight leaves the new day's count alone
+		await page.getByRole("button", { name: "Undo last answer" }).click();
+		await expect(page.getByText("0 today")).toBeVisible();
+		await page.getByRole("button", { name: "Undo last answer" }).click();
+		await expect(page.getByText("0 today")).toBeVisible();
+	});
+});

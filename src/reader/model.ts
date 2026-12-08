@@ -139,16 +139,23 @@ export function comprehension(theta: number, ranks: readonly number[], offsets?:
 	return Math.exp(logP);
 }
 
+/** Per-word chances of not knowing each word, with the sentence's log-probability of being understood. */
+function sentenceDoubt(theta: number, ranks: readonly number[], offsets?: readonly number[]) {
+	let logP = 0;
+	let unknownTotal = 0;
+	const unknown = ranks.map((rank, i) => {
+		const z = logit(theta, rank, offsets?.[i]);
+		logP += logSigmoid(z);
+		return Math.exp(logSigmoid(-z));
+	});
+	for (const value of unknown) unknownTotal += value;
+	return { unknown, unknownTotal, logP };
+}
+
 /** Σ(1 − p_i) / (1 − p): how strongly θ moves this sentence's probability, 1 for one word. */
 export function gradientWeight(theta: number, ranks: readonly number[], offsets?: readonly number[]): number {
 	if (!ranks.length) return 1;
-	let logP = 0;
-	let unknown = 0;
-	ranks.forEach((rank, i) => {
-		const z = logit(theta, rank, offsets?.[i]);
-		logP += logSigmoid(z);
-		unknown += Math.exp(logSigmoid(-z));
-	});
+	const { unknownTotal: unknown, logP } = sentenceDoubt(theta, ranks, offsets);
 	const missing = -Math.expm1(logP);
 	// as every word becomes certain the ratio tends to 1; it always lies between 1 and the word count
 	if (missing < 1e-12) return 1;
@@ -225,28 +232,19 @@ export function updateWords(
 ): WordStat[] {
 	const safeTheta = clampTheta(theta);
 	const offsets = stats.map((stat) => safeOffset(stat?.offset));
-	const known = ranks.map((rank, i) => wordKnown(safeTheta, rank, offsets[i]));
+	const { unknown, unknownTotal, logP } = sentenceDoubt(safeTheta, ranks, offsets);
 	const anyMarked = otherMarked || marked.some(Boolean);
-
-	let logP = 0;
-	let unknownTotal = 0;
-	ranks.forEach((rank, i) => {
-		const z = logit(safeTheta, rank, offsets[i]);
-		logP += logSigmoid(z);
-		unknownTotal += Math.exp(logSigmoid(-z));
-	});
 	const predicted = Math.exp(logP);
 	const missing = -Math.expm1(logP);
 
-	return ranks.map((rank, i) => {
+	return unknown.map((doubt, i) => {
 		const previous = normalizeWordStat(stats[i]);
 		let gradient: number;
 		if (anyMarked) {
-			gradient = marked[i] ? -known[i] : UNMARKED_CONFIDENCE[rating] * (1 - known[i]);
+			gradient = marked[i] ? -(1 - doubt) : UNMARKED_CONFIDENCE[rating] * doubt;
 		} else {
-			const unknown = Math.exp(logSigmoid(-logit(safeTheta, rank, offsets[i])));
 			// as every word becomes certain, the share tends to each word's part of the total doubt
-			const share = missing > 1e-12 ? unknown / missing : unknownTotal > 0 ? unknown / unknownTotal : 0;
+			const share = missing > 1e-12 ? doubt / missing : unknownTotal > 0 ? doubt / unknownTotal : 0;
 			gradient = (OUTCOME[rating] - predicted) * Math.min(1, share);
 		}
 		const step = Math.max(

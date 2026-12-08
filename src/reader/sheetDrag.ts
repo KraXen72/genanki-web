@@ -19,6 +19,8 @@ export const ENGAGE_PX = 8;
 export const DISMISS_FRACTION = 0.3;
 /** Dismiss on a flick faster than this (px/ms, downward). */
 export const DISMISS_VELOCITY = 0.5;
+/** A finger that rests this long before release has stopped flicking. */
+export const FLICK_PAUSE_MS = 100;
 const RUBBER_BAND = 0.25;
 const SETTLE_MS = 200;
 const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
@@ -34,6 +36,11 @@ export function shouldEngageSheetDrag(dx: number, dy: number): boolean {
 
 export function shouldDismissSheet(offset: number, height: number, velocity: number): boolean {
 	return offset > height * DISMISS_FRACTION || velocity > DISMISS_VELOCITY;
+}
+
+/** The drag speed at release: the last move's speed, or 0 when the finger rested since then. */
+export function releaseVelocity(lastMoveVelocity: number, lastMoveTime: number, releaseTime: number): number {
+	return releaseTime - lastMoveTime > FLICK_PAUSE_MS ? 0 : lastMoveVelocity;
 }
 
 /** True when `target` or any ancestor up to `root` is scrolled away from the top. */
@@ -147,7 +154,8 @@ export function attachSheetDrag(node: HTMLElement, options: SheetDragOptions): (
 		}
 		const touch = event.changedTouches[0];
 		const offset = dragOffset(touch ? touch.clientY - startY : 0);
-		const dismiss = event.type === "touchend" && shouldDismissSheet(offset, height(), velocity);
+		const speed = releaseVelocity(velocity, lastTime, performance.now());
+		const dismiss = event.type === "touchend" && shouldDismissSheet(offset, height(), speed);
 		armed = engaged = false;
 		suppressClick = true;
 		setTimeout(() => (suppressClick = false), 400);

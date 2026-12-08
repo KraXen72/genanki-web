@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BAND, comprehension } from "../src/reader/model";
 import { FRESH_TARGET, SentencePool } from "../src/reader/pool";
 import {
@@ -14,22 +14,8 @@ import {
 	serializeWords,
 } from "../src/reader/progress";
 import type { Sentence, Word } from "../src/reader/session";
+import { MemoryStorage } from "./helpers/memory-storage";
 import { linesWithTokens, menuPosition, segments, tokenCount } from "../src/reader/tokens";
-
-class MemoryStorage {
-	values = new Map<string, string>();
-	failWrites = false;
-	getItem(key: string) {
-		return this.values.get(key) ?? null;
-	}
-	setItem(key: string, value: string) {
-		if (this.failWrites) throw new Error("QuotaExceededError");
-		this.values.set(key, value);
-	}
-	removeItem(key: string) {
-		this.values.delete(key);
-	}
-}
 
 describe("stored sentence history", () => {
 	it("round-trips ids, sorted, and drops malformed entries", () => {
@@ -80,10 +66,20 @@ describe("stored sentence history", () => {
 		expect(isAvailable("t3", understood, later, 0)).toBe(true);
 	});
 
-	it("counts days in UTC whole days", () => {
+	it("counts local calendar days, so the day changes at local midnight", () => {
+		vi.stubEnv("TZ", "UTC");
 		expect(dayNumber(0)).toBe(0);
 		expect(dayNumber(86_400_000 - 1)).toBe(0);
 		expect(dayNumber(86_400_000)).toBe(1);
+
+		// Moscow is UTC+3: 22:30 UTC is already 01:30 on the next local day
+		vi.stubEnv("TZ", "Europe/Moscow");
+		const lateEvening = dayNumber(Date.parse("2026-12-08T20:00:00Z"));
+		const afterMidnight = dayNumber(Date.parse("2026-12-08T22:30:00Z"));
+		const nextNoon = dayNumber(Date.parse("2026-12-09T09:00:00Z"));
+		expect(afterMidnight).toBe(lateEvening + 1);
+		expect(afterMidnight).toBe(nextNoon);
+		vi.unstubAllEnvs();
 	});
 });
 
@@ -117,6 +113,15 @@ describe("progress in browser storage", () => {
 		expect(reloaded.recordOf("t2")).toEqual({ understood: false, later: 50 });
 		reloaded.restore("t1", { understood: false });
 		expect(new Progress().available("t1", 60)).toBe(true);
+	});
+
+	it("moves a sentence from understood to later when it is answered Again after Good", () => {
+		const progress = new Progress();
+		progress.record("t1", "good", 50);
+		progress.record("t1", "again", 50);
+
+		expect(progress.recordOf("t1")).toEqual({ understood: false, later: 50 });
+		expect(new Progress().available("t1", 50 + AGAIN_AFTER_DAYS)).toBe(true);
 	});
 
 	it("persists word statistics and forgets words reset to unseen", () => {

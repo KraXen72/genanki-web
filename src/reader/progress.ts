@@ -1,5 +1,6 @@
 import type { Rating, WordStat } from "./model";
 import { normalizeWordStat } from "./model";
+import { readText, writeText } from "./storage";
 
 /**
  * What the reader has read, kept in localStorage under `genanki-web:reader:`:
@@ -12,29 +13,16 @@ import { normalizeWordStat } from "./model";
  * year of daily reading (about 20,000 sentences) near 200 KB, far below the storage limit.
  */
 
-const PREFIX = "genanki-web:reader:";
 export const AGAIN_AFTER_DAYS = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function read(key: string): string | null {
-	try {
-		return localStorage.getItem(PREFIX + key);
-	} catch {
-		return null;
-	}
-}
-
-function write(key: string, value: string): void {
-	try {
-		localStorage.setItem(PREFIX + key, value);
-	} catch {
-		// reading still works for this visit when browser storage is full or unavailable
-	}
-}
-
-/** Days since the Unix epoch, which is all the precision "come back in three days" needs. */
+/**
+ * Local calendar days since the Unix epoch, so "come back in three days" and the daily count
+ * change at the same local midnight.
+ */
 export function dayNumber(time = Date.now()): number {
-	return Math.floor(time / DAY_MS);
+	const offset = new Date(time).getTimezoneOffset() * 60 * 1000;
+	return Math.floor((time - offset) / DAY_MS);
 }
 
 export function parseIds(value: string | null): Set<string> {
@@ -109,9 +97,9 @@ export class Progress {
 	words: Map<string, WordStat>;
 
 	constructor() {
-		this.understood = parseIds(read("understood"));
-		this.later = parseLater(read("later"));
-		this.words = parseWords(read("words"));
+		this.understood = parseIds(readText("understood"));
+		this.later = parseLater(readText("later"));
+		this.words = parseWords(readText("words"));
 	}
 
 	available(id: string, today = dayNumber()): boolean {
@@ -124,6 +112,7 @@ export class Progress {
 			this.understood.add(id);
 			this.later.delete(id);
 		} else {
+			this.understood.delete(id);
 			this.later.set(id, today);
 		}
 		this.saveSentences();
@@ -151,11 +140,11 @@ export class Progress {
 			if (stat.seen > 0) this.words.set(lemma, stat);
 			else this.words.delete(lemma);
 		}
-		write("words", serializeWords(this.words));
+		writeText("words", serializeWords(this.words));
 	}
 
 	private saveSentences(): void {
-		write("understood", serializeIds(this.understood));
-		write("later", serializeLater(this.later));
+		writeText("understood", serializeIds(this.understood));
+		writeText("later", serializeLater(this.later));
 	}
 }

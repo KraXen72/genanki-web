@@ -1,6 +1,6 @@
 import { BAND, bucketsFor, comprehension } from "./model";
 import type { Sentence, Word } from "./session";
-import { sentenceWords } from "./session";
+import { sentenceRanks, sentenceWords } from "./session";
 
 export interface PoolBucket {
 	bucket: number;
@@ -32,7 +32,7 @@ export class SentencePool {
 	ranks(sentence: Sentence): number[] {
 		let ranks = this.ranksCache.get(sentence);
 		if (!ranks) {
-			ranks = sentenceWords(sentence).map((index) => this.words[index]?.[1] ?? 1);
+			ranks = sentenceRanks(sentence, this.words);
 			this.ranksCache.set(sentence, ranks);
 		}
 		return ranks;

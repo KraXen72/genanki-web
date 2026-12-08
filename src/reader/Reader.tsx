@@ -5,8 +5,9 @@ import type { LearnerState, WordStat } from "./model";
 import { OUTCOME, pick, update, updateWords, vocabularyOf } from "./model";
 import { SentencePool } from "./pool";
 import type { SentenceRecord } from "./progress";
-import { Progress } from "./progress";
-import type { Rating, Sentence } from "./session";
+import { Progress, dayNumber } from "./progress";
+import type { Rating } from "./model";
+import type { Sentence } from "./session";
 import {
 	AGAIN_DELAY,
 	HAS_AUDIO,
@@ -16,7 +17,15 @@ import {
 	sourceOf,
 	tatoebaId,
 } from "./session";
-import { estimateVersion, learner, readTodayCount, setLearner, settings, writeTodayCount } from "./settings";
+import {
+	currentDay,
+	estimateVersion,
+	learner,
+	readTodayCount,
+	setLearner,
+	settings,
+	writeTodayCount,
+} from "./settings";
 import { SettingsDialog } from "./Settings";
 import type { Swipe } from "./swipe";
 import { listenForSwipes } from "./swipe";
@@ -50,7 +59,7 @@ export function Reader() {
 	const [sentence, setSentence] = createSignal<Sentence>();
 	const [revealed, setRevealed] = createSignal(false);
 	const [error, setError] = createSignal("");
-	const [today, setToday] = createSignal(readTodayCount());
+	const [todayCount, setTodayCount] = createSignal(readTodayCount());
 	const progress = new Progress();
 	let pool: SentencePool | undefined;
 	/** Word indices (into words.json) the reader marked as unknown in the shown sentence. */
@@ -66,7 +75,9 @@ export function Reader() {
 	interface Answered {
 		sentence: Sentence;
 		learner: LearnerState;
-		today: number;
+		/** The daily count before the answer, and the local date it belongs to. */
+		todayCount: number;
+		day: string;
 		record: SentenceRecord;
 		words: [string, WordStat][];
 		marked: ReadonlySet<number>;
@@ -109,18 +120,20 @@ export function Reader() {
 			setSentence(againQueue.splice(due, 1)[0].sentence);
 			return;
 		}
+		// the answered sentence must not stay answerable while the next one downloads
+		setSentence(undefined);
 
 		try {
-			const sentences = await getPool();
+			const pool = await getPool();
 			const theta = learner().theta;
-			const day = Math.floor(Date.now() / 86_400_000);
-			const usable = (item: Sentence) => wanted(item) && progress.available(item[0]);
-			await sentences.ensure(theta, usable, offsetsOf);
+			const day = dayNumber();
+			const usable = (item: Sentence) => wanted(item) && progress.available(item[0], day);
+			await pool.ensure(theta, usable, offsetsOf);
 			if (started !== generation) return;
 			const picked = pick(
-				sentences.candidates(theta).filter(wanted),
-				(item) => sentences.ranks(item),
-				learner().theta,
+				pool.candidates(theta).filter(wanted),
+				(item) => pool.ranks(item),
+				theta,
 				(item) => !progress.available(item[0], day),
 				Math.random,
 				offsetsOf,
@@ -134,6 +147,8 @@ export function Reader() {
 						: "Turn on at least one sentence source in the settings.",
 			);
 		} catch (cause) {
+			if (started !== generation) return;
+			setSentence(undefined);
 			setError(cause instanceof Error ? cause.message : String(cause));
 		}
 	}
@@ -165,13 +180,16 @@ export function Reader() {
 		const marks = words.map((index) => marked().has(index));
 		const namesMarked = [...marked()].some((key) => key < 0);
 		const before = learner();
+		const day = currentDay();
+		const countBefore = readTodayCount(day);
 
 		setHistory([
 			...history(),
 			{
 				sentence: current,
 				learner: before,
-				today: today(),
+				todayCount: countBefore,
+				day,
 				record: progress.recordOf(current[0]),
 				words: lemmas.map((lemma, i) => [lemma, stats[i]]),
 				marked: marked(),
@@ -194,9 +212,10 @@ export function Reader() {
 		}
 		progress.setWords(lemmas.map((lemma, i) => [lemma, nextStats[i]]));
 		progress.record(current[0], rating);
-		if (rating === "again") againQueue.push({ sentence: current, due: shown + AGAIN_DELAY });
-		setToday(today() + 1);
-		writeTodayCount(today());
+		// next() counts the shown sentences before it looks for a due one, hence the + 1
+		if (rating === "again") againQueue.push({ sentence: current, due: shown + AGAIN_DELAY + 1 });
+		writeTodayCount(countBefore + 1, day);
+		setTodayCount(countBefore + 1);
 		showFeedback(rating);
 		void next();
 	}
@@ -213,8 +232,9 @@ export function Reader() {
 		setFeedback(undefined);
 
 		setLearner(last.learner);
-		setToday(last.today);
-		writeTodayCount(last.today);
+		// an answer from before midnight is not taken off the new day's count
+		if (last.day === currentDay()) writeTodayCount(last.todayCount, last.day);
+		setTodayCount(readTodayCount());
 		progress.restore(last.sentence[0], last.record);
 		progress.setWords(last.words);
 		againQueue = last.againQueue;
@@ -405,17 +425,17 @@ export function Reader() {
 			</header>
 			<div class="relative mb-3 mt-1 flex h-6 shrink-0 items-center gap-3 text-sm text-base-content/70">
 				<span title="Estimated vocabulary size">≈ {vocabularyOf(learner().theta).toLocaleString("en")} words</span>
-				<span title={`${today()} sentences today`}>{today()} today</span>
+				<span title={`${todayCount()} sentences today`}>{todayCount()} today</span>
 				<Show when={feedback()} keyed>
-					{(shown) => (
+					{(current) => (
 						<div
 							class="reader-feedback pointer-events-none absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 gap-1"
 							role="status"
-							aria-label={`Answered ${shown.rating}`}
-							data-rating={shown.rating}
+							aria-label={`Answered ${current.rating}`}
+							data-rating={current.rating}
 						>
-							<For each={Array.from({ length: FEEDBACK[shown.rating].dots })}>
-								{() => <span class={`size-1 rounded-full ${FEEDBACK[shown.rating].class}`} />}
+							<For each={Array.from({ length: FEEDBACK[current.rating].dots })}>
+								{() => <span class={`size-1 rounded-full ${FEEDBACK[current.rating].class}`} />}
 							</For>
 						</div>
 					)}

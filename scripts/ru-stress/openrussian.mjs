@@ -77,11 +77,13 @@ export async function downloadOpenRussianData({ includeForms = false, includeVer
 		includeVerbs ? downloadTable("verbs") : undefined,
 	]);
 	const words = parseTable(wordsCsv, ["id", "type", "accented", "disabled", "created_at"]);
+	// created_at holds ISO timestamps, so the latest one sorts last
+	const createdDates = words.map((word) => word.created_at ?? "").sort();
 	return {
 		words,
 		wordForms: formsCsv ? parseTable(formsCsv, ["word_id", "form"]) : [],
 		verbs: verbsCsv ? parseTable(verbsCsv, ["word_id", "aspect", "partner"]) : [],
-		newestWord: words.map((word) => word.created_at ?? "").reduce((a, b) => (a > b ? a : b), ""),
+		newestWord: createdDates.at(-1) ?? "",
 	};
 }
 

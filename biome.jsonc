@@ -89,5 +89,19 @@
 				"noUnsafePlusOperands": "warn" // number + object, etc.
 			}
 		}
-	}
+	},
+	"overrides": [
+		{
+			// tests assert on known fixtures, feed deliberately invalid input, and stub async browser APIs;
+			// Playwright's Locator.innerText is not the DOM property useDomNodeTextContent warns about
+			"includes": ["tests/**"],
+			"linter": {
+				"rules": {
+					"performance": { "useDomNodeTextContent": "off" },
+					"style": { "noNonNullAssertion": "off" },
+					"suspicious": { "noExplicitAny": "off", "useAwait": "off" }
+				}
+			}
+		}
+	]
 }

@@ -20,21 +20,31 @@ function buildCommit(): string {
 	}
 }
 
+function genankiVersion(): string {
+	const genanki = runtimeLock.wheels.find((wheel) => wheel.name === "genanki");
+	if (!genanki) throw new Error("runtime.lock.json pins no genanki wheel.");
+	return genanki.version;
+}
+
+function buildTimestamp(): string {
+	const format = new Intl.DateTimeFormat("en-GB", {
+		day: "2-digit",
+		month: "short",
+		year: "numeric",
+		hour: "2-digit",
+		minute: "2-digit",
+		second: "2-digit",
+		hourCycle: "h23",
+		timeZone: "UTC",
+	});
+	return `${format.format(new Date())} UTC`;
+}
+
 /** Evaluated by Vite once per build; the browser receives only these literal strings. */
 export const buildInfo = {
 	commit: buildCommit(),
-	genanki: runtimeLock.wheels.find((wheel) => wheel.name === "genanki")!.version,
-	timestamp:
-		new Intl.DateTimeFormat("en-GB", {
-			day: "2-digit",
-			month: "short",
-			year: "numeric",
-			hour: "2-digit",
-			minute: "2-digit",
-			second: "2-digit",
-			hourCycle: "h23",
-			timeZone: "UTC",
-		}).format(new Date()) + " UTC",
+	genanki: genankiVersion(),
+	timestamp: buildTimestamp(),
 };
 
 export default defineConfig({

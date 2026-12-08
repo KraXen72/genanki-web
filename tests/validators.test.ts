@@ -19,7 +19,7 @@ it.each([
 	["ку́пил", "купи́л"],
 	["диване́", "дива́не"],
 	["серебря́ный", "сере́бряный"],
-])("flags %s and suggests %s", async (written, expected) => {
+])("flags %s and suggests %s", (written, expected) => {
 	const [warning] = check(written).reviewWarnings;
 
 	expect(warning).toBe(
@@ -27,16 +27,16 @@ it.each([
 	);
 });
 
-it("accepts correct stress, capitals, and every stress of a homograph", async () => {
+it("accepts correct stress, capitals, and every stress of a homograph", () => {
 	const sentence = "Э́то кни́га. За́мок и замо́к. Хорошо́ говори́ть по-ру́сски.";
 	expect(check(sentence)).toEqual({ errors: [], reviewWarnings: [], notices: [] });
 });
 
-it("accepts common words that only the supplement lists", async () => {
+it("accepts common words that only the supplement lists", () => {
 	expect(check("Она́ бу́дет на́ша. Ко́торый тво́рог? творо́г").reviewWarnings).toEqual([]);
 });
 
-it("knows words that OpenRussian added after its last export", async () => {
+it("knows words that OpenRussian added after its last export", () => {
 	expect(check("Он поре́зал мизи́нчик.")).toEqual({
 		errors: [],
 		reviewWarnings: [],
@@ -44,7 +44,7 @@ it("knows words that OpenRussian added after its last export", async () => {
 	});
 });
 
-it("skips words with ё, which already shows the stress", async () => {
+it("skips words with ё, which already shows the stress", () => {
 	expect(check("Кот идёт ещё.")).toEqual({
 		errors: [],
 		reviewWarnings: [],
@@ -52,7 +52,7 @@ it("skips words with ё, which already shows the stress", async () => {
 	});
 });
 
-it("only mentions words missing from the dictionary", async () => {
+it("only mentions words missing from the dictionary", () => {
 	expect(check("бла́бла бла́бла")).toEqual({
 		errors: [],
 		reviewWarnings: [],
@@ -60,7 +60,7 @@ it("only mentions words missing from the dictionary", async () => {
 	});
 });
 
-it("finds stress marks in decomposed text", async () => {
+it("finds stress marks in decomposed text", () => {
 	expect(check("футбо́лка".normalize("NFD")).reviewWarnings).toEqual([]);
 });
 

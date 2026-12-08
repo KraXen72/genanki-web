@@ -70,7 +70,7 @@ function checkMotion({ noteId, fields }: CheckedNote, normalized: string, report
 /** Compares a verb's aspect and partner with the dictionary entries of its first word. */
 function checkVerb(note: CheckedNote, headword: string, dictionary: AspectDictionary, report: Report): void {
 	const { noteId } = note;
-	const { Aspect: aspect, Partner: partner } = note.fields;
+	const aspect = note.fields.Aspect;
 	const entries = dictionary.entriesFor(aspectKey(headword));
 	const exact = entries.filter((entry) => entry.stressed === headword);
 	const matched = exact.length ? exact : entries;

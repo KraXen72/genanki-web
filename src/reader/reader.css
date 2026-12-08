@@ -61,12 +61,12 @@ html:has(.reader-page) body {
 /* Swipe hints on touch screens, keyboard hints with a mouse. */
 @media (pointer: fine) {
 	.touch-only {
-		display: none !important;
+		display: none;
 	}
 }
 @media not (pointer: fine) {
 	.mouse-only {
-		display: none !important;
+		display: none;
 	}
 }
 

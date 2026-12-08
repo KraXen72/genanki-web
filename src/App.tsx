@@ -152,114 +152,112 @@ function App() {
 	});
 
 	return (
-		<>
-			<main class="mx-auto max-w-6xl px-4 py-7 sm:px-8 sm:py-14">
-				<div class="mb-9">
-					<div class="flex items-start justify-between gap-4">
-						<h1 class="mb-4 text-4xl font-medium tracking-[-0.055em] sm:text-5xl">
-							<span class="text-primary">genanki</span> <span class="text-base-content dark:text-[#fffcf0]">web</span>
-						</h1>
-						<ThemePicker />
-					</div>
-					<p class="max-w-3xl text-base leading-relaxed text-base-content/80">
-						Ask your LLM for translations, example sentences, or other note content in TOML. Paste the TOML here to
-						validate it and create an Anki package{" "}
-						<code class="rounded bg-base-300/60 px-1.5 py-0.5 text-primary">.apkg</code>.
+		<main class="mx-auto max-w-6xl px-4 py-7 sm:px-8 sm:py-14">
+			<div class="mb-9">
+				<div class="flex items-start justify-between gap-4">
+					<h1 class="mb-4 text-4xl font-medium tracking-[-0.055em] sm:text-5xl">
+						<span class="text-primary">genanki</span> <span class="text-base-content dark:text-[#fffcf0]">web</span>
+					</h1>
+					<ThemePicker />
+				</div>
+				<p class="max-w-3xl text-base leading-relaxed text-base-content/80">
+					Ask your LLM for translations, example sentences, or other note content in TOML. Paste the TOML here to
+					validate it and create an Anki package{" "}
+					<code class="rounded bg-base-300/60 px-1.5 py-0.5 text-primary">.apkg</code>.
+				</p>
+			</div>
+			<div class="grid items-start gap-7 md:grid-cols-[260px_minmax(0,1fr)] md:gap-x-10 md:gap-y-6 lg:gap-x-14">
+				<TemplatePicker
+					packs={packs()}
+					selected={selectedPack()}
+					busy={!!stage()}
+					onSelect={selectPack}
+					onCopy={copyPrompt}
+					onImport={openPack}
+				/>
+				<BatchEditor
+					input={input()}
+					stage={stage()}
+					error={error()}
+					compilation={compilation()}
+					download={download()}
+					onEdit={editInput}
+					onOpen={openToml}
+					onValidate={() => processBatch("validate")}
+					onGenerate={() => processBatch("export")}
+					onExportAnyway={() => processBatch("export-reviewed")}
+					onCancel={cancelExport}
+				/>
+				<Show when={notice()}>
+					<p class="text-[15px] text-primary md:col-start-2" role="status">
+						{notice()}
 					</p>
-				</div>
-				<div class="grid items-start gap-7 md:grid-cols-[260px_minmax(0,1fr)] md:gap-x-10 md:gap-y-6 lg:gap-x-14">
-					<TemplatePicker
-						packs={packs()}
-						selected={selectedPack()}
-						busy={!!stage()}
-						onSelect={selectPack}
-						onCopy={copyPrompt}
-						onImport={openPack}
-					/>
-					<BatchEditor
-						input={input()}
-						stage={stage()}
-						error={error()}
-						compilation={compilation()}
-						download={download()}
-						onEdit={editInput}
-						onOpen={openToml}
-						onValidate={() => processBatch("validate")}
-						onGenerate={() => processBatch("export")}
-						onExportAnyway={() => processBatch("export-reviewed")}
-						onCancel={cancelExport}
-					/>
-					<Show when={notice()}>
-						<p class="text-[15px] text-primary md:col-start-2" role="status">
-							{notice()}
+				</Show>
+				<Show when={promptFallback()}>
+					<section class="min-w-0 md:col-start-2">
+						<label class="mb-3" for="prompt">
+							LLM instructions
+						</label>
+						<textarea
+							id="prompt"
+							class="textarea min-h-80 w-full bg-base-100 font-mono"
+							readonly
+							value={promptFallback()}
+							onFocus={(event) => event.currentTarget.select()}
+						/>
+					</section>
+				</Show>
+				<footer class="footer md:col-start-2 gap-5 border-t border-base-content/15 pt-6 text-[15px] leading-relaxed text-base-content/75">
+					<nav class="flex flex-wrap gap-3" aria-label="More pages">
+						<a
+							class="btn btn-outline border-base-content/20 bg-base-100 text-base-content"
+							href={`${import.meta.env.BASE_URL}docs.html`}
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							<span class="iconify lucide--book-open size-5" aria-hidden="true" />
+							Template docs
+							<span class="iconify lucide--arrow-up-right size-4" aria-hidden="true" />
+							<span class="sr-only">(opens in a new tab)</span>
+						</a>
+						<a
+							class="btn btn-outline border-base-content/20 bg-base-100 text-base-content"
+							href={`${import.meta.env.BASE_URL}reader.html`}
+						>
+							<span class="iconify lucide--book-open-text size-5" aria-hidden="true" />
+							genanki read
+						</a>
+					</nav>
+					<aside class="max-w-4xl gap-2">
+						<p>
+							Packages use the <code>genanki</code> Python library in Pyodide. Import the downloaded package into Anki
+							or AnkiDroid. Russian TTS requires AnkiDroid <code>2.17+</code> and a Russian voice.
 						</p>
-					</Show>
-					<Show when={promptFallback()}>
-						<section class="min-w-0 md:col-start-2">
-							<label class="mb-3" for="prompt">
-								LLM instructions
-							</label>
-							<textarea
-								id="prompt"
-								class="textarea min-h-80 w-full bg-base-100 font-mono"
-								readonly
-								value={promptFallback()}
-								onFocus={(event) => event.currentTarget.select()}
-							/>
-						</section>
-					</Show>
-					<footer class="footer md:col-start-2 gap-5 border-t border-base-content/15 pt-6 text-[15px] leading-relaxed text-base-content/75">
-						<nav class="flex flex-wrap gap-3" aria-label="More pages">
-							<a
-								class="btn btn-outline border-base-content/20 bg-base-100 text-base-content"
-								href={`${import.meta.env.BASE_URL}docs.html`}
-								target="_blank"
-								rel="noopener noreferrer"
-							>
-								<span class="iconify lucide--book-open size-5" aria-hidden="true" />
-								Template docs
-								<span class="iconify lucide--arrow-up-right size-4" aria-hidden="true" />
-								<span class="sr-only">(opens in a new tab)</span>
+						<p>Stable IDs support updates; Anki import options and local edits affect reimports.</p>
+						<p>
+							Additional validation uses data from{" "}
+							<a class="link" href="https://en.wiktionary.org">
+								Wiktionary
+							</a>{" "}
+							and{" "}
+							<a class="link" href="https://en.openrussian.org">
+								OpenRussian
 							</a>
-							<a
-								class="btn btn-outline border-base-content/20 bg-base-100 text-base-content"
-								href={`${import.meta.env.BASE_URL}reader.html`}
-							>
-								<span class="iconify lucide--book-open-text size-5" aria-hidden="true" />
-								genanki read
+							, licensed under{" "}
+							<a class="link" href="https://creativecommons.org/licenses/by-sa/4.0/">
+								CC BY-SA 4.0
 							</a>
-						</nav>
-						<aside class="max-w-4xl gap-2">
-							<p>
-								Packages use the <code>genanki</code> Python library in Pyodide. Import the downloaded package into Anki
-								or AnkiDroid. Russian TTS requires AnkiDroid <code>2.17+</code> and a Russian voice.
-							</p>
-							<p>Stable IDs support updates; Anki import options and local edits affect reimports.</p>
-							<p>
-								Additional validation uses data from{" "}
-								<a class="link" href="https://en.wiktionary.org">
-									Wiktionary
-								</a>{" "}
-								and{" "}
-								<a class="link" href="https://en.openrussian.org">
-									OpenRussian
-								</a>
-								, licensed under{" "}
-								<a class="link" href="https://creativecommons.org/licenses/by-sa/4.0/">
-									CC BY-SA 4.0
-								</a>
-								.
-							</p>
-						</aside>
-						<aside>
-							<p class="font-mono text-base-content/65" data-testid="build-info">
-								build {__BUILD_INFO__.commit} · genanki {__BUILD_INFO__.genanki} · {__BUILD_INFO__.timestamp}
-							</p>
-						</aside>
-					</footer>
-				</div>
-			</main>
-		</>
+							.
+						</p>
+					</aside>
+					<aside>
+						<p class="font-mono text-base-content/65" data-testid="build-info">
+							build {__BUILD_INFO__.commit} · genanki {__BUILD_INFO__.genanki} · {__BUILD_INFO__.timestamp}
+						</p>
+					</aside>
+				</footer>
+			</div>
+		</main>
 	);
 }
 

@@ -51,7 +51,7 @@ export interface PackManifest {
    * @maxItems 8
    */
   validators?: {
-    name: 'ru-stress' | 'ru-aspect' | 'ru-text';
+    name: 'ru-stress' | 'ru-aspect' | 'ru-lexicon' | 'ru-text' | 'ru-style';
     /**
      * @minItems 1
      * @maxItems 64

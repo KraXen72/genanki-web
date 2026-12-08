@@ -3,7 +3,10 @@ import { getPath } from '../core/paths';
 import { Report } from './report';
 import { ruAspect } from './ru-aspect';
 import { loadAspectDictionary } from './ru-aspect/dictionary';
+import { ruLexicon } from './ru-lexicon';
+import { loadLexicon } from './ru-lexicon/lexicon';
 import { ruStress } from './ru-stress';
+import { ruStyle } from './ru-style';
 import { ruText } from './ru-text';
 import { loadStressDictionary } from './ru-stress/dictionary';
 import type { AssetName, Assets, CheckedNote, Validator, ValidatorResult } from './types';
@@ -16,13 +19,16 @@ type ValidatorName = NonNullable<Pack['manifest']['validators']>[number]['name']
 const validators: Record<ValidatorName, Validator> = {
   'ru-stress': ruStress,
   'ru-aspect': ruAspect,
+  'ru-lexicon': ruLexicon,
   'ru-text': ruText,
+  'ru-style': ruStyle,
 };
 
 // each loader is memoized and retries after a failed download
 const assetLoaders: { [Name in AssetName]: () => Promise<Assets[Name]> } = {
   stress: loadStressDictionary,
   aspect: loadAspectDictionary,
+  lexicon: loadLexicon,
 };
 
 async function loadAssets(names: readonly AssetName[]): Promise<Partial<Assets>> {

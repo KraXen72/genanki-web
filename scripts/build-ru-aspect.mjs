@@ -1,4 +1,7 @@
-/** Builds aspect data; --stress also builds stress data in the same Wiktionary pass. */
+/**
+ * Builds aspect data. In the same Wiktionary pass, --stress also builds stress data, and
+ * --lexicon (which needs --stress) the ru-lexicon data.
+ */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { constants, zstdCompressSync } from 'node:zlib';
 import {
@@ -8,6 +11,8 @@ import {
 } from './ru-stress/wiktionary.mjs';
 import { downloadOpenRussianData, downloadOpenRussianForms } from './ru-stress/openrussian.mjs';
 import { writeStressDictionary } from './build-ru-stress.mjs';
+import { writeFrontCoded } from './lib/front-code.mjs';
+import { LexiconCollector, parseLexiconSupplement } from './ru-lexicon/entries.mjs';
 import {
   wiktionaryAspects,
   openRussianAspects,
@@ -38,21 +43,28 @@ const RARITY_SAMPLES = [
 
 const args = process.argv.slice(2);
 const withStress = args.includes('--stress');
-const localPaths = args.filter((arg) => arg !== '--stress');
-if (localPaths.length > 1 || localPaths.some((arg) => arg.startsWith('--'))) {
+const withLexicon = args.includes('--lexicon');
+const localPaths = args.filter((arg) => arg !== '--stress' && arg !== '--lexicon');
+if (
+  localPaths.length > 1 ||
+  localPaths.some((arg) => arg.startsWith('--')) ||
+  (withLexicon && !withStress)
+) {
   throw new Error(
-    'Usage: node scripts/build-ru-aspect.mjs [--stress] [raw-wiktextract-data.jsonl.gz]',
+    'Usage: node scripts/build-ru-aspect.mjs [--stress [--lexicon]] [raw-wiktextract-data.jsonl.gz]',
   );
 }
 const directory = 'src/validators/ru-aspect';
 const primary = [];
 const stressForms = new Set();
+const lexicon = new LexiconCollector();
 const wiktionaryUnknown = new Map();
 const openRussianUnknown = new Map();
 const [wiktionary, openRussian, supplementText] = await Promise.all([
   readWiktionaryEntries(localPaths[0], (entry) => {
     primary.push(...wiktionaryAspects(entry, wiktionaryUnknown));
     if (withStress) collectStressForms(entry, stressForms);
+    if (withLexicon) lexicon.visit(entry);
   }),
   downloadOpenRussianData({ includeVerbs: true, includeForms: withStress }),
   readFile(`${directory}/supplement.tsv`, 'utf8'),
@@ -119,4 +131,25 @@ if (withStress) {
     { forms: [...stressForms], ...wiktionary },
     await downloadOpenRussianForms(openRussian),
   );
+}
+if (withLexicon) {
+  const lexiconDirectory = 'src/validators/ru-lexicon';
+  const supplementRows = parseLexiconSupplement(
+    await readFile(`${lexiconDirectory}/supplement.tsv`, 'utf8'),
+  );
+  const lines = lexicon.lines(supplementRows);
+  const bytes = await writeFrontCoded(`${lexiconDirectory}/lexicon.txt.zst`, lines);
+  const lexiconProvenance = {
+    wiktionary: { url: WIKTIONARY_URL, lastModified: wiktionary.lastModified },
+    lines: lines.length,
+    ...lexicon.counts,
+    supplementRows: supplementRows.size,
+    bytes,
+  };
+  await writeFile(
+    'data/ru-lexicon.sources.json',
+    `${JSON.stringify(lexiconProvenance, null, 2)}\n`,
+  );
+  console.log(`Wrote ${lines.length} lexicon lines, ${bytes} bytes compressed.`);
+  console.log(`  ${JSON.stringify(lexicon.counts)}`);
 }

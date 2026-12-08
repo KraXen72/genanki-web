@@ -1,0 +1,8 @@
+# Manual lexicon corrections, applied after Wiktionary. Each row replaces the codes of its key;
+# a key with empty codes is removed. Format: key<TAB>codes, keys lowercase without stress marks.
+# Codes: N A V D P J R U C S (part of speech), m f n c p i (noun gender), I (imperative),
+# E<k> (write ё at base-36 position k). Rebuild with `pnpm ru-data:generate`.
+# Parts of speech that Wiktionary lists differently from the vocabulary kinds:
+типа	DP
+ладно	DJP
+любой	AR

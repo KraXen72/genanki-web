@@ -81,6 +81,6 @@ describe('preloadValidators', () => {
     preloadValidators(pack('russian-vocabulary'));
 
     const assets = requested.map((url) => url.split('/').at(-1));
-    expect(assets.sort()).toEqual(['aspects.tsv.zst', 'dictionary.txt.zst']);
+    expect(assets.sort()).toEqual(['aspects.tsv.zst', 'dictionary.txt.zst', 'lexicon.txt.zst']);
   });
 });

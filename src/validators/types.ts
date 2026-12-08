@@ -1,4 +1,5 @@
 import type { AspectDictionary } from './ru-aspect/dictionary';
+import type { Lexicon } from './ru-lexicon/lexicon';
 import type { StressDictionary } from './ru-stress/dictionary';
 import type { Report } from './report';
 
@@ -24,6 +25,7 @@ export interface ValidatorResult {
 export interface Assets {
   stress: StressDictionary;
   aspect: AspectDictionary;
+  lexicon: Lexicon;
 }
 export type AssetName = keyof Assets;
 

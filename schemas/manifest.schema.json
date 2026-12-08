@@ -170,7 +170,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "enum": ["ru-stress", "ru-aspect", "ru-text"]
+            "enum": ["ru-stress", "ru-aspect", "ru-lexicon", "ru-text", "ru-style"]
           },
           "fields": {
             "type": "array",

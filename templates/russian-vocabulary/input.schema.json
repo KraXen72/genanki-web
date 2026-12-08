@@ -3,9 +3,7 @@
   "properties": {
     "format_version": {
       "const": 1,
-      "examples": [
-        1
-      ]
+      "examples": [1]
     },
     "template": {
       "const": "russian-vocabulary"
@@ -24,17 +22,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200,
-            "examples": [
-              "ru:делать:general"
-            ]
+            "examples": ["ru:делать:general"]
           },
           "source": {
             "type": "string",
             "maxLength": 100,
             "pattern": "^(?!.*::)[^\\x00-\\x1f]*$",
-            "examples": [
-              "Lesson 1"
-            ]
+            "examples": ["Lesson 1"]
           },
           "kind": {
             "type": "string",
@@ -57,22 +51,14 @@
               "cito",
               "fráza"
             ],
-            "examples": [
-              "slov"
-            ]
+            "examples": ["slov"]
           },
           "aspect": {
             "type": "string",
             "maxLength": 4000,
             "pattern": "^(?![\\s\\S]*(?:—|<|>|\\{\\{|\\}\\}|\\[sound:))[\\s\\S]*$",
-            "enum": [
-              "impf",
-              "pf",
-              "both"
-            ],
-            "examples": [
-              "impf"
-            ],
+            "enum": ["impf", "pf", "both"],
+            "examples": ["impf"],
             "description": "Required for kind = slov; forbidden for other kinds."
           },
           "partner": {
@@ -80,36 +66,22 @@
             "minLength": 1,
             "maxLength": 4000,
             "pattern": "^(?![\\s\\S]*(?:—|<|>|\\{\\{|\\}\\}|\\[sound:))[\\s\\S]*$",
-            "examples": [
-              "сде́лать"
-            ],
+            "examples": ["сде́лать"],
             "description": "Stressed aspect partners, comma-separated. Verbs only."
           },
           "motion": {
             "type": "string",
             "maxLength": 4000,
             "pattern": "^(?![\\s\\S]*(?:—|<|>|\\{\\{|\\}\\}|\\[sound:))[\\s\\S]*$",
-            "enum": [
-              "unidir",
-              "multidir"
-            ],
+            "enum": ["unidir", "multidir"],
             "description": "Only for the 14 unprefixed paired verbs of motion. Omit for other verbs."
           },
           "usage": {
             "type": "string",
             "maxLength": 4000,
             "pattern": "^(?![\\s\\S]*(?:—|<|>|\\{\\{|\\}\\}|\\[sound:))[\\s\\S]*$",
-            "enum": [
-              "hovorové",
-              "slang",
-              "hrubšie",
-              "vulgárne",
-              "knižné",
-              "zastarané"
-            ],
-            "examples": [
-              "hovorové"
-            ],
+            "enum": ["hovorové", "slang", "hrubšie", "vulgárne", "knižné", "zastarané"],
+            "examples": ["hovorové"],
             "description": "Optional Slovak register label."
           },
           "word": {
@@ -117,9 +89,7 @@
             "minLength": 1,
             "maxLength": 4000,
             "pattern": "^(?![\\s\\S]*(?:—|<|>|\\{\\{|\\}\\}|\\[sound:))[\\s\\S]*$",
-            "examples": [
-              "де́лать"
-            ]
+            "examples": ["де́лать"]
           },
           "meanings": {
             "type": "array",
@@ -133,62 +103,40 @@
                   "minLength": 1,
                   "maxLength": 4000,
                   "pattern": "^(?![\\s\\S]*(?:—|<|>|\\{\\{|\\}\\}|\\[sound:))[\\s\\S]*$",
-                  "examples": [
-                    "robiť"
-                  ]
+                  "examples": ["robiť"]
                 },
                 "en": {
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 4000,
                   "pattern": "^(?![\\s\\S]*(?:—|<|>|\\{\\{|\\}\\}|\\[sound:))[\\s\\S]*$",
-                  "examples": [
-                    "to do, to make"
-                  ]
+                  "examples": ["to do, to make"]
                 },
                 "sentence": {
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 4000,
                   "pattern": "^(?![\\s\\S]*(?:—|<|>|\\{\\{|\\}\\}|\\[sound:))[\\s\\S]*$",
-                  "examples": [
-                    "Я де́лаю э́то сам."
-                  ]
+                  "examples": ["Я де́лаю э́то сам."]
                 },
                 "translation": {
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 4000,
                   "pattern": "^(?![\\s\\S]*(?:—|<|>|\\{\\{|\\}\\}|\\[sound:))[\\s\\S]*$",
-                  "examples": [
-                    "Robím to sám."
-                  ]
+                  "examples": ["Robím to sám."]
                 }
               },
-              "required": [
-                "sk",
-                "en",
-                "sentence",
-                "translation"
-              ],
+              "required": ["sk", "en", "sentence", "translation"],
               "additionalProperties": false
             }
           }
         },
-        "required": [
-          "id",
-          "kind",
-          "word",
-          "meanings"
-        ],
+        "required": ["id", "kind", "word", "meanings"],
         "additionalProperties": false,
         "dependencies": {
-          "partner": [
-            "aspect"
-          ],
-          "motion": [
-            "aspect"
-          ]
+          "partner": ["aspect"],
+          "motion": ["aspect"]
         },
         "examples": [
           {
@@ -211,12 +159,7 @@
       }
     }
   },
-  "required": [
-    "format_version",
-    "template",
-    "template_version",
-    "notes"
-  ],
+  "required": ["format_version", "template", "template_version", "notes"],
   "additionalProperties": false,
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Russian vocabulary"

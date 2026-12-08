@@ -37,7 +37,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: uv run --project tools/reader-data --extra test pytest -q tools/reader-data/tests
-      - run: uv run --project tools/anki-fixups --extra test pytest -q tools/anki-fixups/tests
+      - run: uv run --project tools/anki-fixups --python 3.13 --extra test --with-requirements tools/anki-fixups/requirements-desktop.txt pytest -q tools/anki-fixups/tests
       - name: Build for a repository subpath
         run: pnpm build
         env:

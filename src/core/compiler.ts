@@ -5,6 +5,7 @@ import type { ExportPayload } from './export.generated';
 import type { Pack } from './packs';
 import { runValidators } from '../validators';
 import { errorMessage } from './errors';
+import { normalizeNotes } from './normalize';
 import { getPath } from './paths';
 import {
   ajv,
@@ -271,6 +272,7 @@ export async function compileBatch(
 ): Promise<Compilation> {
   const document = parseBatch(input, unwrapFence);
   const pack = resolvePack(document, packs);
+  const normalization = normalizeNotes(document, pack);
 
   const { notes, duplicates, errors: noteErrors } = deduplicateNotes(document);
   rejectIfAny([
@@ -306,7 +308,11 @@ export async function compileBatch(
     filename: `${filenamePart(source, 'source')}__${filenamePart(pack.manifest.name, 'template')}.apkg`,
     cardCount: compiledNotes.length * pack.cards.length,
     duplicates,
-    warnings: [...duplicateContentWarnings(notes), ...notices],
+    warnings: [
+      ...(normalization ? [normalization] : []),
+      ...duplicateContentWarnings(notes),
+      ...notices,
+    ],
     reviewWarnings,
   };
 }

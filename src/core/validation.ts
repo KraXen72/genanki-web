@@ -10,10 +10,17 @@ export const LIMITS = {
 	packBytes: 2 * 1024 * 1024,
 	expandedBytes: 8 * 1024 * 1024,
 	fileBytes: 512 * 1024,
+	schemaBytes: 64 * 1024,
 	files: 64,
 	notes: envelopeSchema.properties.notes.maxItems,
 	fieldBytes: 32 * 1024,
 } as const;
+
+/** Formats a byte limit for messages, e.g. "4 MiB" or "32 KiB". */
+export function formatLimit(bytes: number): string {
+	const mebibytes = bytes / 1024 ** 2;
+	return Number.isInteger(mebibytes) ? `${mebibytes} MiB` : `${bytes / 1024} KiB`;
+}
 
 /** Shared strict validator; verbose errors retain rejected values for actionable diagnostics. */
 export const ajv = new Ajv({ allErrors: true, strict: true, ownProperties: true, verbose: true });

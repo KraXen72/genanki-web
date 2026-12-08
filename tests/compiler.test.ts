@@ -160,7 +160,7 @@ it("deduplicates identical IDs, blocks conflicts, and warns for distinct IDs wit
 	const basicDocument = schemaExample(basic) as any;
 	basicDocument.notes.push({ ...basicDocument.notes[0], id: "other" });
 	expect((await compile(basicDocument)).warnings).toEqual([
-		'ID "other" has the same content as another ID. Check whether these are separate entries.',
+		'IDs "study:photosynthesis" and "other" have the same content. Check whether these are separate entries.',
 	]);
 });
 
@@ -192,6 +192,32 @@ it("unwraps a single pasted TOML fence but requires plain TOML files", async () 
 	const fenced = `\`\`\`toml\n${stringify(example())}\n\`\`\``;
 	expect((await compileBatch(fenced, packs)).payload.notes).toHaveLength(1);
 	await expect(compileBatch(fenced, packs, false)).rejects.toThrow();
+});
+
+it("unwraps a fence pasted with Windows line breaks", async () => {
+	const fenced = `\`\`\`toml\r\n${stringify(example()).replaceAll("\n", "\r\n")}\r\n\`\`\``;
+	expect((await compileBatch(fenced, packs)).payload.notes).toHaveLength(1);
+});
+
+it.each([
+	["a zero-width space", "Lesson\u200b 1"],
+	["a double space", "Lesson  1"],
+	["a leading space", " Lesson 1"],
+])("treats a source with %s as the same source", async (_name, variant) => {
+	const document = example();
+	document.notes[0].source = "Lesson 1";
+	document.notes.push({ ...structuredClone(document.notes[0]), source: variant });
+
+	const result = await compile(document);
+
+	expect(result.duplicates).toBe(1);
+	expect(result.payload.deck.name.endsWith("::Lesson 1")).toBe(true);
+});
+
+it("rejects a deck separator after a line separator in the source", async () => {
+	const document = example();
+	document.notes[0].source = "Lesson\u2028::Extra";
+	await expect(compile(document)).rejects.toThrow("::");
 });
 
 it.each([

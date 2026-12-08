@@ -2,13 +2,13 @@ import type { Pack } from "./packs";
 
 /** Zero-width space, word joiner, byte order mark and soft hyphen. ZWJ/ZWNJ stay for emoji. */
 const INVISIBLE = /[\u200B\u2060\uFEFF\u00AD]/g;
-// the note GUID derives from the ID, and the compiler normalizes the source itself
-const SKIPPED_KEYS = new Set(["id", "source"]);
+// the note GUID derives from the ID
+const SKIPPED_KEYS = new Set(["id"]);
 
 /**
  * Makes identical-looking text identical: NFC, no invisible characters, no repeated ASCII spaces.
  *
- * Keyboard and ASCII text come through unchanged. Newlines and non-breaking spaces are kept.
+ * Text with single spaces and composed letters comes through unchanged. Newlines and non-breaking spaces are kept.
  */
 export function normalizeText(text: string): string {
 	const composed = text.normalize("NFC");

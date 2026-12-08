@@ -13,7 +13,7 @@ const sourceAlternatives = SOURCE_BANNED.map(escapeForPattern).join("|");
 /** Supported JSON Schema patterns, shared by pack validation and the authoring guide. */
 export const textPatterns = {
 	plainText: `^(?![\\s\\S]*(?:${plainTextAlternatives}))[\\s\\S]*$`,
-	source: `^(?!.*${sourceAlternatives})[^\\x00-\\x1f]*$`,
+	source: `^(?![\\s\\S]*(?:${sourceAlternatives}))[^\\x00-\\x1f]*$`,
 };
 
 /**

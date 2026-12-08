@@ -1,6 +1,7 @@
 import { stringify } from "smol-toml";
 import queuePrompt from "../../prompts/queue.md?raw";
 
+import { bannedTextByPattern } from "./banned-text";
 import type { Pack } from "./packs";
 import type { Schema } from "./schema";
 
@@ -49,7 +50,11 @@ function fieldDescription(schema: Schema, path: string, required: boolean): stri
 		if (schema[bound] !== undefined) details.push(`${bound}=${schema[bound]}`);
 	}
 	if (schema.description) details.push(schema.description);
-	if (schema.pattern) details.push(`pattern: ${schema.pattern}`);
+	if (schema.pattern) {
+		// checkSchema only admits the known patterns, so each one has its banned text
+		const banned = bannedTextByPattern.get(schema.pattern) ?? [];
+		details.push(`must not contain ${banned.map((text) => JSON.stringify(text)).join(", ")}`);
+	}
 	if (schema.dependencies) details.push(`paired fields: ${JSON.stringify(schema.dependencies)}`);
 
 	const suffix = details.length ? `; ${details.join("; ")}` : "";

@@ -7,7 +7,15 @@ import { runValidators } from "../validators";
 import { errorMessage } from "./errors";
 import { normalizeNotes } from "./normalize";
 import { getPath } from "./paths";
-import { ajv, byteLength, controlCharacterErrors, LIMITS, rejectIfAny, validationErrors } from "./validation";
+import {
+	ajv,
+	byteLength,
+	controlCharacterErrors,
+	formatLimit,
+	LIMITS,
+	rejectIfAny,
+	validationErrors,
+} from "./validation";
 
 const validateEnvelope = ajv.compile(envelopeSchema);
 const htmlEntities: Record<string, string> = {
@@ -71,7 +79,7 @@ function compileField(note: InputNote, field: FieldMapping): string {
 		content = content.replace(/\r\n|\r|\n/g, "<br>");
 	}
 	if (byteLength(content) > LIMITS.fieldBytes) {
-		throw new Error(`Compiled field ${field.name} exceeds 32 KiB.`);
+		throw new Error(`Compiled field ${field.name} exceeds ${formatLimit(LIMITS.fieldBytes)}.`);
 	}
 
 	return content;
@@ -116,25 +124,26 @@ function deduplicateNotes(document: InputNote) {
 }
 
 function duplicateContentWarnings(notes: InputNote[]): string[] {
-	const seenContent = new Set<string>();
+	const firstIdByContent = new Map<string, unknown>();
 	const warnings: string[] = [];
 
 	for (const note of notes) {
 		const { id, source: _source, ...content } = note;
 		const signature = canonicalContent(content);
-		if (seenContent.has(signature)) {
-			warnings.push(`ID "${id}" has the same content as another ID. Check whether these are separate entries.`);
+		const firstId = firstIdByContent.get(signature);
+		if (firstId === undefined) {
+			firstIdByContent.set(signature, id);
+			continue;
 		}
-		seenContent.add(signature);
+		warnings.push(`IDs "${firstId}" and "${id}" have the same content. Check whether these are separate entries.`);
 	}
 
 	return warnings;
 }
 
 function resolveSource(notes: InputNote[]): string {
-	const sources = notes.map((note) => {
-		return typeof note.source === "string" ? note.source.normalize("NFC").trim() : "";
-	});
+	// normalizeNotes has already composed and trimmed every source
+	const sources = notes.map((note) => (typeof note.source === "string" ? note.source : ""));
 	const allShareSource = sources[0] && sources.every((source) => source === sources[0]);
 
 	return allShareSource ? sources[0] : "Mix";
@@ -171,12 +180,12 @@ export async function deckId(path: string): Promise<number> {
 
 function parseBatch(input: string, unwrapFence: boolean) {
 	if (byteLength(input) > LIMITS.inputBytes) {
-		throw new Error("TOML input exceeds 4 MiB.");
+		throw new Error(`TOML input exceeds ${formatLimit(LIMITS.inputBytes)}.`);
 	}
 
 	let text = input.trim();
 	if (unwrapFence) {
-		const fenced = text.match(/^```(?:toml)?\s*\n([\s\S]*?)\n```$/i);
+		const fenced = text.match(/^```(?:toml)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/i);
 		if (fenced) text = fenced[1];
 	}
 

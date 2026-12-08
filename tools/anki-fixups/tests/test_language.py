@@ -79,7 +79,7 @@ def test_key_preserves_yo_when_removing_acute_and_grave():
     assert result == "ёжиться и е"
 
 
-@pytest.mark.parametrize("word, expected", [("ходить", ("multidir", "идти́")), ("идти́", ("unidir", "ходи́ть")), ("прийти́", ("", "")), ("идти́ домой", ("", ""))])
+@pytest.mark.parametrize("word, expected", [("ходить", "multidir"), ("идти́", "unidir"), ("прийти́", ""), ("идти́ домой", "")])
 def test_motion_is_assigned_when_word_is_an_unprefixed_motion_verb(word, expected):
     result = motion_for(word)
 
@@ -92,8 +92,8 @@ def test_motion_pairs_are_bidirectional_when_stress_is_removed(pair):
 
     forward, backward = motion_for(aspect_key(unidir)), motion_for(aspect_key(multidir))
 
-    assert forward == ("unidir", multidir)
-    assert backward == ("multidir", unidir)
+    assert forward == "unidir"
+    assert backward == "multidir"
 
 
 @pytest.mark.parametrize("content", ["wrong\n", "key\tstressed\taspect\tpartners\tsources\nделать\tде́лать\tbad\t\twikt\n", "key\tstressed\taspect\tpartners\tsources\nсделать\tсде́лать\tpf\t\twikt\nделать\tде́лать\timpf\t\twikt\n"])
@@ -113,7 +113,6 @@ def test_lookup_returns_only_usual_partners_when_rare_partners_are_marked(tmp_pa
     result = dictionary.lookup("по́мнить")
 
     assert result.partners == ("вспо́мнить",)
-    assert dictionary.entries["помнить"][0].rare_partners == ("упо́мнить",)
 
 
 @pytest.mark.parametrize("word, aspect, labels", [

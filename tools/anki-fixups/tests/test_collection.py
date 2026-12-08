@@ -285,3 +285,43 @@ def test_cli_refuses_version_mismatch_before_opening_source_when_version_differs
     assert result == 1
     assert not nonexistent.exists()
     assert "differs from library" in (report / "errors.csv").read_text()
+
+
+def test_migration_accepts_any_configured_source_type_when_its_name_is_not_a_known_legacy_name(collection, template, dictionary, tmp_path):
+    fields = [name for name in template.fields if name not in {"Kind", "Aspect", "Motion", "Partner", "Usage"}]
+    fields.insert(1, "Category")
+    renamed = add_model(collection, "My Russian words", fields,
+                        [(template.cards[0], "{{Word}}"), (template.cards[1], "{{SlovakMeaning1}}")])
+    note = add_note(collection, renamed, {"ID": "id", "Word": "делать", "Category": "sloveso; nedokonavý vid", "SlovakMeaning1": "robiť"})
+    config, _ = configure(collection, tmp_path, renamed)
+
+    apply_plan(collection, plan_migration(collection, config, dictionary, template, no_notetype_change=True))
+
+    assert collection.get_note(note.id)["Category"] == "sloveso; impf."
+
+
+def test_migration_refuses_unconfigured_legacy_type_when_it_has_notes(collection, source, template, dictionary, tmp_path):
+    other = add_model(collection, "Russian vocabulary v2", ["Word", "ID", "Category"], [("Card 1", "{{Word}}")])
+    add_note(collection, other, {"Word": "делать", "ID": "x", "Category": "sloveso"})
+    config, _ = configure(collection, tmp_path, source)
+
+    with pytest.raises(FixupError, match="Configure every legacy"):
+        plan_migration(collection, config, dictionary, template, no_notetype_change=True)
+
+
+def test_cli_names_missing_config_sections_and_clears_old_errors(collection, source, tmp_path):
+    add_note(collection, source, {"Word": "делать", "ID": "id", "Category": "sloveso", "SlovakMeaning1": "robiť"})
+    path = Path(collection.path)
+    collection.close()
+    report = tmp_path / "report"
+    empty = tmp_path / "empty.toml"
+    empty.write_text("")
+
+    failed = run_cli(path, report, "core5000", "--config", empty)
+    assert failed.returncode == 1
+    assert "needs [inspection] report" in failed.stderr
+    assert (report / "errors.csv").exists()
+
+    inspected = run_cli(path, report, "inspect")
+    assert inspected.returncode == 0, inspected.stderr
+    assert not (report / "errors.csv").exists()

@@ -28,7 +28,7 @@ def model_shape(model: dict) -> dict:
         "templates": [
             {"name": template["name"], "qfmt": template["qfmt"]}
             for template in model["tmpls"]
-        ],
+        ],  # fmt: off
     }
 
 
@@ -45,7 +45,11 @@ class Template:
         """Read model identity, field order, card order, and labels from the pack."""
         with path.open("rb") as handle:
             pack = tomllib.load(handle)
-        labels = {field["name"]: field["labels"] for field in pack["fields"] if "labels" in field}
+        labels = {
+            field["name"]: field["labels"]
+            for field in pack["fields"]
+            if "labels" in field
+        }  # fmt: off
         return cls(
             pack["model"]["id"], pack["model"]["name"],
             tuple(field["name"] for field in pack["fields"]),
@@ -69,7 +73,10 @@ class Configuration:
     def __init__(self, path: Path, collection_path: Path):
         with path.open("rb") as handle:
             self.data = tomllib.load(handle)
-        inspection_path = path.parent / self.data["inspection"]["report"]
+        report = self.data.get("inspection", {}).get("report")
+        if not isinstance(report, str):
+            raise FixupError(f"{path} needs [inspection] report, the path to inspect.json.")
+        inspection_path = path.parent / report
         self.inspection = json.loads(inspection_path.read_text(encoding="utf-8"))
         if Path(self.inspection["collection"]).resolve() != collection_path.resolve():
             raise FixupError("This inspection belongs to another collection. Run inspect again.")
@@ -77,11 +84,11 @@ class Configuration:
         self.aliases = {
             normalized(key): normalized(value)
             for key, value in self.data.get("category_aliases", {}).items()
-        }
+        }  # fmt: off
         self.category_values = {
             normalized(key): value
             for key, value in self.data.get("category_values", {}).items()
-        }
+        }  # fmt: off
         reviews = []
         if filename := self.data.get("reviewed_notes_file"):
             with (path.parent / filename).open("rb") as handle:
@@ -113,12 +120,18 @@ class Configuration:
         return model
 
     def core(self, collection) -> tuple[dict, dict]:
-        mapping = self.data["core5000"]
+        mapping = self.data.get("core5000")
+        if mapping is None:
+            raise FixupError("config.toml needs a [core5000] section for the Core 5000 note type.")
         model = self.model(collection, mapping)
         fields = {field["name"] for field in model["flds"]}
         if not {mapping["word"], mapping["gloss"]} <= fields:
             raise FixupError("Configured Core 5000 headword/gloss fields are missing.")
-        cards = [card for card in model["tmpls"] if card["name"] == mapping["reverse_template"]]
+        cards = [
+            card
+            for card in model["tmpls"]
+            if card["name"] == mapping["reverse_template"]
+        ]  # fmt: off
         if len(cards) != 1 or mapping["gloss"] not in front_fields(cards[0]):
             raise FixupError("The gloss field must appear on the front of the configured English → Russian card.")
         if any("Tags" not in front_fields(card) for card in model["tmpls"]):
@@ -130,21 +143,16 @@ class Configuration:
         configured = [mapping["model_id"] for mapping in mappings]
         if len(set(configured)) != len(configured):
             raise FixupError("Each source note type must be configured once.")
-        supported_names = {"Russian vocabulary", "Russian vocabulary v1", "Russian vocabulary v2", "Russian vocabulary v3"}
-        # Earlier exports used these names and IDs in the inspected collection.
-        supported_ids = {
-            1730000000001, 1455129969, 1759797711, 1759797712, 1759797713,
-            6887797364293765650,
-        }
-        legacy = {
-            model["id"] for model in collection.models.all()
-            if (model["name"] in supported_names or model["id"] in supported_ids)
-            and model["id"] != template.model_id
-        }
-        populated = {
-            model_id for model_id in legacy if collection.find_notes(f"mid:{model_id}")
-        }
-        if not populated <= set(configured) or not set(configured) <= legacy:
+        if template.model_id in configured:
+            raise FixupError("The target v4 note type cannot also be a source.")
+        # earlier genanki exports used these names; a populated one must be configured
+        legacy_names = {"Russian vocabulary", "Russian vocabulary v1", "Russian vocabulary v2", "Russian vocabulary v3"}
+        populated = set()
+        for model in collection.models.all():
+            named_legacy = model["name"] in legacy_names and model["id"] != template.model_id
+            if named_legacy and collection.find_notes(f"mid:{model['id']}"):
+                populated.add(model["id"])
+        if not populated <= set(configured):
             raise FixupError(f"Configure every legacy Russian vocabulary type. Found {sorted(populated)}, configured {configured}.")
         sources = []
         for mapping in mappings:

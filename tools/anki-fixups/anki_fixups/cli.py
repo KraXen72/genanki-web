@@ -17,7 +17,7 @@ FULL_SYNC = """This note-type migration requires a one-way FULL UPLOAD from desk
 1. Before running: sync AnkiDroid, then desktop, so desktop has every review.
 2. After running: open Anki, Tools → Check Database, sync, choose Upload to AnkiWeb.
 3. On AnkiDroid: sync and choose Download.
-Reviews made on the phone between steps 1 and 3 will be lost. Keep it closed.
+Reviews made on the phone between steps 1 and 3 will be lost. Don't review on the phone until step 3.
 """
 
 
@@ -57,6 +57,8 @@ def main(argv=None) -> int:
     columns = {"inspect": ["note_type", "model_id", "status", "value"], "core5000": CORE_COLUMNS, "migrate-genanki": MIGRATE_COLUMNS}[args.command]
     report = directory / filename
     write_csv(report, columns, [])
+    # a fixed --report-dir can hold errors from an earlier run
+    (directory / "errors.csv").unlink(missing_ok=True)
     try:
         require_version(args.anki_version)
         original = args.collection.expanduser().resolve(strict=True)

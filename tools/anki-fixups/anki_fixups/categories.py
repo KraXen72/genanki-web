@@ -35,7 +35,7 @@ class Category:
 
 def parse_category(value: str, aliases: dict[str, str] | None = None,
                    category_values: dict[str, str] | None = None) -> Category:
-    """Keep unrecognized tokens as Usage, preserving their original case.
+    """Parse a legacy Category into Kind, Aspect and Usage; unrecognized tokens become Usage with their original case.
 
     Configured full-Category mappings handle English values with commas inside
     parentheses. Some older exports use middle dots as token separators.

@@ -8,7 +8,7 @@ from html import unescape
 from pathlib import Path
 
 
-# Stressed spellings supply the partner labels even when the TSV omits a pair.
+# Unprefixed motion verbs: unidirectional, then multidirectional.
 MOTION_PAIRS = (
     ("идти́", "ходи́ть"),
     ("е́хать", "е́здить"),
@@ -45,13 +45,13 @@ def aspect_key(value: str) -> str:
 
 MOTION = {}
 for unidir, multidir in MOTION_PAIRS:
-    MOTION[aspect_key(unidir)] = ("unidir", multidir)
-    MOTION[aspect_key(multidir)] = ("multidir", unidir)
+    MOTION[aspect_key(unidir)] = "unidir"
+    MOTION[aspect_key(multidir)] = "multidir"
 
 
-def motion_for(word: str) -> tuple[str, str]:
-    """Return direction and stressed counterpart for an unprefixed motion verb."""
-    return MOTION.get(aspect_key(word), ("", ""))
+def motion_for(word: str) -> str:
+    """Return "unidir" or "multidir" for an unprefixed motion verb, otherwise an empty string."""
+    return MOTION.get(aspect_key(word), "")
 
 
 # Marks a rare partner in the dictionary's partners column.
@@ -63,9 +63,7 @@ class Entry:
     stressed: str
     aspect: str
     partners: tuple[str, ...]
-    """Usual partners, the most common first."""
-    rare_partners: tuple[str, ...] = ()
-    """Partners marked with `~` in the TSV: they exist, but learners rarely need them."""
+    """Usual partners, the most common first; partners marked rare with `~` are left out."""
 
 
 @dataclass(frozen=True)
@@ -96,10 +94,13 @@ class AspectDictionary:
                     or sources not in {"wikt", "or", "wikt,or"}
                 ):
                     raise ValueError(f"Invalid aspect dictionary row {number}")
-                listed = [part.strip() for part in partners.split(",") if part.strip()]
-                common = tuple(part for part in listed if not part.startswith(RARE))
-                rare = tuple(part.removeprefix(RARE) for part in listed if part.startswith(RARE))
-                self.entries.setdefault(key, []).append(Entry(stressed, aspect, common, rare))
+                listed = [part.strip() for part in partners.split(",")]
+                usual = tuple(
+                    part
+                    for part in listed
+                    if part and not part.startswith(RARE)
+                )  # fmt: off
+                self.entries.setdefault(key, []).append(Entry(stressed, aspect, usual))
                 previous = key
 
     def lookup(self, word: str) -> Lookup:
@@ -109,12 +110,19 @@ class AspectDictionary:
             return Lookup("not-found")
         headword = tokens[0]
         entries = self.entries.get(aspect_key(headword), [])
-        exact = [entry for entry in entries if entry.stressed == headword]
+        exact = [
+            entry
+            for entry in entries
+            if entry.stressed == headword
+        ]  # fmt: off
         matched = exact or entries
         if not matched:
             return Lookup("not-found")
         aspects = {entry.aspect for entry in matched}
         if len(aspects) != 1:
             return Lookup("ambiguous")
-        partners = tuple(dict.fromkeys(partner for entry in matched for partner in entry.partners))
+        partners = []
+        for entry in matched:
+            partners.extend(entry.partners)
+        partners = tuple(dict.fromkeys(partners))
         return Lookup("found", matched[0].aspect, partners, matched[0].stressed)

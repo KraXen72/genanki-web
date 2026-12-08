@@ -51,7 +51,11 @@ def inspect_collection(collection, original: Path, directory: Path) -> list[dict
             "|---|---|---|",
         ])
         for index, field in enumerate(fields):
-            fronts = [card["name"] for card in model["tmpls"] if field in front_fields(card)]
+            fronts = [
+                card["name"]
+                for card in model["tmpls"]
+                if field in front_fields(card)
+            ]  # fmt: off
             lines.append(f"| {index} | {markdown(field)} | {markdown(', '.join(fronts))} |")
         lines.extend(["", "Card templates: " + ", ".join(markdown(card["name"]) for card in model["tmpls"]), ""])
         if categories:
@@ -67,7 +71,11 @@ def inspect_collection(collection, original: Path, directory: Path) -> list[dict
                 lines.extend(f"| {markdown(name)} | {markdown(plain_text(note[name]))} |" for name in fields)
                 lines.append("")
 
-    verbs = [note for notes in by_model.values() for note in notes if has_tag(note, CORE_TAG)]
+    verbs = []
+    for notes in by_model.values():
+        for note in notes:
+            if has_tag(note, CORE_TAG):
+                verbs.append(note)
     existing = sum(any(ASPECT_LIKE.search(plain_text(value)) for value in note.fields) for note in verbs)
     lines.extend(["## Core 5000", "", f"Tagged verbs: {len(verbs)}; aspect-like text in any field: {existing}.", "",
                   "| Tag | Count |", "|---|---|"])

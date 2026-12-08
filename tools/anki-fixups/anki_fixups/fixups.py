@@ -21,11 +21,12 @@ def core_badges(word: str, tags: list[str], lookup) -> tuple[str, list[str]]:
     if lookup.status != "found":
         return lookup.status, list(tags)
     updated = [
-        tag for tag in tags
+        tag
+        for tag in tags
         if not tag.casefold().startswith(BADGE_PREFIXES)
-    ]
+    ]  # fmt: off
     updated.append(BADGE_PREFIXES[0] + ASPECT_BADGES[lookup.aspect])
-    motion, _ = motion_for(word)
+    motion = motion_for(word)
     if motion:
         updated.append(BADGE_PREFIXES[1] + motion + ".")
     unchanged = {tag.casefold() for tag in updated} == {tag.casefold() for tag in tags}
@@ -93,11 +94,16 @@ def field_mapping(model: dict, mapping: dict, template: Template) -> list[int]:
     for name in template.fields:
         source = aliases.get(name, name)
         indices.append(old_fields.index(source) if source in old_fields else -1)
-    mapped = {old_fields[index] for index in indices if index >= 0}
+    mapped_indices = [
+        index
+        for index in indices
+        if index >= 0
+    ]  # fmt: off
+    mapped = {old_fields[index] for index in mapped_indices}
     unmapped = set(old_fields) - mapped - {mapping["category"]}
     if unmapped:
         raise FixupError(f"Map source fields in [genanki.fields] in config.toml before migrating {model['name']}: {sorted(unmapped)}")
-    if len([index for index in indices if index >= 0]) != len({index for index in indices if index >= 0}):
+    if len(mapped_indices) != len(set(mapped_indices)):
         raise FixupError(f"A source field maps to several v4 fields in {model['name']}.")
     return indices
 
@@ -173,12 +179,16 @@ def plan_migration(collection, config: Configuration, dictionary: AspectDictiona
                 aspect, row["status"] = resolve_aspect(category.aspect, lookup, prefer)
                 if lookup.status == "found" and 1 <= len(lookup.partners) <= 2:
                     partner = ", ".join(lookup.partners)
-                motion, _ = motion_for(word)
+                motion = motion_for(word)
             values = {
                 name: note.fields[index] if index >= 0 else ""
                 for name, index in zip(template.fields, indices)
-            }
-            usage = "; ".join(value for value in (values["Usage"], category.usage) if value)
+            }  # fmt: off
+            usage = "; ".join(
+                value
+                for value in (values["Usage"], category.usage)
+                if value
+            )  # fmt: off
             # Preserve any existing grammar field that would otherwise be discarded.
             for name in ("Kind", "Aspect", "Partner", "Motion"):
                 if values[name]:
@@ -210,7 +220,11 @@ def apply_plan(collection, plan: Plan):
     with undo_operation(collection, "One-time Russian vocabulary fixups") as undo_target:
         if plan.target_id is not None:
             for source_id, indices in plan.mappings.items():
-                note_ids = [mutation.note_id for mutation in plan.mutations if mutation.model_id == source_id]
+                note_ids = [
+                    mutation.note_id
+                    for mutation in plan.mutations
+                    if mutation.model_id == source_id
+                ]  # fmt: off
                 if not note_ids:
                     continue
                 request = collection.models.change_notetype_info(

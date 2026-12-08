@@ -58,7 +58,7 @@ The example configuration covers six legacy vocabulary types inspected on 2026-1
 
 `[category_aliases]` maps individual tokens. `[category_values]` maps entire Category values, including English values with commas inside parentheses. Unrecognized tokens become `Usage` text with their original case. Existing tags stay attached.
 
-The committed fixtures contain 97 model/Category combinations from that inspection. The parser leaves incomplete or conflicting Categories as `unparsed` or `needs-review`. `reviewed_notes_file` selects `reviewed-notes.toml`, which records explicit resolutions for the twelve affected notes. Each entry matches the source model, ID, original Word, and original Category. Migration aborts if a reviewed note has changed.
+The committed fixtures contain the model/Category combinations from that inspection. The parser leaves incomplete or conflicting Categories as `unparsed` or `needs-review`. `reviewed_notes_file` selects `reviewed-notes.toml`, which records explicit resolutions for notes the parser cannot classify, plus verbs missing an aspect. Each entry matches the source model, ID, original Word, and original Category. Migration aborts if a reviewed note has changed.
 
 The report keeps `old_category`, adds `reviewed_category`, and shows the resulting Kind and Usage. Reviews supply missing noun genders, retain plural headwords, and record secondary grammatical uses in Usage. Meanings, examples, Word, and ID stay unchanged.
 

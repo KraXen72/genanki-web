@@ -31,7 +31,7 @@ def label_slugs(manifest: dict) -> dict[str, dict[str, str]]:
         field["name"]: {label: slug for slug, label in field["labels"].items()}
         for field in manifest["fields"]
         if field["format"] == "label"
-    }
+    }  # fmt: off
 
 
 def to_input(values: dict[str, str], source: str, slugs: dict[str, dict[str, str]]) -> dict:
@@ -51,7 +51,11 @@ def to_input(values: dict[str, str], source: str, slugs: dict[str, dict[str, str
             "sentence": values[f"Sentence{number}"],
             "translation": values[f"Translation{number}"],
         }
-        meaning = {key: value for key, value in meaning.items() if value}
+        meaning = {
+            key: value
+            for key, value in meaning.items()
+            if value
+        }  # fmt: off
         if meaning:
             meanings.append(meaning)
     note["meanings"] = meanings
@@ -67,15 +71,17 @@ def main() -> None:
 
     connection = sqlite3.connect(f"file:{collection}?mode=ro", uri=True)
     decks = dict(connection.execute("SELECT id, name FROM decks"))
+    # a card in a filtered deck (custom study) keeps its home deck in odid
     rows = connection.execute(
-        "SELECT n.flds, (SELECT did FROM cards WHERE nid = n.id LIMIT 1) FROM notes n "
-        "WHERE n.mid = ? ORDER BY n.id",
+        "SELECT n.flds, (SELECT CASE WHEN odid THEN odid ELSE did END FROM cards"
+        " WHERE nid = n.id ORDER BY ord LIMIT 1) FROM notes n WHERE n.mid = ? ORDER BY n.id",
         (manifest["model"]["id"],),
     )
 
     notes = []
     for fields, deck_id in rows:
-        deck = decks[deck_id]
+        # a note without cards belongs to no deck
+        deck = decks.get(deck_id, "")
         if not deck.startswith(DECK):
             continue
         values = dict(zip(field_names, (plain(value) for value in fields.split("\x1f"))))

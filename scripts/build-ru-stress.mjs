@@ -12,19 +12,17 @@
  * A spelling can have several accepted stresses, such as "за́мок" and "замо́к", so the rule
  * compares whole spellings, not single forms.
  *
- * The text has one sorted stressed word form per line. Each line starts with one base-36
- * character: how many leading characters it shares with the previous form. The script writes it
- * compressed with zstd, which the app decompresses after downloading it.
+ * The text has one sorted stressed word form per line, front-coded by `scripts/lib/front-code.mjs`
+ * and compressed with zstd, which the app decompresses after downloading it.
  */
-import { readFile, writeFile } from 'node:fs/promises';
-import { constants, zstdCompressSync } from 'node:zlib';
+import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { writeFrontCoded } from './lib/front-code.mjs';
 import { downloadOpenRussianForms, splitApostropheForms } from './ru-stress/openrussian.mjs';
 import { readWiktionaryForms, WIKTIONARY_URL } from './ru-stress/wiktionary.mjs';
 
 const DIRECTORY = 'src/validators/ru-stress';
 const STRESS_MARK = '\u0301';
-const MAX_SHARED_LENGTH = 35;
 
 /** Keeps forms with exactly one stress mark; ё is left out because it already shows the stress. */
 function isUsableForm(form) {
@@ -52,25 +50,11 @@ function fillMissingSpellings(primary, secondary) {
   return [...primary, ...missing];
 }
 
-function frontCode(forms) {
-  let previous = '';
-
-  return forms.map((form) => {
-    let sharedLength = 0;
-    while (
-      sharedLength < MAX_SHARED_LENGTH &&
-      sharedLength < previous.length &&
-      previous[sharedLength] === form[sharedLength]
-    ) {
-      sharedLength++;
-    }
-    previous = form;
-
-    return sharedLength.toString(36) + form.slice(sharedLength);
-  });
-}
-
-/** Writes stress data from collected sources, allowing aspect and stress to share one dump pass. */
+/**
+ * Writes stress data from collected sources, allowing aspect and stress to share one dump pass.
+ *
+ * @returns the stressed forms, for builds that need to know which spellings exist
+ */
 export async function writeStressDictionary(wiktionary, openRussian) {
   const supplementText = await readFile(`${DIRECTORY}/supplement.txt`, 'utf8');
   const wiktionaryForms = wiktionary.forms.filter(isUsableForm);
@@ -78,19 +62,16 @@ export async function writeStressDictionary(wiktionary, openRussian) {
   const supplementForms = fromApostrophes(parseSupplement(supplementText)).filter(isUsableForm);
 
   const combined = [...fillMissingSpellings(wiktionaryForms, openRussianForms), ...supplementForms];
-  const forms = [...new Set(combined)].sort();
-  const text = `${frontCode(forms).join('\n')}\n`;
-  const compressed = zstdCompressSync(Buffer.from(text), {
-    params: { [constants.ZSTD_c_compressionLevel]: 19, [constants.ZSTD_c_checksumFlag]: 1 },
-  });
-  await writeFile(`${DIRECTORY}/dictionary.txt.zst`, compressed);
+  const forms = [...new Set(combined)];
+  const bytes = await writeFrontCoded(`${DIRECTORY}/dictionary.txt.zst`, forms);
 
-  console.log(`Wrote ${forms.length} stress forms, ${compressed.length} bytes compressed.`);
+  console.log(`Wrote ${forms.length} stress forms, ${bytes} bytes compressed.`);
   console.log(`Wiktionary: ${wiktionaryForms.length} forms from ${WIKTIONARY_URL}`);
   console.log(`  version (Last-Modified): ${wiktionary.lastModified}`);
   console.log(
     `OpenRussian: ${openRussianForms.length} forms, newest word ${openRussian.newestWord}`,
   );
+  return forms;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

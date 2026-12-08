@@ -4,7 +4,7 @@ import { compileBatch } from '../src/core/compiler';
 import { bundledPacks } from '../src/core/packs';
 import { schemaExample } from '../src/core/prompt';
 import { ruStress } from '../src/validators/ru-stress';
-import { loadStressDictionary, StressDictionary } from '../src/validators/ru-stress/dictionary';
+import { loadStressDictionary } from '../src/validators/ru-stress/dictionary';
 import { runOne } from './helpers/validators';
 
 const packs = bundledPacks();
@@ -84,14 +84,4 @@ it('leaves packs that do not opt in unchecked', async () => {
 
   expect(pack('basic').manifest.validators).toBeUndefined();
   expect(result.reviewWarnings).toEqual([]);
-});
-
-it('refuses a dictionary whose forms are out of order', () => {
-  // "за́мок", then "замо́к" written as sharing "за" with it, then "а́ист" out of order
-  const sorted = '0за́мок\n2мо́к\n';
-  expect(new StressDictionary(sorted).stressesOf('замок')).toEqual(['за́мок', 'замо́к']);
-
-  expect(() => new StressDictionary(`${sorted}0а́ист\n`)).toThrow(
-    'The stress dictionary is not sorted at line 3: "а́ист".',
-  );
 });

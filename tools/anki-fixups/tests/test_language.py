@@ -105,6 +105,17 @@ def test_lookup_rejects_dictionary_when_content_is_corrupt(tmp_path, content):
         AspectDictionary(path)
 
 
+def test_lookup_returns_only_usual_partners_when_rare_partners_are_marked(tmp_path):
+    path = tmp_path / "aspect.tsv"
+    path.write_text("key\tstressed\taspect\tpartners\tsources\nпомнить\tпо́мнить\timpf\t~упо́мнить,вспо́мнить\twikt\n")
+
+    dictionary = AspectDictionary(path)
+    result = dictionary.lookup("по́мнить")
+
+    assert result.partners == ("вспо́мнить",)
+    assert dictionary.entries["помнить"][0].rare_partners == ("упо́мнить",)
+
+
 @pytest.mark.parametrize("word, aspect, labels", [
     ("делать", "impf", ["aspect::impf."]),
     ("сделать", "pf", ["aspect::pf."]),

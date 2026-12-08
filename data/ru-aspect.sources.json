@@ -1,7 +1,7 @@
 {
   "wiktionary": {
     "url": "https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz",
-    "lastModified": "Fri, 30 Oct 2026 20:48:24 GMT",
+    "lastModified": "2026-10-30T20:48:24.000Z (local file)",
     "entries": 196831,
     "unknownAspects": {
       "(missing)": 2034
@@ -15,6 +15,9 @@
       "(missing)": 28
     }
   },
-  "entries": 200986,
+  "entries": 200976,
+  "webEntries": 17826,
+  "webBytes": 152618,
+  "rarePartners": 1098,
   "conflicts": 104
 }

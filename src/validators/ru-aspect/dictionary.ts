@@ -5,12 +5,18 @@ export const ASPECTS = ['impf', 'pf', 'both'] as const;
 export type Aspect = (typeof ASPECTS)[number];
 export const ASPECT_HEADER = 'key\tstressed\taspect\tpartners\tsources';
 
+/** Marks a rare partner in the partners column, as in `~упо́мнить`. */
+const RARE = '~';
+
 /** One dictionary headword; homographs can share a key and differ in stress and aspect. */
 export interface AspectEntry {
   key: string;
   stressed: string;
   aspect: Aspect;
+  /** Usual partners, the most common first. */
   partners: string[];
+  /** Partners that exist but that learners rarely need. */
+  rarePartners: string[];
   sources: string;
 }
 
@@ -40,11 +46,15 @@ export class AspectDictionary {
       ) {
         throw new Error(`Invalid Russian aspect dictionary row: ${line}`);
       }
+      const listed = partners ? partners.split(',').map((partner) => partner.trim()) : [];
       const entry: AspectEntry = {
         key,
         stressed,
         aspect: aspect as Aspect,
-        partners: partners ? partners.split(',').map((partner) => partner.trim()) : [],
+        partners: listed.filter((partner) => !partner.startsWith(RARE)),
+        rarePartners: listed
+          .filter((partner) => partner.startsWith(RARE))
+          .map((partner) => partner.slice(RARE.length)),
         sources,
       };
       const entries = this.entries.get(key);

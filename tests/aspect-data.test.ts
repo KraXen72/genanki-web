@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,10 +11,16 @@ import {
   parseSupplement,
   serializeAspects,
   HEADER,
+  markRarePartners,
+  openRussianUsage,
+  RARE,
+  REVIEW_HEADER,
+  serializeReviewRows,
 } from '../scripts/ru-aspect/entries.mjs';
 import { readWiktionaryEntries, collectStressForms } from '../scripts/ru-stress/wiktionary.mjs';
 import { parseTable } from '../scripts/ru-stress/openrussian.mjs';
 import { AspectDictionary, type AspectEntry } from '../src/validators/ru-aspect/dictionary';
+import { INFINITIVE } from '../src/validators/text';
 
 it('extracts template aspect suffixes and partners when reading a Wiktionary verb', () => {
   const entry = {
@@ -40,7 +46,7 @@ it('extracts template aspect suffixes and partners when reading a Wiktionary ver
       key: 'делать',
       stressed: 'де́лать',
       aspect: 'impf',
-      partners: ['поде́лать', 'сде́лать'],
+      partners: ['сде́лать', 'поде́лать'],
       sources: 'wikt',
     },
   ]);
@@ -169,6 +175,7 @@ it('keeps Wiktionary per stressed headword and reports conflicts while preservin
         stressed: 'засыпа́ть',
         aspect: 'impf',
         partners: ['засну́ть'],
+        rarePartners: [],
         sources: 'wikt,or',
       },
       {
@@ -176,6 +183,7 @@ it('keeps Wiktionary per stressed headword and reports conflicts while preservin
         stressed: 'засы́пать',
         aspect: 'pf',
         partners: ['засыпа́ть'],
+        rarePartners: [],
         sources: 'or',
       },
     ]),
@@ -198,14 +206,17 @@ it('overrides source facts when a supplement names the same stressed headword', 
   ]);
 });
 
-it('ships identical compressed and Python-facing data with real stress-resolved homographs', async () => {
+it('ships the infinitive rows of the Python-facing data as the web asset', async () => {
   const plain = await readFile('data/ru-aspect.tsv', 'utf8');
   const compressed = await readFile('src/validators/ru-aspect/aspects.tsv.zst');
 
   const decoded = new TextDecoder().decode(decompress(compressed));
   const dictionary = new AspectDictionary(decoded);
 
-  expect(decoded).toBe(plain);
+  const [header, ...rows] = plain.trimEnd().split('\n');
+  const infinitiveRows = rows.filter((row) => INFINITIVE.test(row.split('\t')[0]));
+  expect(decoded).toBe(`${[header, ...infinitiveRows].join('\n')}\n`);
+  expect(infinitiveRows.length).toBeLessThan(rows.length);
   expect(dictionary.entriesFor('делать')).toContainEqual(
     expect.objectContaining({ stressed: 'де́лать', aspect: 'impf' }),
   );
@@ -218,4 +229,81 @@ it('ships identical compressed and Python-facing data with real stress-resolved 
       expect.objectContaining({ stressed: 'засыпа́ть', aspect: 'impf' }),
     ]),
   );
+});
+
+it('removes the stress mark of one-syllable words and never lists a verb as its own partner', () => {
+  const entry = {
+    word: 'врать',
+    pos: 'verb',
+    head_templates: [{ name: 'ru-verb', args: { '1': 'вра́ть', '2': 'impf', pf: 'совра́ть,вра́ть' } }],
+  };
+
+  const entries = wiktionaryAspects(entry);
+
+  expect(entries).toEqual([
+    { key: 'врать', stressed: 'врать', aspect: 'impf', partners: ['совра́ть'], sources: 'wikt' },
+  ]);
+});
+
+describe('markRarePartners', () => {
+  const openRussian = {
+    words: [
+      { id: '1', type: 'verb', accented: "по'мнить", rank: '226', disabled: '0' },
+      { id: '2', type: 'verb', accented: "вспо'мнить", rank: '320', disabled: '0' },
+      { id: '3', type: 'verb', accented: "упо'мнить", rank: '22859', disabled: '0' },
+      { id: '4', type: 'verb', accented: "погрузи'ться", rank: '5665', disabled: '0' },
+      { id: '5', type: 'verb', accented: "грузи'ться", rank: '18717', disabled: '0' },
+      { id: '6', type: 'verb', accented: "практикова'ться", rank: '21209', disabled: '0' },
+      { id: '7', type: 'verb', accented: "забы'ть", rank: '', disabled: '1' },
+    ],
+    verbs: [{ word_id: '6', aspect: 'imperfective', partner: "попрактикова'ться" }],
+  };
+  const usage = openRussianUsage(openRussian, openRussianAspects(openRussian));
+  const entry = (key: string, partners: string[]) => ({
+    key,
+    stressed: key,
+    aspect: 'impf',
+    partners,
+    sources: 'wikt',
+  });
+
+  it.each([
+    ['помнить', ['вспо́мнить', 'упо́мнить', 'спо́мнить'], ['вспо́мнить', '~упо́мнить', '~спо́мнить']],
+    ['погрузиться', ['грузи́ться'], ['грузи́ться']],
+    ['практиковаться', ['попрактикова́ться'], ['попрактикова́ться']],
+    ['помнить', ['забы́ть'], ['~забы́ть']],
+  ])('marks the partners of %s', (key, partners, expected) => {
+    const entries = [entry(key, partners)];
+
+    const marked = markRarePartners(entries, usage);
+
+    expect(entries[0].partners).toEqual(expected);
+    expect(marked).toBe(expected.filter((partner) => partner.startsWith(RARE)).length);
+  });
+
+  it('keeps manual supplement rows as written', () => {
+    const manual = entry('помнить', ['спо́мнить']);
+
+    markRarePartners([manual], usage, [manual]);
+
+    expect(manual.partners).toEqual(['спо́мнить']);
+  });
+
+  it('lists conflicts, verbs with many partners and verbs with only rare partners for review', () => {
+    const entries = [
+      entry('погрузиться', ['погружа́ться', 'грузи́ться', 'загрузи́ться']),
+      entry('помнить', ['~упо́мнить']),
+      entry('практиковаться', ['попрактикова́ться']),
+    ];
+    const conflicts = [{ word: 'практиковаться', wiktionary: 'impf', openRussian: 'pf' }];
+
+    const rows = serializeReviewRows(entries, conflicts, usage).split('\n').slice(0, -1);
+
+    expect(rows).toEqual([
+      REVIEW_HEADER,
+      'conflict\tпрактиковаться\tпрактиковаться\timpf\tпопрактикова́ться\twikt\twikt=impf, or=pf',
+      'many-partners\tпогрузиться\tпогрузиться\timpf\tпогружа́ться,грузи́ться,загрузи́ться\twikt\t',
+      'only-rare\tпомнить\tпомнить\timpf\t~упо́мнить\twikt\t',
+    ]);
+  });
 });

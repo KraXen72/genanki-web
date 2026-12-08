@@ -54,11 +54,18 @@ def motion_for(word: str) -> tuple[str, str]:
     return MOTION.get(aspect_key(word), ("", ""))
 
 
+# Marks a rare partner in the dictionary's partners column.
+RARE = "~"
+
+
 @dataclass(frozen=True)
 class Entry:
     stressed: str
     aspect: str
     partners: tuple[str, ...]
+    """Usual partners, the most common first."""
+    rare_partners: tuple[str, ...] = ()
+    """Partners marked with `~` in the TSV: they exist, but learners rarely need them."""
 
 
 @dataclass(frozen=True)
@@ -89,8 +96,10 @@ class AspectDictionary:
                     or sources not in {"wikt", "or", "wikt,or"}
                 ):
                     raise ValueError(f"Invalid aspect dictionary row {number}")
-                partner_list = tuple(part.strip() for part in partners.split(",") if part.strip())
-                self.entries.setdefault(key, []).append(Entry(stressed, aspect, partner_list))
+                listed = [part.strip() for part in partners.split(",") if part.strip()]
+                common = tuple(part for part in listed if not part.startswith(RARE))
+                rare = tuple(part.removeprefix(RARE) for part in listed if part.startswith(RARE))
+                self.entries.setdefault(key, []).append(Entry(stressed, aspect, common, rare))
                 previous = key
 
     def lookup(self, word: str) -> Lookup:

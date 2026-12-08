@@ -1,7 +1,11 @@
 const ACUTE = '\u0301';
 export const HEADER = 'key\tstressed\taspect\tpartners\tsources';
 
-/** Normalizes a source's Cyrillic headword, retaining ё and the main stress mark. */
+/**
+ * Normalizes a source's Cyrillic headword, retaining ё and the main stress mark.
+ *
+ * One-syllable words lose their mark, because their stress is not ambiguous (врать, not вра́ть).
+ */
 export function normalizeHeadword(value) {
   const word = String(value ?? '')
     .normalize('NFC')
@@ -9,11 +13,20 @@ export function normalizeHeadword(value) {
     .replaceAll("'", ACUTE)
     .replaceAll('\u0300', '')
     .trim();
-  return /^[а-яё\u0301]+$/u.test(word) ? word : '';
+  if (!/^[а-яё\u0301]+$/u.test(word)) return '';
+
+  const syllables = word.match(/[аеиоуыэюяё]/gu)?.length ?? 0;
+  return syllables <= 1 ? keyOf(word) : word;
 }
 
-function keyOf(word) {
+/** The lowercase spelling without stress marks, which identifies a word across sources. */
+export function keyOf(word) {
   return word.replaceAll(ACUTE, '');
+}
+
+/** Keeps the first occurrence of each word, preserving the order sources list them in. */
+function unique(words) {
+  return [...new Set(words)];
 }
 
 function stressedForm(word) {
@@ -78,24 +91,23 @@ export function wiktionaryAspects(entry, unknownAspects = new Map()) {
     ? canonical
     : templates.map((template) => template.args?.['1']).filter(Boolean);
   if (!headwords.length) headwords.push(entry.word);
-  const partners = forms
-    .filter(
-      (form) =>
-        !form.tags?.includes('canonical') &&
-        form.tags?.some((tag) => tag === 'perfective' || tag === 'imperfective'),
-    )
-    .map((form) => form.form);
+  // Wiktionary lists the usual partner first: pf=, then pf2=, and so on
+  const partners = [];
   for (const template of templates) {
     for (const [argument, value] of Object.entries(template.args ?? {})) {
       if (/^(?:pf|impf)\d*$/.test(argument)) partners.push(...String(value).split(/[,;]/));
     }
   }
-  const normalizedPartners = [...new Set(partners.map(normalizeHeadword).filter(Boolean))].sort();
-  return [...new Set(headwords.map(normalizeHeadword).filter(Boolean))].map((word) => ({
+  for (const form of forms) {
+    const isPartner = form.tags?.some((tag) => tag === 'perfective' || tag === 'imperfective');
+    if (isPartner && !form.tags.includes('canonical')) partners.push(form.form);
+  }
+  const normalizedPartners = unique(partners.map(normalizeHeadword).filter(Boolean));
+  return unique(headwords.map(normalizeHeadword).filter(Boolean)).map((word) => ({
     key: keyOf(word),
     stressed: stressedForm(word),
     aspect,
-    partners: normalizedPartners.filter((partner) => partner !== word),
+    partners: normalizedPartners.filter((partner) => keyOf(partner) !== keyOf(word)),
     sources: 'wikt',
   }));
 }
@@ -139,7 +151,7 @@ export function openRussianAspects(data, unknownAspects = new Map()) {
       key: keyOf(headword),
       stressed: stressedForm(headword),
       aspect,
-      partners: [...new Set(partners)].sort(),
+      partners: unique(partners).filter((partner) => keyOf(partner) !== keyOf(headword)),
       sources: 'or',
     });
   }
@@ -157,8 +169,7 @@ export function mergeAspects(wiktionary, openRussian, supplement = []) {
     const id = headwordId(entry);
     const entries = primary.get(id) ?? [];
     const sameAspect = entries.find((candidate) => candidate.aspect === entry.aspect);
-    if (sameAspect)
-      sameAspect.partners = [...new Set([...sameAspect.partners, ...entry.partners])].sort();
+    if (sameAspect) sameAspect.partners = unique([...sameAspect.partners, ...entry.partners]);
     else entries.push({ ...entry, partners: [...entry.partners] });
     primary.set(id, entries);
   }
@@ -180,7 +191,7 @@ export function mergeAspects(wiktionary, openRussian, supplement = []) {
       const previous = fallback.get(identity);
       fallback.set(identity, {
         ...entry,
-        partners: [...new Set([...(previous?.partners ?? []), ...entry.partners])].sort(),
+        partners: unique([...(previous?.partners ?? []), ...entry.partners]),
       });
     }
   }
@@ -225,4 +236,115 @@ export function parseSupplement(text) {
 /** Serializes deterministically so the compressed and Python-facing files contain identical rows. */
 export function serializeAspects(entries) {
   return `${HEADER}\n${entries.map((entry) => [entry.key, entry.stressed, entry.aspect, entry.partners.join(','), entry.sources].join('\t')).join('\n')}\n`;
+}
+
+/** Marks a partner in the partners column that learners rarely need, as in `~упо́мнить`. */
+export const RARE = '~';
+/**
+ * A partner that OpenRussian ranks this many times less frequent than its headword is rare,
+ * as упо́мнить (rank 22,859) is for по́мнить (rank 226).
+ */
+const RARE_RANK_RATIO = 10;
+/** Partners ranked among the most frequent words are never rare by rank. */
+const RARE_RANK_FLOOR = 10_000;
+
+/**
+ * Collects what OpenRussian says about common verbs: the frequency rank of every enabled verb
+ * (undefined when unranked), and the partners its verb table lists for each headword.
+ */
+export function openRussianUsage(data, openRussianEntries) {
+  const rankByKey = new Map();
+  for (const word of data.words) {
+    if (word.type !== 'verb' || ['1', 'true'].includes(String(word.disabled).toLowerCase())) {
+      continue;
+    }
+    const key = keyOf(normalizeHeadword(word.accented));
+    if (!key) continue;
+    const rank = word.rank ? Number(word.rank) : undefined;
+    const known = rankByKey.get(key);
+    rankByKey.set(key, known === undefined || (rank !== undefined && rank < known) ? rank : known);
+  }
+
+  const listedPartners = new Map();
+  for (const entry of openRussianEntries) {
+    const partners = listedPartners.get(entry.key) ?? new Set();
+    for (const partner of entry.partners) partners.add(keyOf(partner));
+    listedPartners.set(entry.key, partners);
+  }
+
+  return { rankByKey, listedPartners };
+}
+
+function isRarePartner(headwordKey, partnerKey, { rankByKey, listedPartners }) {
+  if (listedPartners.get(headwordKey)?.has(partnerKey)) return false;
+  if (!rankByKey.has(partnerKey)) return true;
+
+  const partnerRank = rankByKey.get(partnerKey);
+  const headwordRank = rankByKey.get(headwordKey);
+  if (partnerRank === undefined || headwordRank === undefined) return false;
+  return partnerRank > RARE_RANK_FLOOR && partnerRank > RARE_RANK_RATIO * headwordRank;
+}
+
+/**
+ * Prefixes rare partners with `~`: those OpenRussian neither lists as an enabled verb nor as this
+ * headword's partner, and those it ranks far below the headword. Manual rows stay as written.
+ *
+ * @returns the number of partners marked rare
+ */
+export function markRarePartners(entries, usage, supplement = []) {
+  const manual = new Set(supplement.map(headwordId));
+  let marked = 0;
+
+  for (const entry of entries) {
+    if (manual.has(headwordId(entry))) continue;
+    entry.partners = entry.partners.map((partner) => {
+      if (!isRarePartner(entry.key, keyOf(partner), usage)) return partner;
+      marked++;
+      return `${RARE}${partner}`;
+    });
+  }
+
+  return marked;
+}
+
+const INFINITIVE = /(?:ть|ти|чь|ться|тись|чься)$/u;
+
+/** The validator only looks up infinitives, so the web asset leaves out every other row. */
+export function infinitiveEntries(entries) {
+  return entries.filter((entry) => INFINITIVE.test(entry.key));
+}
+
+export const REVIEW_HEADER = 'reason\tkey\tstressed\taspect\tpartners\tsources\tdetail';
+
+/**
+ * Lists rows for a person to check: aspect conflicts between the sources, and OpenRussian verbs
+ * with three or more common partners or with only rare ones.
+ */
+export function serializeReviewRows(entries, conflicts, usage) {
+  const rows = [];
+  const row = (reason, entry, detail = '') =>
+    [
+      reason,
+      entry.key,
+      entry.stressed,
+      entry.aspect,
+      entry.partners.join(','),
+      entry.sources,
+      detail,
+    ].join('\t');
+  const entriesByStressed = new Map(entries.map((entry) => [entry.stressed || entry.key, entry]));
+
+  for (const conflict of conflicts) {
+    const entry = entriesByStressed.get(conflict.word);
+    const detail = `wikt=${conflict.wiktionary}, or=${conflict.openRussian}`;
+    if (entry) rows.push(row('conflict', entry, detail));
+  }
+  for (const entry of entries) {
+    if (!usage.rankByKey.has(entry.key) || !entry.partners.length) continue;
+    const common = entry.partners.filter((partner) => !partner.startsWith(RARE));
+    if (common.length >= 3) rows.push(row('many-partners', entry));
+    else if (!common.length) rows.push(row('only-rare', entry));
+  }
+
+  return `${REVIEW_HEADER}\n${rows.join('\n')}\n`;
 }

@@ -1,6 +1,6 @@
 import type { CheckedNote, Validator } from '../types';
 import type { Report } from '../report';
-import { aspectKey, type AspectDictionary } from './dictionary';
+import { aspectKey, type AspectDictionary, type AspectEntry } from './dictionary';
 
 /** The 14 unprefixed pairs: one-direction verb first, multidirectional verb second. */
 export const MOTION_PAIRS = [
@@ -121,15 +121,121 @@ function checkVerb(
     );
   }
 
-  if (partner !== undefined && partners.length) {
-    const knownPartners = new Set(partners.map(aspectKey));
-    const writtenPartners = partner.split(',').map((value) => aspectKey(value.trim()));
-    if (!writtenPartners.some((value) => knownPartners.has(value))) {
+  checkPartners(note, headword, matched, dictionary, report);
+}
+
+function writtenPartners(partner: string | undefined): string[] {
+  return (partner ?? '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean);
+}
+
+function quoteAll(words: readonly string[]): string {
+  return words.map((word) => `"${word}"`).join(', ');
+}
+
+/** True when every dictionary entry of the partner has the same aspect as the headword. */
+function hasSameAspect(partner: string, aspect: string, dictionary: AspectDictionary): boolean {
+  const entries = dictionary.entriesFor(aspectKey(partner));
+  const exact = entries.filter((entry) => entry.stressed === partner.toLowerCase());
+  const matched = exact.length ? exact : entries;
+  return matched.length > 0 && matched.every((entry) => entry.aspect === aspect);
+}
+
+/** Compares the written partners with the dictionary's usual and rare partners. */
+function checkPartners(
+  note: CheckedNote,
+  headword: string,
+  matched: readonly AspectEntry[],
+  dictionary: AspectDictionary,
+  report: Report,
+): void {
+  const at = { noteId: note.noteId };
+  const { Aspect: aspect, Partner: partnerField } = note.fields;
+  // homographs such as вы́глядеть (impf, no partner) and вы́глядеть (pf) differ by aspect
+  const sameAspect = matched.filter((entry) => entry.aspect === aspect || entry.aspect === 'both');
+  const relevant = sameAspect.length ? sameAspect : matched;
+  const common = [...new Set(relevant.flatMap((entry) => entry.partners))];
+  const rare = [...new Set(relevant.flatMap((entry) => entry.rarePartners))];
+
+  const written = writtenPartners(partnerField);
+  const others = written.filter((partner) => aspectKey(partner) !== aspectKey(headword));
+  for (const partner of written.filter((candidate) => !others.includes(candidate))) {
+    report.add('error', 'partner.self', `partner "${partner}" is the word itself; remove it.`, at);
+  }
+
+  if (!others.length) {
+    if (!partnerField && common.length) {
+      report.add(
+        'notice',
+        'partner.missing',
+        `the dictionary has the partner ${quoteAll(common)}; consider adding it.`,
+        at,
+      );
+    }
+    return;
+  }
+
+  if (!common.length && !rare.length) {
+    report.add(
+      'review',
+      'partner.invented',
+      `partner ${quoteAll(others)}: the dictionary lists no partner for "${headword}". Check that the pair exists, or remove partner.`,
+      at,
+    );
+  } else {
+    const keys = others.map(aspectKey);
+    const writesUsual = common.some((partner) => keys.includes(aspectKey(partner)));
+    const writesRare = rare.some((partner) => keys.includes(aspectKey(partner)));
+    if (!writesUsual && writesRare) {
+      const advice = common.length
+        ? `rare partner; usual: ${quoteAll(common)}.`
+        : 'the dictionary lists only rare partners; consider omitting partner.';
+      report.add('notice', 'partner.rare', `partner ${quoteAll(others)}: ${advice}`, at);
+    } else if (!writesUsual) {
       report.add(
         'review',
         'partner.dictionary',
-        `partner "${partner}" differs from the dictionary (${partners.join(', ')}). Check partner.`,
-        { noteId },
+        `partner "${partnerField}" differs from the dictionary (${[...common, ...rare].join(', ')}). Check partner.`,
+        at,
+      );
+    }
+  }
+
+  if (aspect === 'impf' || aspect === 'pf') {
+    for (const partner of others.filter((candidate) =>
+      hasSameAspect(candidate, aspect, dictionary),
+    )) {
+      report.add(
+        'review',
+        'partner.same-aspect',
+        `partner "${partner}" is also "${aspect}" in the dictionary; a partner has the other aspect.`,
+        at,
+      );
+    }
+  }
+}
+
+/** A verb listed as a partner should list the first verb back when it has partners itself. */
+function checkReciprocalPartners(notes: readonly CheckedNote[], report: Report): void {
+  const verbs = notes.filter((note) => note.fields.Kind === 'slov' && note.fields.Word);
+  const byHeadword = new Map(
+    verbs.map((note) => [aspectKey(note.fields.Word.trim().split(/\s+/u)[0]), note]),
+  );
+
+  for (const note of verbs) {
+    const headword = aspectKey(note.fields.Word.trim().split(/\s+/u)[0]);
+    for (const partner of writtenPartners(note.fields.Partner)) {
+      const other = byHeadword.get(aspectKey(partner));
+      if (!other || other === note) continue;
+      const listedBack = writtenPartners(other.fields.Partner).map(aspectKey);
+      if (!listedBack.length || listedBack.includes(headword)) continue;
+      report.add(
+        'review',
+        'partner.reciprocal',
+        `note "${note.noteId}" lists "${partner}" as its partner, but note "${other.noteId}" lists "${other.fields.Partner}" and not "${note.fields.Word}".`,
+        'batch',
       );
     }
   }
@@ -160,5 +266,6 @@ export const ruAspect: Validator<'aspect'> = {
       checkMotion(note, normalized, report);
       checkVerb(note, tokens[0], dictionary, report);
     }
+    checkReciprocalPartners(notes, report);
   },
 };

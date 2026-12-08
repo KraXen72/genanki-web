@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { MOTION_PAIRS, ruAspect } from '../src/validators/ru-aspect';
 import { AspectDictionary, ASPECT_HEADER } from '../src/validators/ru-aspect/dictionary';
-import { runOne } from './helpers/validators';
+import type { CheckedNote } from '../src/validators/types';
+import { findRules, runOne } from './helpers/validators';
 
 const fixture = JSON.parse(
   readFileSync(new URL('./fixtures/ru-aspect.json', import.meta.url), 'utf8'),
@@ -135,12 +136,129 @@ it.each([
   );
 });
 
-it('allows an unlisted partner when the dictionary has no partners', () => {
-  const fields = { Word: 'име́ть', Kind: 'slov', Aspect: 'impf', Partner: 'заиме́ть' };
+describe('partner rules', () => {
+  it('reports a partner that is the word itself', () => {
+    const fields = { Word: 'де́лать', Kind: 'slov', Aspect: 'impf', Partner: 'делать, сде́лать' };
 
-  const result = check(fields);
+    expect(check(fields).errors).toEqual([
+      'note "ru:тест:general": partner "делать" is the word itself; remove it.',
+    ]);
+  });
 
-  expect(result.reviewWarnings).toEqual([]);
+  it('requests review of a partner when the dictionary lists none', () => {
+    const fields = { Word: 'име́ть', Kind: 'slov', Aspect: 'impf', Partner: 'заиме́ть' };
+
+    expect(check(fields).reviewWarnings).toEqual([
+      'note "ru:тест:general": partner "заиме́ть": the dictionary lists no partner for "име́ть". Check that the pair exists, or remove partner.',
+    ]);
+  });
+
+  it('names the usual partners when the note has none', () => {
+    const fields = { Word: 'практикова́ться', Kind: 'slov', Aspect: 'impf' };
+
+    expect(check(fields).notices).toEqual([
+      'note "ru:тест:general": the dictionary has the partner "попрактикова́ться"; consider adding it.',
+    ]);
+  });
+
+  it('mentions nothing when the dictionary has only rare partners and the note has none', () => {
+    const fields = { Word: 'по́мнить', Kind: 'slov', Aspect: 'impf' };
+
+    expect(check(fields)).toEqual({ errors: [], reviewWarnings: [], notices: [] });
+  });
+
+  it('names the usual partner when the note writes a rare one', () => {
+    const fields = {
+      Word: 'практикова́ться',
+      Kind: 'slov',
+      Aspect: 'impf',
+      Partner: 'напрактикова́ться',
+    };
+
+    expect(check(fields)).toEqual({
+      errors: [],
+      reviewWarnings: [],
+      notices: [
+        'note "ru:тест:general": partner "напрактикова́ться": rare partner; usual: "попрактикова́ться".',
+      ],
+    });
+  });
+
+  it('suggests omitting a partner when the dictionary lists only rare ones', () => {
+    const fields = { Word: 'по́мнить', Kind: 'slov', Aspect: 'impf', Partner: 'упо́мнить' };
+
+    expect(check(fields).notices).toEqual([
+      'note "ru:тест:general": partner "упо́мнить": the dictionary lists only rare partners; consider omitting partner.',
+    ]);
+  });
+
+  it('requests review of a partner with the same aspect as the word', () => {
+    const fields = { Word: 'практикова́ться', Kind: 'slov', Aspect: 'impf', Partner: 'де́лать' };
+
+    expect(
+      findRules(ruAspect, [{ noteId: 'ru:тест:general', fields }], { aspect: dictionary }),
+    ).toEqual(['review partner.dictionary', 'review partner.same-aspect']);
+  });
+
+  it.each([
+    ['impf', []],
+    [
+      'pf',
+      ['note "ru:тест:general": the dictionary has the partner "выгля́дывать"; consider adding it.'],
+    ],
+  ])('names only the partners of the %s homograph', (aspect, notices) => {
+    const fields = { Word: 'вы́глядеть', Kind: 'slov', Aspect: aspect };
+
+    expect(check(fields).notices).toEqual(notices);
+  });
+
+  it('accepts a partner of the other aspect', () => {
+    const fields = { Word: 'сде́лать', Kind: 'slov', Aspect: 'pf', Partner: 'де́лать' };
+
+    expect(check(fields)).toEqual({ errors: [], reviewWarnings: [], notices: [] });
+  });
+
+  it('requests review when a partner in the batch does not list the verb back', () => {
+    const notes = [
+      {
+        noteId: 'ru:сделать:general',
+        fields: { Word: 'сде́лать', Kind: 'slov', Aspect: 'pf', Partner: 'де́лать' },
+      },
+      {
+        noteId: 'ru:делать:general',
+        fields: { Word: 'де́лать', Kind: 'slov', Aspect: 'impf', Partner: 'поде́лать' },
+      },
+    ];
+
+    const result = runOne(ruAspect, notes, { aspect: dictionary });
+
+    expect(result.reviewWarnings).toContain(
+      'batch: note "ru:сделать:general" lists "де́лать" as its partner, but note "ru:делать:general" lists "поде́лать" and not "сде́лать".',
+    );
+  });
+
+  it('accepts partners that list each other, or a partner note without a partner', () => {
+    const notes: CheckedNote[] = [
+      {
+        noteId: 'ru:сделать:general',
+        fields: { Word: 'сде́лать', Kind: 'slov', Aspect: 'pf', Partner: 'де́лать' },
+      },
+      {
+        noteId: 'ru:делать:general',
+        fields: { Word: 'де́лать', Kind: 'slov', Aspect: 'impf', Partner: 'сде́лать' },
+      },
+      {
+        noteId: 'ru:попрактиковаться:general',
+        fields: { Word: 'попрактикова́ться', Kind: 'slov', Aspect: 'pf', Partner: 'практикова́ться' },
+      },
+      {
+        noteId: 'ru:практиковаться:general',
+        fields: { Word: 'практикова́ться', Kind: 'slov', Aspect: 'impf' },
+      },
+    ];
+
+    expect(runOne(ruAspect, notes, { aspect: dictionary }).reviewWarnings).toEqual([]);
+  });
 });
 
 it.each(

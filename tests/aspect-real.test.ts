@@ -6,7 +6,7 @@ import {
   aspectKey,
   loadAspectDictionary,
 } from '../src/validators/ru-aspect/dictionary';
-import { runOne } from './helpers/validators';
+import { findRules, runOne } from './helpers/validators';
 
 const realDictionary = await loadAspectDictionary();
 
@@ -26,8 +26,54 @@ it.each([
   const result = runOne(ruAspect, notes, { aspect: realDictionary });
 
   expect(result.errors.length > 0).toBe(rejected);
-  expect(result.notices).toEqual([]);
+  expect(findRules(ruAspect, notes, { aspect: realDictionary })).not.toContain(
+    'notice aspect.unknown',
+  );
 });
+
+it('names the usual partner when a real-data verb has none', () => {
+  const notes = [
+    {
+      noteId: 'ru:практиковаться:general',
+      fields: { Word: 'практикова́ться', Kind: 'slov', Aspect: 'impf' },
+    },
+  ];
+
+  const result = runOne(ruAspect, notes, { aspect: realDictionary });
+
+  expect(result.notices).toEqual([
+    'note "ru:практиковаться:general": the dictionary has the partner "попрактикова́ться"; consider adding it.',
+  ]);
+});
+
+it('suggests omitting a partner that real data lists only as rare', () => {
+  const notes = [
+    {
+      noteId: 'ru:помнить:general',
+      fields: { Word: 'по́мнить', Kind: 'slov', Aspect: 'impf', Partner: 'упо́мнить' },
+    },
+  ];
+
+  const result = runOne(ruAspect, notes, { aspect: realDictionary });
+
+  expect(result.reviewWarnings).toEqual([]);
+  expect(result.notices).toEqual([
+    'note "ru:помнить:general": partner "упо́мнить": the dictionary lists only rare partners; consider omitting partner.',
+  ]);
+});
+
+it.each(['врать', 'скрыть', 'ржать'])(
+  'lists no stray stress mark or self-partner for the one-syllable verb %s',
+  (key) => {
+    const entries = realDictionary.entriesFor(key);
+
+    expect(entries.length).toBeGreaterThan(0);
+    for (const entry of entries) {
+      expect(entry.stressed).toBe(key);
+      expect([...entry.partners, ...entry.rarePartners].map(aspectKey)).not.toContain(key);
+    }
+  },
+);
 
 it('accepts a specific aspect with a notice when real data lists a biaspectual verb', () => {
   const notes = [
@@ -52,7 +98,14 @@ it('preserves ё when normalizing dictionary keys', () => {
   const entries = dictionary.entriesFor(aspectKey(word));
 
   expect(entries).toEqual([
-    { key: 'ёжиться', stressed: 'ёжиться', aspect: 'impf', partners: [], sources: 'wikt' },
+    {
+      key: 'ёжиться',
+      stressed: 'ёжиться',
+      aspect: 'impf',
+      partners: [],
+      rarePartners: [],
+      sources: 'wikt',
+    },
   ]);
 });
 

@@ -106,7 +106,7 @@ The app downloads the word table and, for the buckets near the reader's vocabula
 | `pnpm ru-aspect:generate [dump.jsonl.gz]` | Compressed aspect rows, `data/ru-aspect.tsv`, and source metadata |
 | `pnpm ru-data:generate [dump.jsonl.gz]`   | Stress, aspect and lexicon data from one streamed dump pass       |
 
-Without a local path, the commands stream the full kaikki.org gzip dump. OpenRussian supplies fallback headwords through its public `words` and `verbs` exports. Wiktionary wins per stressed headword; the generator prints disagreement counts and the first 20 conflicts. Unknown aspect values are counted in the build log and source metadata. Manual rows in `src/validators/ru-aspect/supplement.tsv` override the same stressed headword last.
+Without a local path, the commands stream the full kaikki.org gzip dump. The scripts cap Node's heap at 1.5 GB, so a build uses about 1.6 GB of memory at most; the full build needs about 1 GB of heap. OpenRussian supplies fallback headwords through its public `words` and `verbs` exports. Wiktionary wins per stressed headword; the generator prints disagreement counts and the first 20 conflicts. Unknown aspect values are counted in the build log and source metadata. Manual rows in `src/validators/ru-aspect/supplement.tsv` override the same stressed headword last.
 
 The same `pnpm ru-data:generate` build runs on GitHub with **Actions → Rebuild Russian dictionaries → Run workflow** (or `gh workflow run ru-data.yml`). It runs the tests and commits the dictionaries to the branch it ran on if they pass, with the source versions in the commit message.
 

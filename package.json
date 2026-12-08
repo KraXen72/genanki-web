@@ -14,9 +14,9 @@
 		"test:e2e": "playwright test",
 		"runtime:prepare": "node scripts/prepare-runtime.mjs",
 		"schemas:generate": "node scripts/build-pack-schemas.mjs && node scripts/generate-types.mjs",
-		"ru-stress:generate": "node scripts/build-ru-stress.mjs",
-		"ru-aspect:generate": "node scripts/build-ru-aspect.mjs",
-		"ru-data:generate": "node scripts/build-ru-aspect.mjs --stress --lexicon",
+		"ru-stress:generate": "node --max-old-space-size=1536 scripts/build-ru-stress.mjs",
+		"ru-aspect:generate": "node --max-old-space-size=1536 scripts/build-ru-aspect.mjs",
+		"ru-data:generate": "node --max-old-space-size=1536 scripts/build-ru-aspect.mjs --stress --lexicon",
 		"format": "biome format --write",
 		"format:check": "biome format",
 		"lint": "biome lint"

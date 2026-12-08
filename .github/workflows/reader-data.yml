@@ -39,11 +39,14 @@ jobs:
           path: |
             .cache/reader/stress.jsonl
             .cache/reader/translations.jsonl
-          key: reader-data-${{ github.run_id }}
+          key: reader-data-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: reader-data-
 
       - name: Export
-        run: uv run --project tools/reader-data reader-data export --scale "${{ inputs.scale }}" --workers 2
+        env:
+          SCALE: ${{ inputs.scale }}
+        # each stress worker needs about 1.7 GB, and the runner has 16 GB for everything
+        run: uv run --project tools/reader-data reader-data export --scale "$SCALE" --workers 3
 
       - name: Save finished work
         if: always()
@@ -52,7 +55,7 @@ jobs:
           path: |
             .cache/reader/stress.jsonl
             .cache/reader/translations.jsonl
-          key: reader-data-${{ github.run_id }}
+          key: reader-data-${{ github.run_id }}-${{ github.run_attempt }}
 
       - run: uv run --project tools/reader-data --extra test pytest -q tools/reader-data/tests
       - run: pnpm install --frozen-lockfile
@@ -68,13 +71,14 @@ jobs:
           GIT_AUTHOR_EMAIL: dpelech1@gmail.com
           GIT_COMMITTER_NAME: KraXen72
           GIT_COMMITTER_EMAIL: dpelech1@gmail.com
+          SCALE: ${{ inputs.scale }}
         run: |
           git add src/reader/data
           if git diff --cached --quiet; then
             echo "No changes to the data"
             exit 0
           fi
-          git commit -m "Update reader data (scale ${{ inputs.scale }})"
+          git commit -m "Update reader data (scale $SCALE)"
           git pull --rebase origin "${{ github.ref_name }}"
           git push origin "HEAD:${{ github.ref_name }}"
           echo "pushed=true" >> "$GITHUB_OUTPUT"

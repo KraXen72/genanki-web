@@ -1,7 +1,7 @@
 name: Export reader data
 
 # Rebuilds src/reader/data for genanki read (downloads, machine translation, stress marks), then
-# commits it to the default branch when the tests pass and starts a deploy. Runs only on demand:
+# commits it to the branch the run started on when the tests pass and starts a deploy. Runs only on demand:
 #   gh workflow run reader-data.yml [-f scale=0.01]
 on:
   workflow_dispatch:

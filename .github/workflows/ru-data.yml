@@ -1,7 +1,7 @@
 name: Rebuild Russian dictionaries
 
 # Rebuilds the stress, aspect and lexicon dictionaries from the newest Wiktionary dump and
-# OpenRussian data (pnpm ru-data:generate), then commits them to the default branch when the
+# OpenRussian data (pnpm ru-data:generate), then commits them to the branch the run started on when the
 # tests pass and starts a deploy. Runs only on demand:
 #   gh workflow run ru-data.yml
 on:

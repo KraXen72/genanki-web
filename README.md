@@ -81,6 +81,6 @@ Use Node 24 and pnpm 10.34.9, and run `pnpm install --frozen-lockfile` first. Th
 | `python -m pytest tools/anki-fixups/tests`              | Test the desktop Anki tools after [Python setup](tools/anki-fixups/README.md#install) |
 | `uv run --project tools/reader-data reader-data export` | Rebuild the genanki read sentence data in `src/reader/data/` (a few hours)            |
 
-The dictionary commands download the full 3 GB Wiktionary dump from kaikki.org (plus OpenRussian data). To reuse a copy you already downloaded, pass its path, e.g. `pnpm ru-data:generate path/to/raw-wiktextract-data.jsonl.gz`. The script prints which version of each source it used; put that in the commit message.
+The dictionary commands download the full 3 GB Wiktionary dump from kaikki.org (plus OpenRussian data). To reuse a copy you already downloaded, pass its path, e.g. `pnpm ru-data:generate path/to/raw-wiktextract-data.jsonl.gz`. The script prints which version of each source it used; put that in the commit message. The same build runs on GitHub with **Actions → Rebuild Russian dictionaries → Run workflow** (or `gh workflow run ru-data.yml`), which commits the result when the tests pass.
 
 More in [Development](docs/development.md) (browser setup, deployment) and [Verification](docs/verification.md) (test coverage, measurements, AnkiDroid checks).

@@ -1,0 +1,68 @@
+name: Rebuild Russian dictionaries
+
+# Rebuilds the stress, aspect and lexicon dictionaries from the newest Wiktionary dump and
+# OpenRussian data (pnpm ru-data:generate), then commits them to the default branch when the
+# tests pass and starts a deploy. Runs only on demand:
+#   gh workflow run ru-data.yml
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: ru-data
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Generate
+        # the build log lists the version of each source, for the commit message
+        run: pnpm ru-data:generate | tee ru-data.log
+
+      - run: pnpm runtime:prepare
+      - run: pnpm typecheck
+      - run: pnpm test
+
+      - name: Commit the dictionaries
+        id: commit
+        # author and committer for both the commit and the rebase onto newer commits
+        env:
+          GIT_AUTHOR_NAME: KraXen72
+          GIT_AUTHOR_EMAIL: dpelech1@gmail.com
+          GIT_COMMITTER_NAME: KraXen72
+          GIT_COMMITTER_EMAIL: dpelech1@gmail.com
+        run: |
+          git add data src/validators/ru-aspect/aspects.tsv.zst src/validators/ru-lexicon/lexicon.txt.zst src/validators/ru-stress/dictionary.txt.zst
+          if git diff --cached --quiet; then
+            echo "No changes to the dictionaries"
+            exit 0
+          fi
+          {
+            echo "Rebuild Russian dictionaries"
+            echo
+            grep -E "version \(Last-Modified\)|newest word" ru-data.log | sort -u
+          } > message.txt
+          git commit -F message.txt
+          git pull --rebase origin "${{ github.ref_name }}"
+          git push origin "HEAD:${{ github.ref_name }}"
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+      # pushes made with the workflow token do not start other workflows, so start the deploy
+      - name: Deploy
+        if: steps.commit.outputs.pushed == 'true'
+        run: gh workflow run pages.yml --ref "${{ github.ref_name }}"
+        env:
+          GH_TOKEN: ${{ github.token }}

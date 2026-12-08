@@ -70,7 +70,7 @@ Sentences come from three sources, each with its own toggle in the settings:
 - [OpenSubtitles](https://www.opensubtitles.org) v2018 en-ru via [OPUS](https://opus.nlpl.eu): film and TV dialogue with the aligned English subtitles, about 40%. A card is one to three consecutive lines (3–14 words each, at most 30 in all) from the same film, so lengths vary; only 1:1 alignments without speaker dashes are kept, at most 20 cards per film.
 - [Leipzig Corpora Collection](https://wortschatz.uni-leipzig.de) `rus-ru_web-public_2019_1M`: ordinary web sentences of 5–16 words, about 15%, translated with the OPUS-MT ru-en model and marked as machine translation.
 
-The export is a [uv](https://docs.astral.sh/uv/) project in `tools/reader-data`. It runs on CPU (also in WSL) and needs about 8 GB of disk for downloads; each stress worker needs about 2 GB of memory:
+The export is a [uv](https://docs.astral.sh/uv/) project in `tools/reader-data`. It runs on CPU (also in WSL) and needs about 8 GB of disk for downloads; each stress worker needs about 1.7 GB of memory, and the default worker count fits the cores and free memory:
 
 ```sh
 uv run --project tools/reader-data reader-data export              # full pool, a few hours
@@ -96,9 +96,11 @@ The app downloads the word table and, for the buckets near the reader's vocabula
 | ----------------------------------------- | ----------------------------------------------------------------- |
 | `pnpm ru-stress:generate [dump.jsonl.gz]` | Compressed stress forms                                           |
 | `pnpm ru-aspect:generate [dump.jsonl.gz]` | Compressed aspect rows, `data/ru-aspect.tsv`, and source metadata |
-| `pnpm ru-data:generate [dump.jsonl.gz]`   | Both dictionaries from one streamed dump pass                     |
+| `pnpm ru-data:generate [dump.jsonl.gz]`   | Stress, aspect and lexicon data from one streamed dump pass       |
 
 Without a local path, the commands stream the full kaikki.org gzip dump. OpenRussian supplies fallback headwords through its public `words` and `verbs` exports. Wiktionary wins per stressed headword; the generator prints disagreement counts and the first 20 conflicts. Unknown aspect values are counted in the build log and source metadata. Manual rows in `src/validators/ru-aspect/supplement.tsv` override the same stressed headword last.
+
+The same `pnpm ru-data:generate` build runs on GitHub with **Actions → Rebuild Russian dictionaries → Run workflow** (or `gh workflow run ru-data.yml`). It runs the tests and commits the dictionaries to the default branch only if they pass, with the source versions in the commit message.
 
 The complete verb example is a note-level schema `examples` annotation, so its optional fields form a valid combination. The schema composer carries it into `input.schema.json`; the copied prompt still lists every optional field and enum in its field reference.
 

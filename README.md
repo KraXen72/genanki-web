@@ -27,7 +27,15 @@ Templates:
 - preserve note IDs across corrections, remove identical duplicates, and reject conflicting IDs.
 - put notes into a deck based on their source, such as `Ruština::Vocabulary::<source>`, or into a fallback, e.g. `Ruština::Vocabulary::Mix`.
 
-The Russian vocabulary template also checks stress marks, verb aspect, aspect partners and motion verb pairs against open Russian dictionaries (Wiktionary and OpenRussian). Errors block the export; warnings make you click **Export anyway**. See the [pack reference](docs/packs.md) for details and versioning.
+The Russian vocabulary template also checks the notes against open Russian dictionaries (Wiktionary and OpenRussian):
+
+- stress marks, including missing, misplaced and look-alike marks
+- verb aspect, aspect partners and motion verb pairs
+- the kind against the part of speech and noun gender, inflected headwords, and missing ё
+- text quality: IDs, duplicate sentences, quotes, mixed alphabets, sentence length and English glosses
+- habits across a batch, such as many sentences starting the same way
+
+Errors block the export; warnings make you click **Export anyway**; notices only inform. See the [pack reference](docs/packs.md) for the full list of checks and for versioning.
 
 ## quality of life
 
@@ -44,29 +52,34 @@ The browser validates the TOML and maps it onto Anki fields. Then a Web Worker r
 Shout out to Simon Willison, because of him, I knew that Pyodide exists, has a WASM build, and can be used like this in the browser.
 _I'll write a blog post about this later. Stay tuned!_
 
+## genanki read
+
+[genanki read](https://kraxen72.github.io/genanki-web/reader.html) shows one Russian sentence at a time from Tatoeba, subtitles and the web. Its back adds stress marks, transliteration, audio and the English translation. Your answers refine an estimate of your vocabulary size, which picks sentences you can mostly understand. Progress stays in your browser. See [genanki read](docs/development.md#genanki-read) for the model and the sentence data.
+
 ## desktop Anki fixups
 
 There's also a separate [one-time fixup CLI](tools/anki-fixups/README.md) for desktop Anki. It can add aspect badges to Core 5000 verbs and migrate older vocabulary note types to v4. Preview the changes and make a backup before applying them, and install the Anki library version that matches your desktop app.
 
 ## development
 
-Use Node 24 and pnpm 10.34.9, and run `pnpm install --frozen-lockfile` first. The VS Code workspace recommends extensions for Python (desktop tools) and MDX (template docs).
+Use Node 24 and pnpm 10.34.9, and run `pnpm install --frozen-lockfile` first. The VS Code workspace recommends extensions for Biome (formatting and linting), Python (desktop tools) and MDX (template docs).
 
-| Command                                    | Description                                                                           |
-| ------------------------------------------ | ------------------------------------------------------------------------------------- |
-| `pnpm dev` / `pnpm start`                  | Run the app at `http://localhost:3000` with live reload                               |
-| `pnpm build`                               | Generate schemas, prepare runtime assets, check types, and build `dist/`              |
-| `pnpm serve`                               | Preview the built site                                                                |
-| `pnpm test`                                | Run unit and Pyodide runtime tests                                                    |
-| `pnpm typecheck`                           | Check UI and worker types                                                             |
-| `pnpm test:e2e`                            | Run Chromium and Firefox tests against the running dev server                         |
-| `pnpm format` / `pnpm format:check`        | Format or check the project with Biome; generated files are excluded                  |
-| `pnpm lint`                                | Lint the project with Biome                                                           |
-| `pnpm schemas:generate`                    | Regenerate bundled input schemas and TypeScript contracts                             |
-| `pnpm ru-stress:generate [dump.jsonl.gz]`  | Rebuild the Russian stress dictionary                                                 |
-| `pnpm ru-aspect:generate [dump.jsonl.gz]`  | Rebuild the aspect dictionary, TSV, and source metadata                               |
-| `pnpm ru-data:generate [dump.jsonl.gz]`    | Rebuild the stress, aspect and lexicon dictionaries in one Wiktionary pass            |
-| `python -m pytest tools/anki-fixups/tests` | Test the desktop Anki tools after [Python setup](tools/anki-fixups/README.md#install) |
+| Command                                                 | Description                                                                           |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `pnpm dev` / `pnpm start`                               | Run the app at `http://localhost:3000` with live reload                               |
+| `pnpm build`                                            | Generate schemas, prepare runtime assets, check types, and build `dist/`              |
+| `pnpm serve`                                            | Preview the built site                                                                |
+| `pnpm test`                                             | Run unit and Pyodide runtime tests                                                    |
+| `pnpm typecheck`                                        | Check UI and worker types                                                             |
+| `pnpm test:e2e`                                         | Run Chromium and Firefox tests against the running dev server                         |
+| `pnpm format` / `pnpm format:check`                     | Format or check the project with Biome; generated files are excluded                  |
+| `pnpm lint`                                             | Lint the project with Biome                                                           |
+| `pnpm schemas:generate`                                 | Regenerate bundled input schemas and TypeScript contracts                             |
+| `pnpm ru-stress:generate [dump.jsonl.gz]`               | Rebuild the Russian stress dictionary                                                 |
+| `pnpm ru-aspect:generate [dump.jsonl.gz]`               | Rebuild the aspect dictionary, TSV, and source metadata                               |
+| `pnpm ru-data:generate [dump.jsonl.gz]`                 | Rebuild the stress, aspect and lexicon dictionaries in one Wiktionary pass            |
+| `python -m pytest tools/anki-fixups/tests`              | Test the desktop Anki tools after [Python setup](tools/anki-fixups/README.md#install) |
+| `uv run --project tools/reader-data reader-data export` | Rebuild the genanki read sentence data in `src/reader/data/` (a few hours)            |
 
 The dictionary commands download the full 3 GB Wiktionary dump from kaikki.org (plus OpenRussian data). To reuse a copy you already downloaded, pass its path, e.g. `pnpm ru-data:generate path/to/raw-wiktextract-data.jsonl.gz`. The script prints which version of each source it used; put that in the commit message.
 

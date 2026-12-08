@@ -14,9 +14,9 @@ conflict	приветствовать	приве́тствовать	both	поп
 conflict	почитать	почита́ть	pf	чита́ть	wikt,or	wikt=pf/impf, or=both
 conflict	завязать	завяза́ть	pf	завя́зывать	wikt,or	wikt=pf/impf, or=both
 conflict	суетиться	суети́ться	impf		wikt,or	wikt=impf, or=pf
-conflict	поджать	поджа́ть	pf	поджима́ть,поджина́ть	wikt,or	wikt=pf, or=impf
+conflict	поджать	поджа́ть	pf	поджима́ть,~поджина́ть	wikt,or	wikt=pf, or=impf
 conflict	преодолевать	преодолева́ть	impf	преодоле́ть	wikt,or	wikt=impf, or=both
-conflict	затрещать	затреща́ть	impf		wikt,or	wikt=impf, or=pf
+conflict	затрещать	затреща́ть	pf		wikt,or	wikt=impf, or=pf
 conflict	сносить	сноси́ть	pf		wikt,or	wikt=impf/pf, or=both
 conflict	разносить	разноси́ть	pf	разна́шивать	wikt,or	wikt=impf/pf, or=both
 conflict	оперировать	опери́ровать	impf		wikt,or	wikt=impf, or=both
@@ -37,14 +37,14 @@ conflict	сметать	смета́ть	pf	смётывать,мета́ть	wi
 conflict	свозить	свози́ть	pf	вози́ть	wikt,or	wikt=impf/pf, or=both
 conflict	покупаться	покупа́ться	pf	купа́ться	wikt,or	wikt=impf/pf, or=both
 conflict	подвигаться	подви́гаться	pf		wikt,or	wikt=pf, or=impf
-conflict	изрыть	изры́ть	impf	изрыва́ть	wikt,or	wikt=impf, or=pf
+conflict	изрыть	изры́ть	pf	изрыва́ть	wikt,or	wikt=impf, or=pf
 conflict	подметать	подмета́ть	pf	подмётывать	wikt,or	wikt=impf/pf, or=both
 conflict	отоспаться	отоспа́ться	pf	отсыпа́ться	wikt,or	wikt=pf, or=impf
-conflict	высыпаться	вы́сыпаться	pf		wikt,or	wikt=pf, or=impf
+conflict	высыпаться	вы́сыпаться	pf	высыпа́ться	wikt,or	wikt=pf, or=impf
 conflict	искупать	искупа́ть	pf	купа́ть	wikt,or	wikt=pf/impf, or=both
 conflict	обещаться	обеща́ться	impf		wikt,or	wikt=impf, or=both
 conflict	размяться	размя́ться	pf	размина́ться	wikt,or	wikt=pf, or=impf
-conflict	дознаться	дозна́ться	impf	дознава́ться	wikt,or	wikt=impf, or=pf
+conflict	дознаться	дозна́ться	pf	дознава́ться	wikt,or	wikt=impf, or=pf
 conflict	подобреть	подобре́ть	pf	добре́ть	wikt,or	wikt=pf, or=impf
 conflict	скандировать	сканди́ровать	both		wikt,or	wikt=both, or=impf
 conflict	плодиться	плоди́ться	impf	расплоди́ться	wikt,or	wikt=impf, or=pf
@@ -59,10 +59,10 @@ conflict	настучать	настуча́ть	pf	стуча́ть,~насту
 conflict	наследовать	насле́довать	both	унасле́довать	wikt,or	wikt=both, or=impf
 conflict	живописать	живописа́ть	impf		wikt,or	wikt=impf, or=both
 conflict	согласоваться	согласова́ться	both	согласо́вываться	wikt,or	wikt=both, or=pf
-conflict	подвизаться	подвиза́ться	pf		wikt,or	wikt=pf, or=impf
+conflict	подвизаться	подвиза́ться	impf		wikt,or	wikt=pf, or=impf
 conflict	преобразоваться	преобразова́ться	both	преобразо́вываться	wikt,or	wikt=both, or=pf
 conflict	проползать	пропо́лзать	impf		wikt,or	wikt=impf, or=pf
-conflict	пародировать	пароди́ровать	impf		wikt,or	wikt=impf, or=both
+conflict	пародировать	пароди́ровать	impf	спароди́ровать	wikt,or	wikt=impf, or=both
 conflict	таранить	тара́нить	both	протара́нить	wikt,or	wikt=both, or=impf
 conflict	лоббировать	лобби́ровать	impf	~пролобби́ровать	wikt,or	wikt=impf, or=both
 conflict	абсорбироваться	абсорби́роваться	both		wikt,or	wikt=both, or=impf
@@ -74,14 +74,14 @@ conflict	ассимилировать	ассимили́ровать	both		wikt,
 conflict	будировать	буди́ровать	both		wikt,or	wikt=both, or=impf
 conflict	гравировать	гравирова́ть	both		wikt,or	wikt=both, or=impf
 conflict	дегустировать	дегусти́ровать	impf	~продегусти́ровать	wikt,or	wikt=impf, or=both
-conflict	докупать	докупа́ть	impf	~докупи́ть	wikt,or	wikt=impf, or=pf
+conflict	докупать	докупа́ть	impf	докупи́ть	wikt,or	wikt=impf, or=pf
 conflict	дослуживаться	дослу́живаться	impf	дослужи́ться	wikt,or	wikt=impf, or=both
 conflict	навёртывать	навёртывать	impf	наверну́ть,наверте́ть	wikt,or	wikt=impf, or=pf
 conflict	напаивать	напа́ивать	impf	напои́ть,напая́ть	wikt,or	wikt=impf, or=pf
-conflict	начихать	начиха́ть	impf		wikt,or	wikt=impf, or=pf
-conflict	оплодотворять	оплодотворя́ть	impf	~оплодотвори́ть	wikt,or	wikt=impf, or=pf
+conflict	начихать	начиха́ть	pf		wikt,or	wikt=impf, or=pf
+conflict	оплодотворять	оплодотворя́ть	impf	оплодотвори́ть	wikt,or	wikt=impf, or=pf
 conflict	патентовать	патентова́ть	both	запатентова́ть	wikt,or	wikt=both, or=pf
-conflict	пришпиливать	пришпи́ливать	pf	пришпи́лить	wikt,or	wikt=pf, or=impf
+conflict	пришпиливать	пришпи́ливать	impf	пришпи́лить	wikt,or	wikt=pf, or=impf
 conflict	провёртывать	провёртывать	impf	проверну́ть	wikt,or	wikt=impf, or=pf
 conflict	просыпать	просы́пать	pf		wikt,or	wikt=pf, or=impf
 conflict	разминаться	размина́ться	impf	размя́ться	wikt,or	wikt=impf, or=pf
@@ -131,13 +131,9 @@ many-partners	волочить	волочи́ть	impf	уволо́чь,пров
 many-partners	волочь	воло́чь	impf	поволо́чь,приволо́чь,уволо́чь	wikt,or	
 only-rare	воспрещаться	воспреща́ться	impf	~воспрети́ться	wikt,or	
 only-rare	восседать	восседа́ть	impf	~воссе́сть	wikt,or	
-only-rare	врезать	вре́зать	pf	~вре́зывать	wikt,or	
-only-rare	врезаться	вре́заться	pf	~вре́зываться	wikt,or	
 only-rare	вручаться	вруча́ться	impf	~вручи́ться	wikt	
 only-rare	выделываться	выде́лываться	impf	~вы́делаться	wikt,or	
 only-rare	вымолвить	вы́молвить	pf	~вымолвля́ть	wikt,or	
-only-rare	вырезать	вы́резать	pf	~выре́зывать	wikt,or	
-many-partners	вытравить	вы́травить	pf	трави́ть,вытравля́ть,вытра́вливать	wikt,or	
 only-rare	вычисляться	вычисля́ться	impf	~вы́числиться	wikt	
 many-partners	глядеть	гляде́ть	impf	погляде́ть,взгляну́ть,гля́нуть	wikt,or	
 only-rare	гнобить	гноби́ть	impf	~загноби́ть,~сгноби́ть	wikt,or	
@@ -151,24 +147,20 @@ only-rare	декорировать	декори́ровать	both	~задеко
 only-rare	демобилизовать	демобилизова́ть	both	~демобилизо́вывать	wikt,or	
 only-rare	демобилизоваться	демобилизова́ться	both	~демобилизо́вываться	wikt,or	
 only-rare	демонстрироваться	демонстри́роваться	impf	~продемонстри́роваться	wikt,or	
-only-rare	докупать	докупа́ть	impf	~докупи́ть	wikt,or	
 only-rare	доставляться	доставля́ться	impf	~доста́виться	wikt	
 only-rare	достигаться	достига́ться	impf	~дости́чься,~дости́гнуться	wikt,or	
 many-partners	дохнуть	до́хнуть	impf	сдо́хнуть,издо́хнуть,подо́хнуть	wikt,or	
 many-partners	дремать	дрема́ть	impf	подрема́ть,задрема́ть,вздремну́ть	wikt,or	
-only-rare	дрессировать	дрессирова́ть	impf	~вы́дрессировать,~надрессирова́ть	wikt,or	
 only-rare	дрыхнуть	дры́хнуть	impf	~продры́хнуть,~подры́хнуть,~задры́хнуть	wikt,or	
 only-rare	дублировать	дубли́ровать	both	~продубли́ровать	wikt,or	
 many-partners	жарить	жа́рить	impf	пожа́рить,изжа́рить,поджа́рить	wikt,or	
 only-rare	жеманиться	жема́ниться	impf	~пожема́ниться	wikt,or	
-many-partners	жечь	жечь	impf	поже́чь,сжечь,подже́чь,разже́чь	wikt,or	
 only-rare	жульничать	жу́льничать	impf	~сжу́льничать	wikt,or	
 only-rare	закладываться	закла́дываться	impf	~заложи́ться	wikt,or	
 only-rare	закупаться	закупа́ться	impf	~закупи́ться	wikt,or	
 only-rare	залипать	залипа́ть	impf	~зали́пнуть	wikt,or	
 only-rare	заметаться	замета́ться	impf	~замести́сь	wikt,or	
 only-rare	замечаться	замеча́ться	impf	~заме́титься	wikt	
-many-partners	замолчать	замолча́ть	pf	замолка́ть,молча́ть,зама́лчивать	wikt,or	
 only-rare	заморочиться	заморо́читься	pf	~замора́чиваться	wikt,or	
 only-rare	замшеть	замше́ть	pf	~мшеть	wikt,or	
 only-rare	заносить	заноси́ть	pf	~за́нашивать	wikt,or	
@@ -209,7 +201,7 @@ many-partners	кормить	корми́ть	impf	покорми́ть,нако
 only-rare	корчевать	корчева́ть	impf	~вы́корчевать	wikt,or	
 many-partners	корёжить	корёжить	impf	покорёжить,искорёжить,скорёжить	wikt,or	
 only-rare	кофейничать	кофе́йничать	impf	~покофе́йничать	wikt,or	
-many-partners	краситься	кра́ситься	impf	вы́краситься,окра́ситься,накра́ситься	wikt,or	
+many-partners	краситься	кра́ситься	impf	покра́ситься,вы́краситься,окра́ситься,накра́ситься	wikt,or	
 only-rare	креститься	крести́ться	both	~покрести́ться	wikt,or	
 many-partners	кривить	криви́ть	impf	искриви́ть,скриви́ть,покриви́ть	wikt,or	
 many-partners	кривиться	криви́ться	impf	искриви́ться,скриви́ться,покриви́ться	wikt,or	
@@ -217,7 +209,7 @@ many-partners	крошить	кроши́ть	impf	покроши́ть,накр
 only-rare	крышевать	крышева́ть	impf	~крышануть	wikt,or	
 many-partners	кукарекать	кукаре́кать	impf	закукаре́кать,прокукаре́кать,кукаре́кнуть	wikt,or	
 only-rare	кумекать	куме́кать	impf	~скуме́кать	wikt,or	
-many-partners	кусать	куса́ть	impf	покуса́ть,~куси́ть,укуси́ть,кусну́ть	wikt,or	
+many-partners	кусать	куса́ть	impf	укуси́ть,покуса́ть,кусну́ть,~куси́ть	wikt,or	
 many-partners	ладить	ла́дить	impf	пола́дить,нала́дить,зала́дить	wikt,or	
 only-rare	лазать	ла́зать	impf	~пола́зать	wikt,or	
 only-rare	лазить	ла́зить	impf	~пола́зить	wikt,or	
@@ -238,7 +230,7 @@ many-partners	морщиться	мо́рщиться	impf	смо́рщитьс�
 many-partners	мочить	мочи́ть	impf	намочи́ть,замочи́ть,промочи́ть,~мочкану́ть	wikt,or	
 only-rare	музицировать	музици́ровать	impf	~помузици́ровать	wikt,or	
 only-rare	мучать	му́чать	impf	~заму́чать	wikt,or	
-only-rare	мучаться	му́чаться	impf	~изму́чаться,~наму́чаться,~пому́чаться	wikt	
+many-partners	мучаться	му́чаться	impf	изму́чаться,наму́чаться,пому́чаться	wikt	
 many-partners	мучиться	му́читься	impf	изму́читься,наму́читься,пому́читься	wikt,or	
 only-rare	мыкаться	мы́каться	impf	~помы́каться	wikt,or	
 many-partners	мыть	мыть	impf	помы́ть,умы́ть,вы́мыть	wikt,or	
@@ -259,7 +251,6 @@ only-rare	нацарапать	нацара́пать	pf	~нацара́пыва
 only-rare	недоплатить	недоплати́ть	pf	~недопла́чивать	wikt,or	
 only-rare	недосказать	недосказа́ть	pf	~недоска́зывать	wikt,or	
 only-rare	нежничать	не́жничать	impf	~поне́жничать	wikt,or	
-many-partners	нестись	нести́сь	impf	пронести́сь,донести́сь,снести́сь	wikt,or	
 only-rare	низлагать	низлага́ть	impf	~низложи́ть	wikt,or	
 only-rare	нормализовать	нормализова́ть	both	~нормализо́вывать	wikt,or	
 only-rare	норовить	норови́ть	impf	~принорови́ть	wikt,or	
@@ -273,29 +264,24 @@ only-rare	обеднять	обедня́ть	impf	~обедни́ть	wikt,or
 only-rare	обезопасить	обезопа́сить	pf	~обезопа́шивать	wikt,or	
 only-rare	обезуметь	обезу́меть	pf	~обезумева́ть	wikt,or	
 only-rare	обезьянничать	обезья́нничать	impf	~собезья́нничать	wikt,or	
-only-rare	обесценивать	обесце́нивать	impf	~обесце́нить	wikt,or	
 only-rare	облажаться	облажа́ться	pf	~лажа́ться	wikt,or	
 only-rare	облетать	облета́ть	pf	~облётывать	wikt,or	
 only-rare	облизываться	обли́зываться	impf	~облиза́ться	wikt,or	
 only-rare	обносить	обноси́ть	pf	~обна́шивать	wikt,or	
 only-rare	обожать	обожа́ть	impf	~заобожа́ть	wikt,or	
 only-rare	обоссаться	обосса́ться	pf	~обоссыва́ться,~обсыка́ться	wikt,or	
-only-rare	обрезать	обре́зать	pf	~обре́зывать	wikt,or	
 only-rare	обсуждаться	обсужда́ться	impf	~обсуди́ться	wikt,or	
 only-rare	обуревать	обурева́ть	impf	~обу́рить	wikt,or	
 only-rare	обуять	обуя́ть	pf	~обуева́ть	wikt,or	
 only-rare	объегорить	объего́рить	pf	~объего́ривать	wikt,or	
 only-rare	огорошить	огоро́шить	pf	~огоро́шивать	wikt,or	
 only-rare	озираться	озира́ться	impf	~озре́ться	wikt,or	
-many-partners	опалить	опали́ть	pf	пали́ть,опаля́ть,опа́ливать	wikt,or	
 only-rare	оплачиваться	опла́чиваться	impf	~оплати́ться	wikt,or	
-only-rare	оплодотворять	оплодотворя́ть	impf	~оплодотвори́ть	wikt,or	
 only-rare	опочить	опочи́ть	pf	~опочива́ть	wikt,or	
 only-rare	осознаваться	осознава́ться	impf	~осозна́ться	wikt,or	
 only-rare	отбираться	отбира́ться	impf	~отобра́ться	wikt	
 only-rare	отводиться	отводи́ться	impf	~отвести́сь	wikt	
 only-rare	откровенничать	открове́нничать	impf	~пооткрове́нничать	wikt,or	
-only-rare	отсыпать	отсыпа́ть	impf	~отоспа́ть	wikt,or	
 only-rare	отфильтровать	отфильтрова́ть	pf	~отфильтро́вывать	wikt,or	
 only-rare	офонареть	офонаре́ть	pf	~фонаре́ть	wikt,or	
 only-rare	охорашиваться	охора́шиваться	impf	~охороши́ться	wikt,or	
@@ -315,11 +301,9 @@ only-rare	пиздеть	пизде́ть	impf	~попизде́ть,~спизд
 many-partners	пищать	пища́ть	impf	пи́скнуть,запища́ть,пропища́ть	wikt,or	
 only-rare	планировать	планирова́ть	impf	~распланирова́ть	wikt,or	
 only-rare	плодотворить	плодотвори́ть	impf	~оплодотвори́ть	wikt,or	
-many-partners	подготовиться	подгото́виться	pf	гото́виться,подготовля́ться,подгота́вливаться	wikt,or	
 only-rare	поддерживаться	подде́рживаться	impf	~поддержа́ться	wikt,or	
 only-rare	подносить	подноси́ть	pf	~подна́шивать	wikt,or	
 only-rare	подразделяться	подразделя́ться	impf	~подраздели́ться	wikt,or	
-only-rare	подрезать	подре́зать	pf	~подре́зывать	wikt,or	
 only-rare	подтрунивать	подтру́нивать	impf	~подтруни́ть	wikt	
 only-rare	подёргиваться	подёргиваться	impf	~подёргаться	wikt,or	
 many-partners	пожать	пожа́ть	pf	жать,пожима́ть,пожина́ть	wikt,or	
@@ -353,7 +337,6 @@ only-rare	приобретаться	приобрета́ться	impf	~прио
 only-rare	припоздниться	припоздни́ться	pf	~припоздня́ться	wikt	
 only-rare	прихорашиваться	прихора́шиваться	impf	~прихороши́ться	wikt,or	
 only-rare	причитать	причита́ть	impf	~приче́сть	wikt,or	
-only-rare	пришвартовать	пришвартова́ть	pf	~швартова́ть	wikt,or	
 only-rare	прогнозироваться	прогнози́роваться	impf	~спрогнози́роваться	wikt,or	
 only-rare	производиться	производи́ться	impf	~произвести́сь	wikt,or	
 only-rare	проказить	прока́зить	impf	~напрока́зить	wikt,or	
@@ -362,7 +345,6 @@ only-rare	прослеживаться	просле́живаться	impf	~пр
 only-rare	просматриваться	просма́триваться	impf	~просмотре́ться	wikt,or	
 many-partners	прощаться	проща́ться	impf	прости́ться,попроща́ться,распроща́ться	wikt,or	
 only-rare	прояснить	проя́снить	pf	~проя́снивать	wikt	
-only-rare	психовать	психова́ть	impf	~запсихова́ть,~попсихова́ть,~перепсихова́ть	wikt,or	
 many-partners	пугать	пуга́ть	impf	испуга́ть,напуга́ть,пугну́ть,попуга́ть	wikt,or	
 many-partners	путать	пу́тать	impf	спу́тать,запу́тать,перепу́тать,впу́тать	wikt,or	
 many-partners	путаться	пу́таться	impf	запу́таться,спу́таться,впу́таться	wikt,or	
@@ -390,7 +372,6 @@ many-partners	ругать	руга́ть	impf	обруга́ть,вы́руга
 only-rare	рыпаться	ры́паться	impf	~ры́пнуться	wikt	
 many-partners	рыть	рыть	impf	вы́рыть,нары́ть,подры́ть	wikt,or	
 only-rare	сбоить	сбои́ть	impf	~засбои́ть,~сбойну́ть	wikt,or	
-only-rare	свататься	сва́таться	impf	~сосва́таться	wikt,or	
 only-rare	свежеть	свеже́ть	impf	~засвеже́ть	wikt,or	
 many-partners	светить	свети́ть	impf	посвети́ть,засвети́ть,освети́ть	wikt,or	
 only-rare	сдружиться	сдружи́ться	pf	~сдружа́ться	wikt,or	
@@ -423,11 +404,9 @@ many-partners	тонуть	тону́ть	impf	потону́ть,затону́
 many-partners	топить	топи́ть	impf	истопи́ть,натопи́ть,растопи́ть,потопи́ть,затопи́ть,утопи́ть	wikt,or	
 many-partners	тормозить	тормози́ть	impf	затормози́ть,стормози́ть,тормозну́ть	wikt,or	
 only-rare	трапезничать	трапе́зничать	impf	~потрапе́зничать	wikt	
-only-rare	трудоустроить	трудоустро́ить	pf	~трудоустра́ивать	wikt	
 only-rare	тягать	тяга́ть	impf	~потяга́ть	wikt,or	
 only-rare	угадываться	уга́дываться	impf	~угада́ться	wikt,or	
 only-rare	удавиться	удави́ться	pf	~уда́вливаться	wikt,or	
-only-rare	удлиняться	удлиня́ться	impf	~удлини́ться	wikt,or	
 only-rare	указываться	ука́зываться	impf	~указа́ться	wikt	
 only-rare	умничать	у́мничать	impf	~поу́мничать	wikt,or	
 only-rare	упражняться	упражня́ться	impf	~поупражня́ться	wikt,or	

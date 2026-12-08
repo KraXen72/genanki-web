@@ -1,7 +1,7 @@
 import type { CheckedNote, Validator } from "../types";
 import type { Report } from "../report";
 import type { AspectDictionary, AspectEntry } from "./dictionary";
-import { aspectKey } from "./dictionary";
+import { fold, INFINITIVE } from "../text";
 
 /** The 14 unprefixed pairs: one-direction verb first, multidirectional verb second. */
 export const MOTION_PAIRS = [
@@ -26,7 +26,6 @@ const motionByWord = new Map<string, string>(
 		[multidir, "multidir"],
 	]),
 );
-const INFINITIVE = /(?:ть|ти|чь|ться|тись|чься)$/u;
 
 /** Verb-only fields are not allowed on other kinds; a verb-like word suggests a wrong kind. */
 function checkNonVerb(
@@ -41,7 +40,7 @@ function checkNonVerb(
 		report.add("error", "verb-field.kind", `${field} is only allowed when kind = "slov". Remove ${field}.`, { noteId });
 	}
 
-	const key = aspectKey(lastWord);
+	const key = fold(lastWord);
 	if (INFINITIVE.test(key) && dictionary.entriesFor(key).length) {
 		report.add("review", "kind.verb-like", `"${fields.Word}" looks like a verb; check kind.`, {
 			noteId,
@@ -51,7 +50,7 @@ function checkNonVerb(
 
 function checkMotion({ noteId, fields }: CheckedNote, normalized: string, report: Report): void {
 	const { Word: word, Motion: motion } = fields;
-	const expected = motionByWord.get(aspectKey(normalized));
+	const expected = motionByWord.get(fold(normalized));
 
 	if (expected && motion !== expected) {
 		report.add("error", "motion.missing", `motion verb "${word}" needs motion = "${expected}".`, {
@@ -71,7 +70,7 @@ function checkMotion({ noteId, fields }: CheckedNote, normalized: string, report
 function checkVerb(note: CheckedNote, headword: string, dictionary: AspectDictionary, report: Report): void {
 	const { noteId } = note;
 	const aspect = note.fields.Aspect;
-	const entries = dictionary.entriesFor(aspectKey(headword));
+	const entries = dictionary.entriesFor(fold(headword));
 	const exact = entries.filter((entry) => entry.stressed === headword);
 	const matched = exact.length ? exact : entries;
 	if (!matched.length) {
@@ -117,7 +116,7 @@ function quoteAll(words: readonly string[]): string {
 
 /** True when every dictionary entry of the partner has the same aspect as the headword. */
 function hasSameAspect(partner: string, aspect: string, dictionary: AspectDictionary): boolean {
-	const entries = dictionary.entriesFor(aspectKey(partner));
+	const entries = dictionary.entriesFor(fold(partner));
 	const exact = entries.filter((entry) => entry.stressed === partner.toLowerCase());
 	const matched = exact.length ? exact : entries;
 	return matched.length > 0 && matched.every((entry) => entry.aspect === aspect);
@@ -140,7 +139,7 @@ function checkPartners(
 	const rare = [...new Set(relevant.flatMap((entry) => entry.rarePartners))];
 
 	const written = writtenPartners(partnerField);
-	const others = written.filter((partner) => aspectKey(partner) !== aspectKey(headword));
+	const others = written.filter((partner) => fold(partner) !== fold(headword));
 	for (const partner of written.filter((candidate) => !others.includes(candidate))) {
 		report.add("error", "partner.self", `partner "${partner}" is the word itself; remove it.`, at);
 	}
@@ -150,7 +149,7 @@ function checkPartners(
 			report.add(
 				"notice",
 				"partner.missing",
-				`the dictionary has the partner ${quoteAll(common)}; consider adding it.`,
+				`the dictionary has the ${common.length === 1 ? "partner" : "partners"} ${quoteAll(common)}; consider adding ${common.length === 1 ? "it" : "them"}.`,
 				at,
 			);
 		}
@@ -165,9 +164,9 @@ function checkPartners(
 			at,
 		);
 	} else {
-		const keys = others.map(aspectKey);
-		const writesUsual = common.some((partner) => keys.includes(aspectKey(partner)));
-		const writesRare = rare.some((partner) => keys.includes(aspectKey(partner)));
+		const keys = others.map(fold);
+		const writesUsual = common.some((partner) => keys.includes(fold(partner)));
+		const writesRare = rare.some((partner) => keys.includes(fold(partner)));
 		if (!writesUsual && writesRare) {
 			const advice = common.length
 				? `rare partner; usual: ${quoteAll(common)}.`
@@ -198,14 +197,14 @@ function checkPartners(
 /** A verb listed as a partner should list the first verb back when it has partners itself. */
 function checkReciprocalPartners(notes: readonly CheckedNote[], report: Report): void {
 	const verbs = notes.filter((note) => note.fields.Kind === "slov" && note.fields.Word);
-	const byHeadword = new Map(verbs.map((note) => [aspectKey(note.fields.Word.trim().split(/\s+/u)[0]), note]));
+	const byHeadword = new Map(verbs.map((note) => [fold(note.fields.Word.trim().split(/\s+/u)[0]), note]));
 
 	for (const note of verbs) {
-		const headword = aspectKey(note.fields.Word.trim().split(/\s+/u)[0]);
+		const headword = fold(note.fields.Word.trim().split(/\s+/u)[0]);
 		for (const partner of writtenPartners(note.fields.Partner)) {
-			const other = byHeadword.get(aspectKey(partner));
+			const other = byHeadword.get(fold(partner));
 			if (!other || other === note) continue;
-			const listedBack = writtenPartners(other.fields.Partner).map(aspectKey);
+			const listedBack = writtenPartners(other.fields.Partner).map(fold);
 			if (!listedBack.length || listedBack.includes(headword)) continue;
 			report.add(
 				"review",

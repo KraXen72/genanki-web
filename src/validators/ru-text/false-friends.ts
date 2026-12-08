@@ -2,7 +2,7 @@
  * Russian words whose Slovak look-alikes mean something else, keyed by unstressed lemma.
  *
  * Each value lists lowercase Slovak stems. A Slovak meaning that starts with one of them is
- * probably the look-alike, not a translation: живот means "belly", not "život" (life).
+ * probably the look-alike: живот means "belly", while the Slovak život means "life".
  */
 export const FALSE_FRIENDS: Record<string, string[]> = {
 	живот: ["život"],

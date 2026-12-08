@@ -1,7 +1,7 @@
 import type { CheckedNote, Validator } from "../types";
 import type { Report } from "../report";
 import type { StressDictionary } from "../ru-stress/dictionary";
-import { fold, wordGroups } from "../text";
+import { fold, STRESS_MARK, wordGroups } from "../text";
 import type { Lexicon, LexiconEntry } from "./lexicon";
 
 /** Parts of speech that fit each kind; `fráza` is never checked. */
@@ -106,7 +106,9 @@ function checkHeadwords(
 		const key = singleWordKey(word);
 		if (!key || kind === "fráza" || !(kind in POS_BY_KIND)) continue;
 
-		const entry = lexicon.entryFor(key);
+		const written = lexicon.entryFor(key);
+		// a spelling without its ё, such as еще, stands for the ё word; checkYo reports the spelling
+		const entry = written?.yoSpelling && !written.partsOfSpeech ? lexicon.entryFor(written.yoSpelling) : written;
 		if (entry?.partsOfSpeech) {
 			checkKind(noteId, kind, word.trim(), entry, report);
 			continue;
@@ -132,6 +134,29 @@ function checkHeadwords(
 	}
 }
 
+/**
+ * Puts ё into a written word where its ё spelling has it, keeping capitals and dropping a stress
+ * mark on the new ё, which is always stressed.
+ */
+function withYo(written: string, yoSpelling: string): string {
+	const letters = [...yoSpelling];
+	let letterIndex = 0;
+	let previousIsYo = false;
+	let result = "";
+
+	for (const character of written) {
+		if (character === STRESS_MARK) {
+			if (!previousIsYo) result += character;
+			continue;
+		}
+		previousIsYo = letters[letterIndex++] === "ё" && /[еЕ]/u.test(character);
+		if (!previousIsYo) result += character;
+		else result += character === "Е" ? "Ё" : "ё";
+	}
+
+	return result;
+}
+
 /** Finds е-spellings of words that are always written with ё, such as еще. */
 function checkYo(notes: readonly CheckedNote[], lexicon: Lexicon, report: Report): void {
 	for (const { noteId, fields } of notes) {
@@ -145,7 +170,7 @@ function checkYo(notes: readonly CheckedNote[], lexicon: Lexicon, report: Report
 					if (!key.includes("е") || key.includes("ё")) continue;
 					const yoSpelling = lexicon.entryFor(key)?.yoSpelling;
 					if (!yoSpelling) continue;
-					report.add("review", "yo.missing", `"${candidate}": write "${yoSpelling}".`, {
+					report.add("review", "yo.missing", `"${candidate}": write "${withYo(candidate, yoSpelling)}".`, {
 						noteId,
 						field,
 					});

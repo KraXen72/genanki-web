@@ -76,12 +76,13 @@ function hasOnlyExcludedSenses(entry) {
 function normalizeForm(form, tags) {
 	if (tags.some((tag) => EXCLUDED_FORM_TAGS.has(tag) || tag.startsWith("error-"))) return;
 
-	const normalized = form.normalize("NFC").toLowerCase();
+	// a grave accent marks secondary stress in compounds, such as "фо̀тоаппара́т"; remove it before
+	// NFC, which would merge it with е or и into one letter
+	const normalized = form.normalize("NFD").replaceAll(GRAVE, "").normalize("NFC").toLowerCase();
 	// a final ъ only appears in spellings from before the 1918 reform
 	if (!normalized.includes(ACUTE) || normalized.endsWith("ъ")) return;
 
-	// a grave accent marks secondary stress in compounds, such as "фо̀тоаппара́т"
-	return normalized.replaceAll(GRAVE, "");
+	return normalized;
 }
 
 /**

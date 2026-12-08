@@ -60,6 +60,10 @@ describe("FrontCodedList", () => {
 	it("refuses a list without a final line break", () => {
 		expect(() => new FrontCodedList("0слово")).toThrow("line 1 has no line break");
 	});
+
+	it("refuses to write an empty line, which the reader cannot load", () => {
+		expect(() => frontCode(["", "слово"])).toThrow("cannot hold an empty line");
+	});
 });
 
 describe("StressDictionary", () => {

@@ -165,7 +165,7 @@ describe("id.format", () => {
 describe("id.word", () => {
 	it("notes an ID whose word differs from the headword", () => {
 		expect(check(note({}, "ru:сделать:general")).notices).toEqual([
-			'note "ru:сделать:general": the ID names "сделать" but the word is "де́лать"; IDs stay unchanged after corrections.',
+			'note "ru:сделать:general": the ID names "сделать" but the word is "де́лать"; if you corrected the word, keep the old ID, otherwise make the ID match the word.',
 		]);
 	});
 

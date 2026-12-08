@@ -178,7 +178,7 @@ function checkIdentity(note: CheckedNote, report: Report): void {
 		report.add(
 			"notice",
 			"id.word",
-			`the ID names "${noteId.split(":")[1]}" but the word is "${word}"; IDs stay unchanged after corrections.`,
+			`the ID names "${noteId.split(":")[1]}" but the word is "${word}"; if you corrected the word, keep the old ID, otherwise make the ID match the word.`,
 			{ noteId },
 		);
 	}

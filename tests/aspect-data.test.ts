@@ -12,6 +12,7 @@ import {
 	serializeAspects,
 	HEADER,
 	markRarePartners,
+	normalizeHeadword,
 	openRussianUsage,
 	RARE,
 	REVIEW_HEADER,
@@ -22,6 +23,7 @@ import { parseTable } from "../scripts/ru-stress/openrussian.mjs";
 import type { AspectEntry } from "../src/validators/ru-aspect/dictionary";
 import { AspectDictionary } from "../src/validators/ru-aspect/dictionary";
 import { INFINITIVE } from "../src/validators/text";
+import { lexiconKey } from "../scripts/ru-lexicon/entries.mjs";
 
 it("extracts template aspect suffixes and partners when reading a Wiktionary verb", () => {
 	const entry = {
@@ -110,6 +112,18 @@ it("shares one dump pass and excludes historical-only entries when building both
 	} finally {
 		await rm(directory, { recursive: true });
 	}
+});
+
+// NFC merges е or и with a grave accent into ѐ or ѝ, which no Russian word contains
+it("removes a secondary-stress grave on е or и from stress forms, headwords and lexicon keys", () => {
+	const written = "сѐльскохозя́йственный".normalize("NFC");
+	const stress = new Set();
+
+	collectStressForms({ forms: [{ form: written }] }, stress);
+
+	expect([...stress]).toEqual(["сельскохозя́йственный"]);
+	expect(normalizeHeadword(written)).toBe("сельскохозя́йственный");
+	expect(lexiconKey(written)).toBe("сельскохозяйственный");
 });
 
 it("parses quoted CSV fields and checks required columns when reading OpenRussian tables", () => {

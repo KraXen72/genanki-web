@@ -1,17 +1,21 @@
+import { INFINITIVE } from "../../src/validators/text.ts";
+
 const ACUTE = "\u0301";
 export const HEADER = "key\tstressed\taspect\tpartners\tsources";
 
 /**
  * Normalizes a source's Cyrillic headword, retaining ё and the main stress mark.
  *
- * One-syllable words lose their mark, because their stress is not ambiguous (врать, not вра́ть).
+ * One-syllable words lose their mark, because their stress is not ambiguous: вра́ть becomes врать.
  */
 export function normalizeHeadword(value) {
 	const word = String(value ?? "")
+		// remove secondary-stress graves before NFC merges them into ѐ or ѝ
+		.normalize("NFD")
+		.replaceAll("\u0300", "")
 		.normalize("NFC")
 		.toLowerCase()
 		.replaceAll("'", ACUTE)
-		.replaceAll("\u0300", "")
 		.trim();
 	// biome-ignore lint/suspicious/noMisleadingCharacterClass: the stress mark is matched on its own, after any letter
 	if (!/^[а-яё\u0301]+$/u.test(word)) return "";
@@ -290,7 +294,6 @@ export function markRarePartners(entries, usage, supplement = []) {
 	return marked;
 }
 
-const INFINITIVE = /(?:ть|ти|чь|ться|тись|чься)$/u;
 
 /** The validator only looks up infinitives, so the web asset leaves out every other row. */
 export function infinitiveEntries(entries) {

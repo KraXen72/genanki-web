@@ -122,6 +122,7 @@ describe("ruLexicon", () => {
 			"больше\tD",
 			"делать\tV",
 			"еще\tE2",
+			"ещё\tD",
 			"забудь\tI",
 			"книга\tNf",
 			"красивый\tA",
@@ -190,6 +191,13 @@ describe("ruLexicon", () => {
 			`note "${NOTE_ID}", Sentence1: "тяжелый": write "тяжёлый".`,
 			`note "${NOTE_ID}", Sentence1: "еще́": write "ещё".`,
 		]);
+	});
+
+	it("checks a headword written without its ё as the ё word, keeping capitals in the suggestion", () => {
+		const result = runOne(ruLexicon, [note({ Word: "Еще́", Kind: "prís" })], assets);
+
+		expect(result.notices).toEqual([]);
+		expect(result.reviewWarnings).toEqual([`note "${NOTE_ID}", Word: "Еще́": write "Ещё".`]);
 	});
 
 	it("accepts words already written with ё", () => {

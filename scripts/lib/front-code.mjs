@@ -9,9 +9,10 @@ import { constants, zstdCompressSync } from "node:zlib";
 
 const MAX_SHARED_LENGTH = 35;
 
-/** Sorts and deduplicates the lines and front-codes them. */
+/** Sorts and deduplicates the lines and front-codes them; an empty line is an error, because the reader cannot load one. */
 export function frontCode(lines) {
 	const sorted = [...new Set(lines)].sort();
+	if (sorted[0] === "") throw new Error("Front-coded lists cannot hold an empty line.");
 	let previous = "";
 
 	const coded = sorted.map((line) => {

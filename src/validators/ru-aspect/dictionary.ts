@@ -1,5 +1,6 @@
 import { decompress } from "fzstd";
 import { fetchDictionaryAsset } from "../asset-cache";
+import { fold } from "../text";
 
 export const ASPECTS = ["impf", "pf", "both"] as const;
 export type Aspect = (typeof ASPECTS)[number];
@@ -20,11 +21,6 @@ export interface AspectEntry {
 	sources: string;
 }
 
-/** Normalizes headwords for matching while preserving ё. */
-export function aspectKey(word: string): string {
-	return word.normalize("NFC").toLowerCase().replaceAll("\u0301", "");
-}
-
 /** An index over the sorted TSV shared with the one-time Anki fixup scripts. */
 export class AspectDictionary {
 	private readonly entries = new Map<string, AspectEntry[]>();
@@ -39,7 +35,7 @@ export class AspectDictionary {
 			if (
 				columns.length !== 5 ||
 				!key ||
-				key !== aspectKey(key) ||
+				key !== fold(key) ||
 				key < previousKey ||
 				!ASPECTS.includes(aspect as Aspect) ||
 				!/^(wikt|or|wikt,or)$/.test(sources)

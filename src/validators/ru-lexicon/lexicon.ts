@@ -19,7 +19,7 @@ export interface LexiconEntry {
 
 /**
  * Parts of speech, noun genders, imperatives and missing ё, built by
- * `scripts/build-ru-aspect.mjs --lexicon` from Wiktionary.
+ * `scripts/build-ru-aspect.mjs --stress --lexicon` (`pnpm ru-data:generate`) from Wiktionary.
  */
 export class Lexicon {
 	private readonly lines: FrontCodedList;

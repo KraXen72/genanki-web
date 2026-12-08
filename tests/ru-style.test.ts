@@ -7,7 +7,7 @@ import { findRules, runOne } from "./helpers/validators";
 
 /** Different subjects, so that sentences built from them do not share an opening. */
 const NAMES = ["Ма́ша", "Пе́тя", "Ко́ля", "Ва́ня", "О́ля", "Да́ша", "Ми́ша", "Са́ша", "Ди́ма", "Ле́на"];
-const lexicon = new Lexicon(frontCode(["дай\tI", "забудь\tI", "мой\tRI"]));
+const lexicon = new Lexicon(frontCode(["дай\tI", "дерни\tE1", "дёрни\tI", "забудь\tI", "мой\tRI"]));
 
 /** One note per sentence, as a batch of single-meaning notes. */
 function notesWith(sentences: string[], extra: Record<string, string> = {}): CheckedNote[] {
@@ -47,6 +47,12 @@ describe("style.imperatives", () => {
 		expect(runOne(ruStyle, notes, { lexicon }).reviewWarnings).toEqual([
 			"batch: 4 of 10 sentences use an imperative; keep it to 30% or fewer.",
 		]);
+	});
+
+	it.each(["Дёрни", "Дерни"])("counts the imperative %s, written with or without ё", (verb) => {
+		const notes = notesWith([...plain(6), ...NAMES.slice(6).map((name) => `${verb} ${name}.`)]);
+
+		expect(rulesFor(notes)).toContain("review style.imperatives");
 	});
 
 	it("allows exactly 30%", () => {

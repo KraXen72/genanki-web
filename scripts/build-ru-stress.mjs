@@ -9,8 +9,8 @@
  *    OpenRussian's stress is ignored, because Wiktionary is more often right when they disagree.
  * 3. `supplement.txt` adds hand-picked forms that both sources lack.
  *
- * A spelling can have several accepted stresses, such as "за́мок" and "замо́к", so the rule
- * compares whole spellings, not single forms.
+ * A spelling can have several accepted stresses, such as "за́мок" and "замо́к", so the merge keeps
+ * every stress that the winning source lists for a spelling.
  *
  * The text has one sorted stressed word form per line, front-coded by `scripts/lib/front-code.mjs`
  * and compressed with zstd, which the app decompresses after downloading it.

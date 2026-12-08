@@ -24,11 +24,9 @@ const FUNCTION_WORDS = new Set(
   или если когда где кто чем там тут здесь все`.split(/\s+/u),
 );
 
-/** Lowercase words without stress marks, with ё read as е. */
+/** Lowercase words without stress marks; ё stays. */
 function wordsOf(sentence: string): string[] {
-	return (fold(sentence).match(/[\p{Script=Cyrillic}]+(?:-[\p{Script=Cyrillic}]+)*/gu) ?? []).map((word) =>
-		word.replaceAll("ё", "е"),
-	);
+	return fold(sentence).match(/[\p{Script=Cyrillic}]+(?:-[\p{Script=Cyrillic}]+)*/gu) ?? [];
 }
 
 function sentencesOf(notes: readonly CheckedNote[]): string[] {
@@ -40,7 +38,10 @@ function sentencesOf(notes: readonly CheckedNote[]): string[] {
 function checkOpeners(sentences: string[], report: Report): void {
 	const counts = new Map<string, number>();
 	for (const sentence of sentences) {
-		const [first, second] = wordsOf(sentence);
+		// openers and FUNCTION_WORDS read ё as е, so "её" and "ее" count as the same word
+		const [first, second] = wordsOf(sentence)
+			.slice(0, 2)
+			.map((word) => word.replaceAll("ё", "е"));
 		if (!second || (FUNCTION_WORDS.has(first) && FUNCTION_WORDS.has(second))) continue;
 		const opener = `${first} ${second}`;
 		counts.set(opener, (counts.get(opener) ?? 0) + 1);
@@ -57,9 +58,13 @@ function checkOpeners(sentences: string[], report: Report): void {
 	}
 }
 
-/** An imperative that is also a pronoun, such as мой, does not count. */
+/**
+ * An imperative that is also a pronoun, such as мой, does not count. A word written without its ё,
+ * such as дерни, is looked up with it.
+ */
 function isImperative(word: string, lexicon: Lexicon): boolean {
-	const entry = lexicon.entryFor(word);
+	const written = lexicon.entryFor(word);
+	const entry = written?.yoSpelling ? lexicon.entryFor(written.yoSpelling) : written;
 	return Boolean(entry?.isImperative && !entry.partsOfSpeech.includes("R"));
 }
 

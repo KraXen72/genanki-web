@@ -1,11 +1,7 @@
 import { expect, it } from "vitest";
 import { ruAspect } from "../src/validators/ru-aspect";
-import {
-	AspectDictionary,
-	ASPECT_HEADER,
-	aspectKey,
-	loadAspectDictionary,
-} from "../src/validators/ru-aspect/dictionary";
+import { AspectDictionary, ASPECT_HEADER, loadAspectDictionary } from "../src/validators/ru-aspect/dictionary";
+import { fold } from "../src/validators/text";
 import { findRules, runOne } from "./helpers/validators";
 
 const realDictionary = await loadAspectDictionary();
@@ -66,7 +62,7 @@ it.each(["врать", "скрыть", "ржать"])(
 		expect(entries.length).toBeGreaterThan(0);
 		for (const entry of entries) {
 			expect(entry.stressed).toBe(key);
-			expect([...entry.partners, ...entry.rarePartners].map(aspectKey)).not.toContain(key);
+			expect([...entry.partners, ...entry.rarePartners].map(fold)).not.toContain(key);
 		}
 	},
 );
@@ -91,7 +87,7 @@ it("preserves ё when normalizing dictionary keys", () => {
 	const word = "Ё́ЖИТЬСЯ".normalize("NFD");
 	const dictionary = new AspectDictionary(`${ASPECT_HEADER}\nёжиться\tёжиться\timpf\t\twikt\n`);
 
-	const entries = dictionary.entriesFor(aspectKey(word));
+	const entries = dictionary.entriesFor(fold(word));
 
 	expect(entries).toEqual([
 		{

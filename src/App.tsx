@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, Show } from 'solid-js';
+import { createEffect, createSignal, onCleanup, Show } from 'solid-js';
 import { BatchEditor, type ProcessingStage } from './components/BatchEditor';
 import type { Download } from './components/ExportResult';
 import { TemplatePicker } from './components/TemplatePicker';
@@ -27,8 +27,8 @@ function App() {
   const [download, setDownload] = createSignal<Download>();
 
   const exporter = new Exporter();
-  preloadValidators();
   const selectedPack = () => packs().find((pack) => pack.manifest.key === selectedKey())!;
+  createEffect(() => preloadValidators(selectedPack()));
   let operation = 0;
 
   function releaseDownload() {

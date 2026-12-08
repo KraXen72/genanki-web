@@ -1,33 +1,32 @@
 import type { Pack } from '../core/packs';
 import { getPath } from '../core/paths';
-import { checkRussianStress } from './ru-stress';
-import { loadStressDictionary } from './ru-stress/dictionary';
-import { checkRussianAspect } from './ru-aspect';
+import { Report } from './report';
+import { ruAspect } from './ru-aspect';
 import { loadAspectDictionary } from './ru-aspect/dictionary';
+import { ruStress } from './ru-stress';
+import { loadStressDictionary } from './ru-stress/dictionary';
+import type { AssetName, Assets, CheckedNote, Validator, ValidatorResult } from './types';
 
-/** A note's raw input values, keyed by the validator's declared Anki field names. */
-export interface CheckedNote {
-  noteId: string;
-  fields: Record<string, string>;
-}
+export type { CheckedNote, ValidatorResult } from './types';
 
-/** Separates blocking content errors, review warnings, and informational notices. */
-export interface ValidatorResult {
-  errors: string[];
-  /** Possible problems the user must confirm before exporting. */
-  reviewWarnings: string[];
-  /** Information that does not need a decision, such as what could not be checked. */
-  notices: string[];
-}
-
-type Validator = (notes: CheckedNote[]) => Promise<ValidatorResult>;
 type ValidatorName = NonNullable<Pack['manifest']['validators']>[number]['name'];
 
 // packs select validators by name because imported packs cannot run their own code
 const validators: Record<ValidatorName, Validator> = {
-  'ru-stress': checkRussianStress,
-  'ru-aspect': checkRussianAspect,
+  'ru-stress': ruStress,
+  'ru-aspect': ruAspect,
 };
+
+// each loader is memoized and retries after a failed download
+const assetLoaders: { [Name in AssetName]: () => Promise<Assets[Name]> } = {
+  stress: loadStressDictionary,
+  aspect: loadAspectDictionary,
+};
+
+async function loadAssets(names: readonly AssetName[]): Promise<Partial<Assets>> {
+  const loaded = await Promise.all(names.map((name) => assetLoaders[name]()));
+  return Object.fromEntries(names.map((name, index) => [name, loaded[index]]));
+}
 
 function collectNotes(
   notes: Record<string, unknown>[],
@@ -46,27 +45,27 @@ function collectNotes(
   });
 }
 
-/** Runs the validators a pack opted into. Packs that declare none get an empty result. */
+/** Runs the validators a pack opted into, one after another. Packs that declare none get an empty result. */
 export async function runValidators(
   pack: Pack,
   notes: Record<string, unknown>[],
 ): Promise<ValidatorResult> {
-  const results = await Promise.all(
-    (pack.manifest.validators ?? []).map(({ name, fields }) => {
-      return validators[name](collectNotes(notes, pack, fields));
-    }),
-  );
+  const report = new Report(notes.map((note) => note.id as string));
 
-  return {
-    errors: results.flatMap((result) => result.errors),
-    reviewWarnings: results.flatMap((result) => result.reviewWarnings),
-    notices: results.flatMap((result) => result.notices),
-  };
+  for (const { name, fields } of pack.manifest.validators ?? []) {
+    const validator = validators[name];
+    const assets = await loadAssets(validator.assets);
+    validator.check(collectNotes(notes, pack, fields), assets as Assets, report);
+  }
+
+  return report.result();
 }
 
-/** Starts downloading validator data in the background, so the first validation is not slowed. */
-export function preloadValidators(): void {
+/** Starts downloading only the assets this pack's validators use, so the first validation is not slowed. */
+export function preloadValidators(pack: Pack): void {
+  const names = new Set(
+    (pack.manifest.validators ?? []).flatMap(({ name }) => validators[name].assets),
+  );
   // a failed download is retried and reported by the validation that needs it
-  loadStressDictionary().catch(() => {});
-  loadAspectDictionary().catch(() => {});
+  loadAssets([...names]).catch(() => {});
 }

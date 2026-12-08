@@ -1,5 +1,6 @@
-import { loadStressDictionary, type StressDictionary } from './dictionary';
-import type { CheckedNote, ValidatorResult } from '..';
+import type { StressDictionary } from './dictionary';
+import type { CheckedNote, Validator } from '../types';
+import type { Report } from '../report';
 
 const STRESS_MARK = '\u0301';
 const RUSSIAN_WORD = /[\p{Script=Cyrillic}\u0301]+/gu;
@@ -13,10 +14,6 @@ interface StressedWord {
   unstressed: string;
 }
 
-function removeStress(word: string): string {
-  return word.replaceAll(STRESS_MARK, '');
-}
-
 /** Words without a mark have nothing to check, and ё already shows the stress. */
 function findStressedWords(noteId: string, field: string, text: string): StressedWord[] {
   const words = text.normalize('NFC').match(RUSSIAN_WORD) ?? [];
@@ -24,54 +21,54 @@ function findStressedWords(noteId: string, field: string, text: string): Stresse
 
   return checkable.map((written) => {
     const stressed = written.toLowerCase();
-    return { noteId, field, written, stressed, unstressed: removeStress(stressed) };
+    return { noteId, field, written, stressed, unstressed: stressed.replaceAll(STRESS_MARK, '') };
   });
 }
 
-function lookUpStress(
+/** Compares stress marks with the dictionary; words it lacks are only listed. */
+function checkDictionary(
+  notes: readonly CheckedNote[],
   dictionary: StressDictionary,
-  unstressedWords: Set<string>,
-): Map<string, string[]> {
+  report: Report,
+): void {
+  const words = notes.flatMap(({ noteId, fields }) =>
+    Object.entries(fields).flatMap(([field, text]) => findStressedWords(noteId, field, text)),
+  );
   const acceptedForms = new Map<string, string[]>();
-
-  for (const unstressed of unstressedWords) {
+  for (const unstressed of new Set(words.map((word) => word.unstressed))) {
     const forms = dictionary.stressesOf(unstressed);
     if (forms.length) acceptedForms.set(unstressed, forms);
   }
 
-  return acceptedForms;
+  const uncheckedWords = new Set<string>();
+  for (const word of words) {
+    const accepted = acceptedForms.get(word.unstressed);
+    if (!accepted) {
+      uncheckedWords.add(word.stressed);
+    } else if (!accepted.includes(word.stressed)) {
+      const listed = accepted.map((form) => `"${form}"`).join(' or ');
+      report.add(
+        'review',
+        'stress.dictionary',
+        `"${word.written}" has unexpected stress; the dictionary has ${listed}.`,
+        { noteId: word.noteId, field: word.field },
+      );
+    }
+  }
+
+  if (uncheckedWords.size) {
+    report.add(
+      'notice',
+      'stress.unknown',
+      `Stress not checked (not in the dictionary): ${[...uncheckedWords].join(', ')}.`,
+    );
+  }
 }
 
-function describeWrongStress(word: StressedWord, acceptedForms: string[]): string {
-  const accepted = acceptedForms.map((form) => `"${form}"`).join(' or ');
-
-  return `note "${word.noteId}", ${word.field}: "${word.written}" has unexpected stress; the dictionary has ${accepted}.`;
-}
-
-/** Warns about stress marks that differ from the dictionary. Words it lacks are only counted. */
-export async function checkRussianStress(notes: CheckedNote[]): Promise<ValidatorResult> {
-  const words = notes.flatMap(({ noteId, fields }) =>
-    Object.entries(fields).flatMap(([field, text]) => findStressedWords(noteId, field, text)),
-  );
-  const unstressedWords = new Set(words.map((word) => word.unstressed));
-  const acceptedForms = lookUpStress(await loadStressDictionary(), unstressedWords);
-
-  const wrongStress = words.filter((word) => {
-    return acceptedForms.get(word.unstressed)?.includes(word.stressed) === false;
-  });
-  const uncheckedWords = new Set(
-    words.filter((word) => !acceptedForms.has(word.unstressed)).map((word) => word.stressed),
-  );
-
-  const notices = uncheckedWords.size
-    ? [`Stress not checked (not in the dictionary): ${[...uncheckedWords].join(', ')}.`]
-    : [];
-
-  return {
-    errors: [],
-    reviewWarnings: wrongStress.map((word) => {
-      return describeWrongStress(word, acceptedForms.get(word.unstressed)!);
-    }),
-    notices,
-  };
-}
+/** Checks Russian stress marks in the declared fields. */
+export const ruStress: Validator<'stress'> = {
+  assets: ['stress'],
+  check(notes, { stress }, report) {
+    checkDictionary(notes, stress, report);
+  },
+};

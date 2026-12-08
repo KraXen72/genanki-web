@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { checkRussianAspect, MOTION_PAIRS } from '../src/validators/ru-aspect';
+import { MOTION_PAIRS, ruAspect } from '../src/validators/ru-aspect';
 import { AspectDictionary, ASPECT_HEADER } from '../src/validators/ru-aspect/dictionary';
+import { runOne } from './helpers/validators';
 
 const fixture = JSON.parse(
   readFileSync(new URL('./fixtures/ru-aspect.json', import.meta.url), 'utf8'),
@@ -11,40 +12,40 @@ const dictionary = new AspectDictionary(
 );
 
 function check(fields: Record<string, string>) {
-  return checkRussianAspect([{ noteId: 'ru:тест:general', fields }], dictionary);
+  return runOne(ruAspect, [{ noteId: 'ru:тест:general', fields }], { aspect: dictionary });
 }
 
-it('accepts an imperfective verb when the dictionary agrees', async () => {
+it('accepts an imperfective verb when the dictionary agrees', () => {
   const fields = { Word: 'де́лать', Kind: 'slov', Aspect: 'impf', Partner: 'сде́лать' };
 
-  const result = await check(fields);
+  const result = check(fields);
 
   expect(result).toEqual({ errors: [], reviewWarnings: [], notices: [] });
 });
 
-it('returns a pasteable dictionary correction when the aspect is wrong', async () => {
+it('returns a pasteable dictionary correction when the aspect is wrong', () => {
   const notes = [
     { noteId: 'ru:сделать:general', fields: { Word: 'сде́лать', Kind: 'slov', Aspect: 'impf' } },
   ];
 
-  const result = await checkRussianAspect(notes, dictionary);
+  const result = runOne(ruAspect, notes, { aspect: dictionary });
 
   expect(result.errors).toEqual([
     'note "ru:сделать:general": aspect is "impf", but the dictionary has "сде́лать" as "pf" (partner: де́лать). Fix aspect.',
   ]);
 });
 
-it('requires aspect when kind identifies a verb', async () => {
+it('requires aspect when kind identifies a verb', () => {
   const fields = { Word: 'де́лать', Kind: 'slov' };
 
-  const result = await check(fields);
+  const result = check(fields);
 
   expect(result.errors).toEqual([
     'note "ru:тест:general": kind is "slov" but aspect is missing. Add aspect = "impf" | "pf" | "both".',
   ]);
 });
 
-it('rejects all verb-only fields when kind identifies a noun', async () => {
+it('rejects all verb-only fields when kind identifies a noun', () => {
   const fields = {
     Word: 'кни́га',
     Kind: 'pod.m:ž',
@@ -53,7 +54,7 @@ it('rejects all verb-only fields when kind identifies a noun', async () => {
     Motion: 'unidir',
   };
 
-  const result = await check(fields);
+  const result = check(fields);
 
   expect(result.errors).toEqual(
     ['aspect', 'partner', 'motion'].map(
@@ -63,10 +64,10 @@ it('rejects all verb-only fields when kind identifies a noun', async () => {
   );
 });
 
-it('allows export with a notice when a verb is missing from the dictionary', async () => {
+it('allows export with a notice when a verb is missing from the dictionary', () => {
   const fields = { Word: 'блабла́ть', Kind: 'slov', Aspect: 'impf' };
 
-  const result = await check(fields);
+  const result = check(fields);
 
   expect(result).toEqual({
     errors: [],
@@ -75,10 +76,10 @@ it('allows export with a notice when a verb is missing from the dictionary', asy
   });
 });
 
-it.each(['impf', 'pf', 'both'])('accepts %s when the verb is biaspectual', async (aspect) => {
+it.each(['impf', 'pf', 'both'])('accepts %s when the verb is biaspectual', (aspect) => {
   const fields = { Word: 'испо́льзовать', Kind: 'slov', Aspect: aspect };
 
-  const result = await check(fields);
+  const result = check(fields);
 
   expect(result.errors).toEqual([]);
   expect(result.reviewWarnings).toEqual([]);
@@ -97,18 +98,18 @@ it.each([
   ['засыпать', 'pf', false],
   ['засыпать', 'impf', false],
   ['засыпать', 'both', true],
-])('resolves %s as %s using written stress', async (word, aspect, rejected) => {
+])('resolves %s as %s using written stress', (word, aspect, rejected) => {
   const fields = { Word: word, Kind: 'slov', Aspect: aspect };
 
-  const result = await check(fields);
+  const result = check(fields);
 
   expect(result.errors.length > 0).toBe(rejected);
 });
 
-it('checks the first token when a phrase is headed by a verb', async () => {
+it('checks the first token when a phrase is headed by a verb', () => {
   const fields = { Word: 'ИМЕ́ТЬ в виду́'.normalize('NFD'), Kind: 'slov', Aspect: 'pf' };
 
-  const result = await check(fields);
+  const result = check(fields);
 
   expect(result.errors).toEqual([
     'note "ru:тест:general": aspect is "pf", but the dictionary has "име́ть" as "impf". Fix aspect.',
@@ -119,10 +120,10 @@ it.each([
   ['чита́ть', true],
   ['читать, де́лать', false],
   ['де́лать', false],
-])('requests partner review only when none of %s match', async (partner, warn) => {
+])('requests partner review only when none of %s match', (partner, warn) => {
   const fields = { Word: 'сде́лать', Kind: 'slov', Aspect: 'pf', Partner: partner };
 
-  const result = await check(fields);
+  const result = check(fields);
 
   expect(result.errors).toEqual([]);
   expect(result.reviewWarnings).toEqual(
@@ -134,10 +135,10 @@ it.each([
   );
 });
 
-it('allows an unlisted partner when the dictionary has no partners', async () => {
+it('allows an unlisted partner when the dictionary has no partners', () => {
   const fields = { Word: 'име́ть', Kind: 'slov', Aspect: 'impf', Partner: 'заиме́ть' };
 
-  const result = await check(fields);
+  const result = check(fields);
 
   expect(result.reviewWarnings).toEqual([]);
 });
@@ -147,12 +148,12 @@ it.each(
     [unidir, 'unidir'],
     [multidir, 'multidir'],
   ]),
-)('requires %s to have motion = %s', async (word, motion) => {
+)('requires %s to have motion = %s', (word, motion) => {
   const fields = { Word: word, Kind: 'slov', Aspect: 'impf' };
 
-  const missing = await check(fields);
-  const wrong = await check({ ...fields, Motion: motion === 'unidir' ? 'multidir' : 'unidir' });
-  const correct = await check({ ...fields, Motion: motion });
+  const missing = check(fields);
+  const wrong = check({ ...fields, Motion: motion === 'unidir' ? 'multidir' : 'unidir' });
+  const correct = check({ ...fields, Motion: motion });
 
   expect(missing.errors).toEqual([
     `note "ru:тест:general": motion verb "${word}" needs motion = "${motion}".`,
@@ -163,10 +164,10 @@ it.each(
 
 it.each(['прийти́', 'блабла́ть'])(
   'rejects motion when %s is outside the unprefixed table',
-  async (word) => {
+  (word) => {
     const fields = { Word: word, Kind: 'slov', Aspect: 'pf', Motion: 'unidir' };
 
-    const result = await check(fields);
+    const result = check(fields);
 
     expect(result.errors).toEqual([
       `note "ru:тест:general": motion is only allowed for the 14 unprefixed paired verbs of motion. Remove motion from "${word}".`,
@@ -178,10 +179,10 @@ it.each([
   ['так де́лать', true],
   ['блабла́ть', false],
   ['кни́га', false],
-])('reviews kind for %s when the final verb-like token is known', async (word, warn) => {
+])('reviews kind for %s when the final verb-like token is known', (word, warn) => {
   const fields = { Word: word, Kind: 'fráza' };
 
-  const result = await check(fields);
+  const result = check(fields);
 
   expect(result.errors).toEqual([]);
   expect(result.reviewWarnings).toEqual(

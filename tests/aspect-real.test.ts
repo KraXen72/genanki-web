@@ -1,6 +1,14 @@
 import { expect, it } from 'vitest';
-import { checkRussianAspect } from '../src/validators/ru-aspect';
-import { AspectDictionary, ASPECT_HEADER, aspectKey } from '../src/validators/ru-aspect/dictionary';
+import { ruAspect } from '../src/validators/ru-aspect';
+import {
+  AspectDictionary,
+  ASPECT_HEADER,
+  aspectKey,
+  loadAspectDictionary,
+} from '../src/validators/ru-aspect/dictionary';
+import { runOne } from './helpers/validators';
+
+const realDictionary = await loadAspectDictionary();
 
 it.each([
   ['де́лать', 'impf', false],
@@ -10,18 +18,18 @@ it.each([
   ['засыпать', 'pf', false],
   ['засыпать', 'impf', false],
   ['име́ть в виду́', 'impf', false],
-])('checks real-data aspect of %s as %s', async (word, aspect, rejected) => {
+])('checks real-data aspect of %s as %s', (word, aspect, rejected) => {
   const notes = [
     { noteId: 'ru:реальные-данные:general', fields: { Word: word, Kind: 'slov', Aspect: aspect } },
   ];
 
-  const result = await checkRussianAspect(notes);
+  const result = runOne(ruAspect, notes, { aspect: realDictionary });
 
   expect(result.errors.length > 0).toBe(rejected);
   expect(result.notices).toEqual([]);
 });
 
-it('accepts a specific aspect with a notice when real data lists a biaspectual verb', async () => {
+it('accepts a specific aspect with a notice when real data lists a biaspectual verb', () => {
   const notes = [
     {
       noteId: 'ru:использовать:general',
@@ -29,7 +37,7 @@ it('accepts a specific aspect with a notice when real data lists a biaspectual v
     },
   ];
 
-  const result = await checkRussianAspect(notes);
+  const result = runOne(ruAspect, notes, { aspect: realDictionary });
 
   expect(result.errors).toEqual([]);
   expect(result.notices).toEqual([

@@ -569,3 +569,29 @@ test('aligns desktop inputs and footer, with icons at the start of buttons', asy
     });
   expect(themeButtons).toEqual(Array(3).fill({ width: 44, height: 44 }));
 });
+
+test('validates a basic batch without downloading Russian validator data', async ({ page }) => {
+  const dictionaryRequests: string[] = [];
+  // the default Russian pack starts its downloads on load; they fail here, so any later use shows
+  await page.route(/\.(?:tsv|txt)(?:-[^/]+)?\.zst$/, async (route) => {
+    dictionaryRequests.push(route.request().url());
+    await route.abort();
+  });
+  await page.goto('./');
+  await page.getByLabel('Note type').selectOption('basic');
+  const requestsBeforeValidation = dictionaryRequests.length;
+
+  await page.getByLabel('Paste the completed TOML batch').fill(`format_version = 1
+template = "basic"
+template_version = 1
+[[notes]]
+id = "study:photosynthesis"
+question = "What does photosynthesis produce?"
+answer = "Glucose and oxygen."
+`);
+  await page.getByRole('button', { name: 'Validate', exact: true }).click();
+
+  await expect(page.getByText('Batch valid', { exact: true })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(dictionaryRequests).toHaveLength(requestsBeforeValidation);
+});

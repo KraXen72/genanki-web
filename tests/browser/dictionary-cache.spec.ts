@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 test.skip(!process.env.E2E_PRODUCTION, 'Dictionary caching uses production content-hashed URLs.');
 
 const CACHE_NAME = 'genanki-web:dictionary-assets:v1';
-const dictionaryAsset = /\/(?:aspects\.tsv|dictionary\.txt)(?:-[^/]+)?\.zst$/;
+const dictionaryAsset = /\/(?:aspects\.tsv|dictionary\.txt|lexicon\.txt)(?:-[^/]+)?\.zst$/;
 const toml = `format_version = 1
 template = "russian-vocabulary"
 template_version = 3
@@ -26,7 +26,7 @@ async function validate(page: Page) {
   await expect(page.getByText('Batch valid', { exact: true })).toBeVisible();
 }
 
-test('reuses both hashed dictionaries across reloads when dictionary downloads are blocked', async ({
+test('reuses all hashed dictionaries across reloads when dictionary downloads are blocked', async ({
   page,
 }) => {
   const requested: string[] = [];
@@ -44,9 +44,11 @@ test('reuses both hashed dictionaries across reloads when dictionary downloads a
   await page.reload();
   await validate(page);
 
-  expect(firstDownloads).toHaveLength(2);
+  expect(firstDownloads).toHaveLength(3);
   for (const url of firstDownloads) {
-    expect(new URL(url).pathname).toMatch(/\/(?:aspects\.tsv|dictionary\.txt)-[\w-]+\.zst$/);
+    expect(new URL(url).pathname).toMatch(
+      /\/(?:aspects\.tsv|dictionary\.txt|lexicon\.txt)-[\w-]+\.zst$/,
+    );
   }
   expect(requested).toEqual(firstDownloads);
   await page
@@ -69,7 +71,7 @@ test('downloads current hashes when persistent storage contains older dictionary
   await page.goto('./docs.html');
   await page.evaluate(async (name) => {
     const cache = await caches.open(name);
-    for (const asset of ['aspects.tsv', 'dictionary.txt']) {
+    for (const asset of ['aspects.tsv', 'dictionary.txt', 'lexicon.txt']) {
       const oldUrl = new URL(`assets/${asset}-outdated.zst`, location.href).href;
       await cache.put(oldUrl, new Response('outdated dictionary bytes'));
     }
@@ -78,12 +80,12 @@ test('downloads current hashes when persistent storage contains older dictionary
   await page.goto('./');
   await validate(page);
 
-  expect(requested).toHaveLength(2);
+  expect(requested).toHaveLength(3);
   expect(requested.every((url) => !url.includes('-outdated.zst'))).toBe(true);
   const cached = await page.evaluate(async (urls) => {
     return Promise.all(urls.map(async (url) => (await caches.match(url))?.ok === true));
   }, requested);
-  expect(cached).toEqual([true, true]);
+  expect(cached).toEqual([true, true, true]);
 });
 
 for (const failure of ['unavailable', 'read-denied', 'write-denied'] as const) {
@@ -112,7 +114,7 @@ for (const failure of ['unavailable', 'read-denied', 'write-denied'] as const) {
     await page.reload();
     await validate(page);
 
-    expect(requested).toHaveLength(4);
+    expect(requested).toHaveLength(6);
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 }

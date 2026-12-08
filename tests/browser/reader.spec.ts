@@ -507,7 +507,8 @@ test("while the next sentences download, the answered one cannot be answered aga
 	const answered = await card.getAttribute("data-sentence");
 
 	// a much larger vocabulary needs shards that fail to download
-	await page.route(/\/b[2-7]-[^/]*\.json\.zst$/, (route) => route.abort());
+	// dev serves b2-1.json.zst; production adds a content hash, as in b2-1.json-AbC123.zst
+	await page.route(/\/b[2-7]-\d+\.json[^/]*\.zst$/, (route) => route.abort());
 	await page.getByRole("button", { name: "Settings" }).click();
 	await dialog.getByRole("radio", { name: "16,000 words" }).click();
 	await closeFirstVisit(page);

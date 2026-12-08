@@ -166,7 +166,7 @@ Natural spoken Slovak, as a native would say it, in the same register.
 - **Personal over impersonal** (`nič nevidím`, not `tu nič nevidno`). Everyday words: `či`, `proste`, `obloha` over `nebo`.
 - **Use the meaning's `sk` word** where it reads naturally.
 - **Keep diminutives** (`приве́тик` -> `ahojky`). **Names in Slovak spelling** (`Ка́тя` -> `Kaťa`).
-- **Quotes:** `„...“`, never `«...»`.
+- **Quotes:** `„...“`, never `«...»`. Russian sentences use `«...»`.
 
 # D. Stress marks
 

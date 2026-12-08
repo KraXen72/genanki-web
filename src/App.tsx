@@ -245,19 +245,51 @@ function App() {
 							Packages use the <code>genanki</code> Python library in Pyodide. Import the downloaded package into Anki
 							or AnkiDroid. Russian TTS requires AnkiDroid <code>2.17+</code> and a Russian voice.
 						</p>
-						<p>Stable IDs support updates; Anki import options and local edits affect reimports.</p>
 						<p>
-							Additional validation uses data from{" "}
-							<a class="link" href="https://en.wiktionary.org">
+							Keep note IDs the same to update existing notes when you reimport. Anki's import options and your own
+							edits in Anki also affect what changes.
+						</p>
+						<p>
+							The Russian checks use data from{" "}
+							<a class="link" href="https://en.wiktionary.org" target="_blank" rel="noreferrer">
 								Wiktionary
 							</a>{" "}
 							and{" "}
-							<a class="link" href="https://en.openrussian.org">
+							<a class="link" href="https://en.openrussian.org" target="_blank" rel="noreferrer">
 								OpenRussian
+							</a>{" "}
+							(CC BY-SA 4.0). genanki read uses sentences from{" "}
+							<a class="link" href="https://tatoeba.org" target="_blank" rel="noreferrer">
+								Tatoeba
+							</a>{" "}
+							(CC BY 2.0 FR),{" "}
+							<a class="link" href="https://opus.nlpl.eu" target="_blank" rel="noreferrer">
+								OpenSubtitles via OPUS
+							</a>{" "}
+							and the{" "}
+							<a class="link" href="https://wortschatz.uni-leipzig.de" target="_blank" rel="noreferrer">
+								Leipzig Corpora Collection
 							</a>
-							, licensed under{" "}
-							<a class="link" href="https://creativecommons.org/licenses/by-sa/4.0/">
-								CC BY-SA 4.0
+							, word ranks from{" "}
+							<a class="link" href="https://github.com/rspeer/wordfreq" target="_blank" rel="noreferrer">
+								wordfreq
+							</a>{" "}
+							(CC BY-SA 4.0), stress marks from{" "}
+							<a class="link" href="https://github.com/Den4ikAI/ruaccent" target="_blank" rel="noreferrer">
+								ruaccent
+							</a>{" "}
+							(MIT), and translations from{" "}
+							<a class="link" href="https://github.com/Helsinki-NLP/Opus-MT" target="_blank" rel="noreferrer">
+								OPUS-MT
+							</a>{" "}
+							(CC BY 4.0). Licenses and details are in the{" "}
+							<a
+								class="link"
+								href="https://github.com/KraXen72/genanki-web/blob/main/docs/third-party-notices.md"
+								target="_blank"
+								rel="noreferrer"
+							>
+								third-party notices
 							</a>
 							.
 						</p>

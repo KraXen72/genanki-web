@@ -26,7 +26,7 @@ import {
 	settings,
 	writeTodayCount,
 } from "./settings";
-import { SettingsDialog } from "./Settings";
+import { CONTROL_HINTS, SettingsDialog } from "./Settings";
 import type { Swipe } from "./swipe";
 import { listenForSwipes } from "./swipe";
 import { removeStress, transliterate } from "./text";
@@ -530,7 +530,7 @@ export function Reader() {
 						class="reader-machine pointer-events-none absolute bottom-1.5 right-2.5 text-xs opacity-30"
 						title="Translated automatically by OPUS-MT"
 					>
-						MTL
+						MT
 					</span>
 				</Show>
 			</div>
@@ -564,12 +564,8 @@ export function Reader() {
 						</For>
 					</div>
 				</Show>
-				<p class="touch-only mt-3 text-center text-xs text-base-content/60">
-					Swipe up to show · left for Good · right for Again
-				</p>
-				<p class="mouse-only mt-3 text-center text-xs text-base-content/50">
-					Space shows the answer · 1–4 answer · P plays audio · U undoes
-				</p>
+				<p class="touch-only mt-3 text-center text-xs text-base-content/60">{CONTROL_HINTS.touch}</p>
+				<p class="mouse-only mt-3 text-center text-xs text-base-content/50">{CONTROL_HINTS.keyboard}</p>
 			</div>
 
 			<Show when={menu()} keyed>

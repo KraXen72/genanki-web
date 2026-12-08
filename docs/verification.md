@@ -56,6 +56,4 @@ If the private vetted fixture is present (`tests/fixtures/private/vetted-notes.j
 
 ## AnkiDroid and deployment checks
 
-AnkiDroid device checks remain: import/reimport behavior, review-progress preservation, Russian TTS playback, and card theme inheritance. Import settings, local edits, and note-type compatibility affect updates.
-
-The GitHub Actions workflow configures static Pages deployment. Publishing requires repository Pages settings and a successful remote workflow run.
+AnkiDroid device checks remain: import/reimport behavior, review-progress preservation, Russian TTS playback, and card theme inheritance. See [Identity and updates](design.md#identity-and-updates) for what affects reimports.

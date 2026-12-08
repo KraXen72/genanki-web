@@ -23,7 +23,7 @@ GitHub Pages serves the site, template assets, dictionaries, and Python runtime 
 | Pack loading             | `src/core/packs.ts`, `src/core/paths.ts`                               | Bundled/imported pack loading, file paths, schemas, and resource bounds                |
 | Input and compilation    | `src/core/schema.ts`, `src/core/validation.ts`, `src/core/compiler.ts` | TOML validation, identities, duplicates, destinations, fields, labels, and tags        |
 | LLM instructions         | `prompts/queue.md`, each pack's `prompt.md`, `src/core/prompt.ts`      | Shared queue rules, subject instructions, and schema-derived references/examples       |
-| Content validation       | `src/validators/`                                                      | Russian stress and verb checks                                                         |
+| Content validation       | `src/validators/`                                                      | Russian stress, aspect, lexicon, text-quality and batch-style checks                   |
 | Worker client            | `src/runtime/exporter.ts`, `src/runtime/protocol.ts`                   | Worker lifecycle, progress, cancellation, and transferred bytes                        |
 | Python runtime           | `src/runtime/export.worker.ts`, `bootstrap.py`, `adapter.py`           | Runtime initialization, package construction, verification, and temporary-file cleanup |
 | Template authoring guide | `src/docs/`, `examples/vocabulary-starter/`                            | Browser documentation and the downloadable starter pack                                |
@@ -40,9 +40,9 @@ The compiler HTML-escapes input values and expands label mappings. It passes car
 
 ## Russian vocabulary
 
-`templates/russian-vocabulary/template.toml` defines **Russian vocabulary v4**, model ID `1401682072`, with 19 fields and two cards per note. Its TOML input version is **2**. Each note contains one to three meanings. Each meaning has Slovak and English text and an optional Russian sentence with its Slovak translation.
+`templates/russian-vocabulary/template.toml` defines **Russian vocabulary v4**, model ID `1401682072`, with 19 fields and two cards per note. Its TOML input version is **3**. Each note contains one to three meanings. Each meaning has Slovak and English text, a Russian example sentence, and its Slovak translation.
 
-The pack maps kind, aspect, and motion slugs to Slovak display labels. Its `ru-stress` validator checks marked words, partners, and Russian examples. Its `ru-aspect` validator checks verb aspect, partners, and the 14 unprefixed motion pairs. See [Validators](packs.md#validators) for dictionary generation and caching. The desktop tools read the generated aspect TSV.
+The pack maps kind, aspect, and motion slugs to Slovak display labels. Its `ru-stress` validator checks marked words, partners, and Russian examples. Its `ru-aspect` validator checks verb aspect, partners, and the 14 unprefixed motion pairs. `ru-lexicon`, `ru-text` and `ru-style` check parts of speech, text quality and batch habits; the [bundled validators table](packs.md#bundled-validators) lists every check. See [Validators](packs.md#validators) for dictionary generation and caching. The desktop tools read the generated aspect TSV.
 
 Card templates use Anki's native Russian TTS expressions. Playback requires a Russian voice and AnkiDroid 2.17+ on Android. Review the generated cards in Anki to check appearance and playback.
 

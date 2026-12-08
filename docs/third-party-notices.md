@@ -8,16 +8,29 @@ Icons are from [Lucide](https://lucide.dev/), distributed by `@iconify-json/luci
 
 ## Russian dictionary data
 
-`src/validators/ru-stress/dictionary.txt.zst`, `src/validators/ru-aspect/aspects.tsv.zst`, and `data/ru-aspect.tsv` are adapted from two sources, both licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/):
+`src/validators/ru-stress/dictionary.txt.zst`, `src/validators/ru-aspect/aspects.tsv.zst`, `src/validators/ru-lexicon/lexicon.txt.zst`, and `data/ru-aspect.tsv` are adapted from two sources, both licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/):
 
 - [English Wiktionary](https://en.wiktionary.org/), as extracted by [wiktextract](https://github.com/tatuylonen/wiktextract) and published on [kaikki.org](https://kaikki.org/dictionary/rawdata.html). Wiktionary text is also available under the GFDL.
 - The [OpenRussian dictionary data](https://en.openrussian.org/dictionary-data), exported from its [public TogetherDB database](https://app.togetherdb.com/db/fwoedz5fvtwvq03v/openrussian_public/words).
 
-`scripts/build-ru-stress.mjs` keeps stressed word forms. `scripts/build-ru-aspect.mjs` extracts verb aspects and partners, keeps Wiktionary's facts per stressed headword, and adds OpenRussian headwords. Both apply manual supplements and compress the results.
+`scripts/build-ru-aspect.mjs --stress --lexicon` keeps stressed word forms, extracts verb aspects and partners (keeping Wiktionary's facts per stressed headword and adding OpenRussian headwords), and collects parts of speech, genders and ё spellings for the lexicon. It applies manual supplements and compresses the results.
 
-The derived dictionaries and supplements are distributed under CC BY-SA 4.0. Aspect source dates and counts are recorded in `data/ru-aspect.sources.json`.
+The derived dictionaries and supplements are distributed under CC BY-SA 4.0. Source dates and counts are recorded in `data/ru-aspect.sources.json` and `data/ru-lexicon.sources.json`.
 
-The committed aspect data uses Wiktionary `Last-Modified: Fri, 30 Oct 2026 20:48:24 GMT` and OpenRussian's newest-word date `2026-01-06 02:27:55`. The build produced 200,986 rows and kept Wiktionary's values in 104 source conflicts. It skipped 2,034 Wiktionary verb entries and 28 OpenRussian verbs whose aspect was missing.
+## genanki read sentence data
+
+`src/reader/data/` is built by `tools/reader-data` from:
+
+- Sentences and English translations from [Tatoeba](https://tatoeba.org), under [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/). Recordings play from Tatoeba's servers and keep their own licenses.
+- Film and TV subtitle lines from [OpenSubtitles.org](https://www.opensubtitles.org), as aligned in the [OPUS](https://opus.nlpl.eu) OpenSubtitles v2018 corpus (P. Lison and J. Tiedemann, 2016, *OpenSubtitles2016: Extracting Large Parallel Corpora from Movie and TV Subtitles*).
+- Web sentences from the [Leipzig Corpora Collection](https://wortschatz.uni-leipzig.de), corpus `rus-ru_web-public_2019_1M`.
+- Word frequency ranks from [wordfreq](https://github.com/rspeer/wordfreq), whose data is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- Stress marks from [ruaccent](https://github.com/Den4ikAI/ruaccent), MIT license.
+- Machine translations from the [OPUS-MT](https://github.com/Helsinki-NLP/Opus-MT) ru-en model, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+## Interface code
+
+`src/reader/sheetDrag.ts` is adapted from [az4521/zam](https://github.com/az4521/zam) (GPL-3.0), used with the author's permission.
 
 ## Runtime
 

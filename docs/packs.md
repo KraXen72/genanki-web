@@ -15,7 +15,7 @@ Use JSON Schema draft-07 with these supported keywords:
 - Metadata: `$schema`, `title`, `description`, `examples`.
 - Structure: `type`, `properties`, `required`, `additionalProperties`, `items`.
 - Constraints: `const`, `enum`, `minLength`, `maxLength`, `minItems`, `maxItems`, `minimum`, `maximum`, `dependencies`.
-- `pattern` supports only the two expressions in `src/core/banned-text.ts`: safe sources without hierarchy separators, and plain text without em dashes, HTML, Anki expressions, or audio references.
+- `pattern` supports only the two expressions in `src/core/banned-text.ts`: sources without `::` or control characters, and plain text without em dashes, HTML, Anki expressions, or audio references.
 
 Supported types are object, array, string, integer, number, and boolean. Each object requires `additionalProperties: false`. Arrays require `maxItems ≤ 2000`, and strings require `maxLength ≤ 4000`.
 
@@ -31,7 +31,7 @@ For bundled packs, edit `note.schema.json` and run `pnpm schemas:generate` to bu
 
 ## Validators
 
-A pack can opt into bundled content checks. Packs that declare none skip this step entirely. Each entry names a validator and the mapped fields it reads; list fields are not supported.
+A pack can opt into bundled content checks. Packs that declare none skip this step entirely. Each entry names a validator and the Anki fields it reads. Fields with `format = "list"` cannot be used.
 
 ```toml
 [[validators]]
@@ -39,7 +39,7 @@ name = "ru-stress"
 fields = ["Word", "Sentence1"]
 ```
 
-These names refer to Anki mappings whose raw input paths supply the values. Validators read the values of their declared fields together for each note. Some rules also compare notes across the batch.
+The validator reads each field's raw input value, before HTML escaping and labels. Validators read the values of their declared fields together for each note. Some rules also compare notes across the batch.
 
 Each finding has one of three severities:
 
@@ -49,21 +49,21 @@ Each finding has one of three severities:
 | Review   | Requires **Export anyway** before packaging.                                            |
 | Notice   | Informs only, such as which words could not be checked. Export proceeds immediately.    |
 
-Before validation, the compiler normalizes every input string except `id` and `source`: Unicode NFC, no zero-width characters or soft hyphens, no repeated or outer spaces.
+Before validation, the compiler normalizes every input string except `id` and `source`: Unicode NFC; zero-width spaces, word joiners, byte-order marks and soft hyphens removed; no repeated or outer spaces.
 
 ### Bundled validators
 
 | Validator    | Reads                                         | Data            | Checks                                                                                                      |
 | ------------ | --------------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------- |
-| `ru-stress`  | Russian words and sentences                   | stress          | Stress marks: missing, doubled, misplaced, look-alike characters, and marks that differ from the dictionary |
+| `ru-stress`  | Russian words and sentences                   | stress          | Stress marks: missing, doubled, misplaced, on one-syllable words, look-alike characters, marks that differ from the dictionary, and unknown words |
 | `ru-aspect`  | `Word`, `Kind`, `Aspect`, `Partner`, `Motion` | aspect          | Verb aspect, aspect partners, and motion verb directions                                                    |
 | `ru-lexicon` | `Word`, `Kind`, sentences                     | lexicon, stress | Kind against part of speech and noun gender, inflected headwords, and missing ё                             |
-| `ru-text`    | Meanings, glosses, sentences, translations    | none            | IDs, duplicates, quotes, mixed scripts, sentence length, and English gloss style                            |
+| `ru-text`    | Meanings, glosses, sentences, translations    | none            | ID format and match with the word, repeated meanings and sentences, straight and mismatched quotes, mixed scripts, stress marks outside Russian, sentence length and translation length, a sentence without its word, Slovak false friends, one-word phrases, punctuation in Word, and English gloss style |
 | `ru-style`   | Sentences, second meaning                     | lexicon         | Batch habits: repeated sentence openings, too many imperatives, too many multi-meaning notes                |
 
 The Russian pack enables all five; see `templates/russian-vocabulary/template.toml` for the fields each one reads.
 
-`ru-stress` compares stress-marked words with a dictionary of about 1.2 million word forms. A spelling with several valid stresses, such as `за́мок` and `замо́к`, accepts all of them. Words with ё need no mark. A word of two or more syllables without a mark is an error; a mark the dictionary disagrees with needs review. Words missing from the dictionary produce a notice. Include `Partner` in its fields to check the partner's stress too.
+`ru-stress` compares stress-marked words with a dictionary of stressed word forms. A spelling with several valid stresses, such as `за́мок` and `замо́к`, accepts all of them. Words with ё need no mark. A word of two or more syllables without a mark is an error; a mark the dictionary disagrees with needs review. Words missing from the dictionary produce a notice. Include `Partner` in its fields to check the partner's stress too.
 
 `ru-aspect` blocks dictionary aspect conflicts, missing verb aspects, verb-only fields on other kinds, a partner that is the word itself, and invalid directions for the 14 unprefixed motion pairs. It resolves homographs by stress and checks verb-headed phrases through their first verb. Either aspect of a biaspectual verb is accepted with a notice.
 
@@ -135,7 +135,7 @@ For `kind = "pod.m:ž"`, the stored tag is `genanki::pod.m:ž`. Missing optional
 
 The pack key and explicit note ID determine `genanki.guid_for(pack_key, note_id)`. Keep those values stable across corrections, source changes, and deck changes.
 
-The compiler removes repeated notes with identical IDs, sources, and content. Conflicting source or content under the same ID blocks the batch. Identical content with different IDs produces a warning.
+The compiler removes repeated notes with identical IDs, sources, and content. Conflicting source or content under the same ID blocks the batch. Identical content with different IDs produces a warning that does not block export.
 
 `destination.policy` is either `fixed` or `shared-source`. The latter appends the common nonempty source when all accepted notes share one; otherwise it appends `Mix`. Paths are trimmed and normalized to NFC. Each export contains one model and one deck.
 

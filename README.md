@@ -14,7 +14,7 @@ Generate Anki decks (`.apkg`) fully in your browser (even on your phone!). An LL
 6. Click **Validate**, fix any errors and look over the warnings
 7. Generate the deck, download the `.apkg` and import it into Anki or AnkiDroid!
 
-If the LLM corrects a note later, keep its ID. That way, re-importing updates the existing note in Anki instead of adding a new one.
+If the LLM corrects a note later, keep its ID. That way, re-importing updates the existing note in Anki.
 
 ## templates
 
@@ -35,7 +35,7 @@ The Russian vocabulary template also checks the notes against open Russian dicti
 - text quality: IDs, duplicate sentences, quotes, mixed alphabets, sentence length and English glosses
 - habits across a batch, such as many sentences starting the same way
 
-Errors block the export; warnings make you click **Export anyway**; notices only inform. See the [pack reference](docs/packs.md) for the full list of checks and for versioning.
+Errors block the export; review warnings make you click **Export anyway**; other warnings and notices only inform. See the [pack reference](docs/packs.md) for the full list of checks and for versioning.
 
 ## quality of life
 
@@ -75,12 +75,14 @@ Use Node 24 and pnpm 10.34.9, and run `pnpm install --frozen-lockfile` first. Th
 | `pnpm format` / `pnpm format:check`                     | Format or check the project with Biome; generated files are excluded                  |
 | `pnpm lint`                                             | Lint the project with Biome                                                           |
 | `pnpm schemas:generate`                                 | Regenerate bundled input schemas and TypeScript contracts                             |
+| `pnpm types:generate`                                   | Regenerate TypeScript types from the schemas                                          |
+| `pnpm runtime:prepare`                                  | Download and verify the pinned Pyodide runtime into `public/runtime/`                 |
 | `pnpm ru-stress:generate [dump.jsonl.gz]`               | Rebuild the Russian stress dictionary                                                 |
 | `pnpm ru-aspect:generate [dump.jsonl.gz]`               | Rebuild the aspect dictionary, TSV, and source metadata                               |
 | `pnpm ru-data:generate [dump.jsonl.gz]`                 | Rebuild the stress, aspect and lexicon dictionaries in one Wiktionary pass            |
 | `python -m pytest tools/anki-fixups/tests`              | Test the desktop Anki tools after [Python setup](tools/anki-fixups/README.md#install) |
-| `uv run --project tools/reader-data reader-data export` | Rebuild the genanki read sentence data in `src/reader/data/` (a few hours)            |
+| `uv run --project tools/reader-data reader-data export` | Rebuild the genanki read sentence data in `src/reader/data/` (hours on a first run)   |
 
-The dictionary commands download the full 3 GB Wiktionary dump from kaikki.org (plus OpenRussian data). To reuse a copy you already downloaded, pass its path, e.g. `pnpm ru-data:generate path/to/raw-wiktextract-data.jsonl.gz`. The script prints which version of each source it used; put that in the commit message. The same build runs on GitHub with **Actions → Rebuild Russian dictionaries → Run workflow** (or `gh workflow run ru-data.yml`), which commits the result when the tests pass.
+The dictionary commands download the full Wiktionary dump (several GB) from kaikki.org (plus OpenRussian data). To reuse a copy you already downloaded, pass its path, e.g. `pnpm ru-data:generate path/to/raw-wiktextract-data.jsonl.gz`. The script prints which version of each source it used; put that in the commit message. The same build runs on GitHub with **Actions → Rebuild Russian dictionaries → Run workflow** (or `gh workflow run ru-data.yml`), which commits the result when the tests pass.
 
 More in [Development](docs/development.md) (browser setup, deployment) and [Verification](docs/verification.md) (test coverage, measurements, AnkiDroid checks).

@@ -23,6 +23,13 @@ uv installs the requested Python and the pinned Anki dependency. Linux users can
 
 Use a Linux-local collection copy for WSL tests. The CLI rejects standard Windows drive paths under `/mnt/<drive>/`. Run against live Windows collections with native Windows Python so Anki and the CLI use compatible file locking.
 
+The commands below run in the project's virtual environment. Create it once, with the desktop Anki library and the test tools:
+
+```sh
+uv venv --python 3.13 tools/anki-fixups/.venv
+uv pip install -p tools/anki-fixups/.venv -e "tools/anki-fixups[test]" -r tools/anki-fixups/requirements-desktop.txt
+```
+
 VS Code recommends Python and Pylance. Select the interpreter in `tools/anki-fixups/.venv`.
 
 | Command                                                                                  | Action                                                               |
@@ -54,13 +61,13 @@ Copy `config.example.toml` to `config.toml` beside it. Confirm each configured m
 
 The CLI binds the inspection to the collection path and compares configured models with the recorded identities, field order, card names, and front templates. After changing these, run `inspect` again and update the report path in `config.toml`.
 
-The example configuration covers six legacy vocabulary types inspected on 2026-11-27. Same-named fields map automatically. Explicit `[genanki.fields]` entries use `v4 field = old field`. Combined `SlovakMeanings` and `EnglishGlosses` values move unchanged into `SlovakMeaning1` and `EnglishGloss1`.
+The example configuration covers the legacy vocabulary types inspected on 2026-11-27. Same-named fields map automatically. Explicit `[genanki.fields]` entries use `v4 field = old field`. Combined `SlovakMeanings` and `EnglishGlosses` values move unchanged into `SlovakMeaning1` and `EnglishGloss1`.
 
 `[category_aliases]` maps individual tokens. `[category_values]` maps entire Category values, including English values with commas inside parentheses. Unrecognized tokens become `Usage` text with their original case. Existing tags stay attached.
 
 The committed fixtures contain the model/Category combinations from that inspection. The parser leaves incomplete or conflicting Categories as `unparsed` or `needs-review`. `reviewed_notes_file` selects `reviewed-notes.toml`, which records explicit resolutions for notes the parser cannot classify, plus verbs missing an aspect. Each entry matches the source model, ID, original Word, and original Category. Migration aborts if a reviewed note has changed.
 
-The report keeps `old_category`, adds `reviewed_category`, and shows the resulting Kind and Usage. Reviews supply missing noun genders, retain plural headwords, and record secondary grammatical uses in Usage. Meanings, examples, Word, and ID stay unchanged.
+The report keeps `old_category`, adds `reviewed_category`, and shows the resulting Kind and Usage. Reviews supply missing noun genders, keep plural headwords, and record secondary grammatical uses in Usage. Meanings, examples, Word, and ID stay unchanged.
 
 ## 2. Core 5000 aspect badges
 
@@ -76,7 +83,7 @@ Notes matching `russiancore5000::slov` receive tags such as `russiancore5000::as
 
 Every field, including the English gloss and German translations, stays unchanged. Partners remain dictionary suggestions in the CSV report. Possible untagged verbs also appear for review. Ambiguous and missing lookups leave notes unchanged.
 
-Successful lookups refresh only the managed aspect/motion tags. Other tags remain attached. Repeated runs make zero edits once badges match. The CSV includes old/new tags and unchanged old/new glosses.
+Successful lookups refresh only the managed aspect/motion tags. Other tags remain attached. Repeated runs make zero edits once badges match. The CSV includes the old and new tags and the gloss, which stays the same.
 
 Each invocation builds a fresh plan and writes a report. The apply invocation uses its own plan. Keep the preview report in a separate directory if you need to compare results.
 
@@ -108,13 +115,13 @@ Applying a note-type migration prints the full-sync steps and requires the exact
 
 ### Category-only option
 
-Add `--no-notetype-change` to abbreviate aspect words and add a `genanki::` tag for each successfully parsed Category. Categories that need review remain unchanged. This mode keeps existing note types and uses normal sync.
+Add `--no-notetype-change` to shorten aspect words in Category (`nedokonavý vid` becomes `impf.`) and add a `genanki::` tag for each successfully parsed Category. Reviewed notes and notes that need review keep their Category. This mode keeps existing note types and uses normal sync.
 
 Use the full migration to populate v4 fields and apply dictionary aspect corrections. Category-only mode leaves notes on older note types; check how later APKG imports handle them in Anki.
 
 ## Backups and recovery
 
-Inspection and previews use disposable collection snapshots. Before applying planned edits, the CLI creates a WAL-consistent `collection.anki2.bak-<UTC timestamp>` beside the source. Create a separate Anki backup as well.
+Inspection and previews use disposable collection snapshots. Before applying planned edits, the CLI creates `collection.anki2.bak-<UTC timestamp>` beside the source: a complete copy that includes changes still in the write-ahead log. Create a separate Anki backup as well.
 
 The CLI groups an apply into one undo operation and undoes completed operations if an error occurs. Anki's undo history ends when the CLI process closes. Use the adjacent backup for later recovery.
 

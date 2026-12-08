@@ -49,7 +49,7 @@ The manifest connects the pack's files and defines its Anki note type. File path
 | `fields` | 1–64 fields, each with `name`, `path`, and `format`. `list` also needs `item_path`; `label` needs a `labels` table. |
 | `cards` | 1–8 cards, each with a unique name and front/back file names. |
 | `tags` | Optional prefix/path mappings from raw strings to `prefix::value` tags. |
-| `validators` | Optional content checks: `ru-stress` for Russian stress; `ru-aspect` for verb aspect, partners, and motion. |
+| `validators` | Optional content checks for Russian: `ru-stress`, `ru-aspect`, `ru-lexicon`, `ru-text` and `ru-style`. The pack reference lists what each one checks. |
 
 </Table>
 
@@ -176,7 +176,7 @@ Copy the LLM prompt to check the example. If importing reports an invalid exampl
 
 <Section id="identity" title="Update your template">
 
-Keep `key` and each note's `id` the same when correcting notes so exported notes keep the same identity. Anki's import settings, local edits, and note-type compatibility affect updates.
+Keep `key` and each note's `id` the same when correcting notes so exported notes keep the same identity. Anki's import settings and your own edits in Anki also affect what a reimport changes.
 
 The app skips repeated notes with identical IDs, sources, and content. Conflicting source or content under the same ID causes an error. Each imported template needs a unique key and model ID among the loaded packs.
 

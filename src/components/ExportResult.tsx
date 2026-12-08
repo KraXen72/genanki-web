@@ -43,7 +43,10 @@ export function ExportResult(props: ExportResultProps) {
 				<dd class="break-all font-medium">{props.compilation.payload.deck.name}</dd>
 			</dl>
 			<Show when={props.compilation.duplicates}>
-				<p class="mt-3 text-[15px]">{props.compilation.duplicates} identical duplicate(s) removed.</p>
+				<p class="mt-3 text-[15px]">
+					{props.compilation.duplicates} identical {props.compilation.duplicates === 1 ? "duplicate" : "duplicates"}{" "}
+					removed.
+				</p>
 			</Show>
 			<For each={props.compilation.warnings}>{(warning) => <p class="mt-3 text-[15px] text-warning">{warning}</p>}</For>
 			<Show when={needsReview()}>

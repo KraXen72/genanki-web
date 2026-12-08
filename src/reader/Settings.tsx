@@ -19,6 +19,12 @@ import {
 	updateSettings,
 } from "./settings";
 
+/** How to answer, shown under the card and in the settings. */
+export const CONTROL_HINTS = {
+	touch: "Swipe up to show · left for Good · right for Again",
+	keyboard: "Space shows the answer · 1–4 answer · P plays audio · U undoes",
+};
+
 /** Starting points for the vocabulary estimate; answers refine it from there. */
 export const VOCABULARY_PRESETS = [500, 1000, 2000, 4000, 8000, 16000];
 const presetLabel = (size: number) => (size >= 1000 ? `${size / 1000}k` : String(size));
@@ -290,13 +296,36 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
 						<a class="link" href="https://wortschatz.uni-leipzig.de" target="_blank" rel="noreferrer">
 							Leipzig
 						</a>{" "}
-						(MT)
+						(machine-translated, marked MT)
+					</p>
+					<p class="mt-1 text-xs text-base-content/60">
+						Word ranks:{" "}
+						<a class="link" href="https://github.com/rspeer/wordfreq" target="_blank" rel="noreferrer">
+							wordfreq
+						</a>{" "}
+						· stress:{" "}
+						<a class="link" href="https://github.com/Den4ikAI/ruaccent" target="_blank" rel="noreferrer">
+							ruaccent
+						</a>{" "}
+						· translations:{" "}
+						<a class="link" href="https://github.com/Helsinki-NLP/Opus-MT" target="_blank" rel="noreferrer">
+							OPUS-MT
+						</a>{" "}
+						·{" "}
+						<a
+							class="link"
+							href="https://github.com/KraXen72/genanki-web/blob/main/docs/third-party-notices.md"
+							target="_blank"
+							rel="noreferrer"
+						>
+							licenses
+						</a>
 					</p>
 				</Section>
 
 				<Section title="Controls">
-					<p class="touch-only text-sm">Swipe up shows · left Good · right Again</p>
-					<p class="mouse-only text-sm">Space shows · 1–4 answer · P audio · U undo</p>
+					<p class="touch-only text-sm">{CONTROL_HINTS.touch}</p>
+					<p class="mouse-only text-sm">{CONTROL_HINTS.keyboard}</p>
 					<p class="mt-0.5 text-xs text-base-content/60">
 						Tap a word on the back to mark it unknown; hold to select text.
 					</p>

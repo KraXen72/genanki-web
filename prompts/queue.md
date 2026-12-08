@@ -16,7 +16,7 @@
 
 ## Source
 
-Set `source` only when I name one; if I name or change it later, apply it to the queued batch. Never invent or derive one; otherwise omit it. The app picks the deck from it.
+Set `source` only when I name one; if I name or change it later, apply it to the queued batch. Never invent or derive one; otherwise omit it. Some templates pick the deck from it.
 
 ## Context and examples
 

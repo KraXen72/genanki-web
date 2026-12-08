@@ -37,10 +37,13 @@ import json
 import multiprocessing
 import random
 import re
+import shutil
 import tarfile
+import tempfile
 import urllib.request
 import zipfile
 from collections import Counter, defaultdict
+from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -108,37 +111,55 @@ def download(url: str, target: Path) -> Path:
     return target
 
 
+def replace_folder(folder: Path, fill: Callable[[Path], None]) -> None:
+    """Fills a fresh temporary folder, then moves it to `folder`.
+
+    An interrupted run leaves only the temporary folder, so the next run starts it again.
+    """
+    partial = folder.with_name(folder.name + '.part')
+    shutil.rmtree(partial, ignore_errors=True)
+    partial.mkdir(parents=True)
+    fill(partial)
+    shutil.rmtree(folder, ignore_errors=True)
+    partial.rename(folder)
+
+
 def fetch_tatoeba(cache: Path) -> Path:
     folder = cache / 'tatoeba'
     folder.mkdir(parents=True, exist_ok=True)
     for name, remote in TATOEBA_FILES.items():
-        if (folder / name).exists():
+        target = folder / name
+        if target.exists():
             continue
         archive = download(TATOEBA + remote, folder / Path(remote).name)
+        partial = target.with_name(name + '.part')
         if remote.endswith('.tar.bz2'):
-            with tarfile.open(archive) as tar:
-                tar.extractall(folder, filter='data')
+            with tempfile.TemporaryDirectory(dir=folder) as unpacked, tarfile.open(archive) as tar:
+                tar.extractall(unpacked, filter='data')
+                Path(unpacked, name).rename(partial)
         else:
-            with bz2.open(archive) as source, open(folder / name, 'wb') as target:
-                while chunk := source.read(1 << 20):
-                    target.write(chunk)
+            with bz2.open(archive) as source, open(partial, 'wb') as unpacked:
+                shutil.copyfileobj(source, unpacked, 1 << 20)
+        partial.rename(target)
     return folder
 
 
 def fetch_subtitles(cache: Path) -> Path:
     folder = cache / 'opensubtitles'
-    if not (folder / 'OpenSubtitles.en-ru.ru').exists():
-        with zipfile.ZipFile(download(SUBTITLES_URL, cache / 'opensubtitles-en-ru.zip')) as archive:
-            archive.extractall(folder)
+    names = [f'OpenSubtitles.en-ru.{suffix}' for suffix in ('ru', 'en', 'ids')]
+    if not all((folder / name).exists() for name in names):
+        archive = download(SUBTITLES_URL, cache / 'opensubtitles-en-ru.zip')
+        with zipfile.ZipFile(archive) as opened:
+            replace_folder(folder, opened.extractall)
     return folder
 
 
 def fetch_web(cache: Path) -> Path:
-    path = cache / 'leipzig' / WEB_SENTENCES
-    if not path.exists():
+    folder = cache / 'leipzig'
+    if not (folder / WEB_SENTENCES).exists():
         with tarfile.open(download(WEB_URL, cache / 'leipzig.tar.gz')) as tar:
-            tar.extractall(cache / 'leipzig', filter='data')
-    return path
+            replace_folder(folder, lambda partial: tar.extractall(partial, filter='data'))
+    return folder / WEB_SENTENCES
 
 
 def fetch_translator(cache: Path) -> Path:
@@ -149,7 +170,10 @@ def fetch_translator(cache: Path) -> Path:
             archive.extractall(folder)
         from ctranslate2.converters import OpusMTConverter
 
-        OpusMTConverter(str(folder)).convert(str(converted), quantization='int8', force=True)
+        def convert(partial: Path) -> None:
+            OpusMTConverter(str(folder)).convert(str(partial), quantization='int8', force=True)
+
+        replace_folder(converted, convert)
     return folder
 
 
@@ -228,7 +252,11 @@ def clean_web(text: str) -> str | None:
     if re.search(r'[.!?…]\s', text):
         return None
     # long chains of capitalized words are usually names of laws, places, or organizations
-    capitals = sum(1 for word in WORD.findall(text)[1:] if word[0].isupper())
+    capitals = sum(
+        1
+        for word in WORD.findall(text)[1:]
+        if word[0].isupper()
+    )  # fmt: off
     if capitals > 2 or text.count('(') or text.count(';') or text.count(':') > 1:
         return None
     return text
@@ -313,11 +341,12 @@ def tatoeba_candidates(folder: Path) -> list[tuple]:
     with open(folder / 'sentences_with_audio.csv') as file:
         audio = {int(line.split('\t')[0]) for line in file}
 
-    return [
-        (f't{sid}', text, english[linked[sid]], 1 if sid in audio else 0, [(text, english[linked[sid]])])
-        for sid, text in russian.items()
-        if linked.get(sid) in english
-    ]
+    candidates = []
+    for sid, text in russian.items():
+        translation = english.get(linked.get(sid))
+        if translation is not None:
+            candidates.append((f't{sid}', text, translation, 1 if sid in audio else 0, [(text, translation)]))
+    return candidates
 
 
 def subtitle_candidates(folder: Path, keep: int) -> list[tuple]:
@@ -326,9 +355,6 @@ def subtitle_candidates(folder: Path, keep: int) -> list[tuple]:
     Lines are consecutive when both the Russian and the English subtitle sentence numbers follow
     on directly within the same pair of files, so a card never skips a line of the scene.
     """
-    russian_lines = open(folder / 'OpenSubtitles.en-ru.ru', encoding='utf8')
-    english_lines = open(folder / 'OpenSubtitles.en-ru.en', encoding='utf8')
-    id_lines = open(folder / 'OpenSubtitles.en-ru.ids', encoding='utf8')
     per_film: Counter[str] = Counter()
     seen: set[str] = set()
     found: list[tuple] = []
@@ -364,26 +390,31 @@ def subtitle_candidates(folder: Path, keep: int) -> list[tuple]:
             found.append((stable_id('s', russian), russian, english, 0, parts))
         run = []
 
-    for russian, english, ids in zip(russian_lines, english_lines, id_lines):
-        parts = ids.rstrip('\n').split('\t')
-        # one subtitle sentence on each side; merged or split alignments are less reliable
-        if len(parts) != 4 or ' ' in parts[2] or ' ' in parts[3]:
-            flush()
-            last = None
-            continue
-        documents = f'{parts[0]}\t{parts[1]}'
-        number = (int(parts[2]), int(parts[3]))
-        follows = last is not None and last[0] == documents and number == (last[1] + 1, last[2] + 1)
-        last = (documents, number[0], number[1])
-        pair = clean_subtitle(russian, english)
-        if not follows or not pair:
-            flush()
-        if not pair:
-            continue
-        usable += 1
-        if not run:
-            run_key = f'{documents}\t{number[0]}'
-        run.append(pair)
+    with (
+        open(folder / 'OpenSubtitles.en-ru.ru', encoding='utf8') as russian_lines,
+        open(folder / 'OpenSubtitles.en-ru.en', encoding='utf8') as english_lines,
+        open(folder / 'OpenSubtitles.en-ru.ids', encoding='utf8') as id_lines,
+    ):
+        for russian, english, ids in zip(russian_lines, english_lines, id_lines):
+            parts = ids.rstrip('\n').split('\t')
+            # one subtitle sentence on each side; merged or split alignments are less reliable
+            if len(parts) != 4 or ' ' in parts[2] or ' ' in parts[3]:
+                flush()
+                last = None
+                continue
+            documents = f'{parts[0]}\t{parts[1]}'
+            number = (int(parts[2]), int(parts[3]))
+            follows = last is not None and last[0] == documents and number == (last[1] + 1, last[2] + 1)
+            last = (documents, number[0], number[1])
+            pair = clean_subtitle(russian, english)
+            if not follows or not pair:
+                flush()
+            if not pair:
+                continue
+            usable += 1
+            if not run:
+                run_key = f'{documents}\t{number[0]}'
+            run.append(pair)
     flush()
     lengths = Counter(len(candidate[4]) for candidate in found)
     print(f'subtitles: {usable} usable lines, {len(found)} cards from {len(per_film)} films, '
@@ -395,13 +426,14 @@ def subtitle_candidates(folder: Path, keep: int) -> list[tuple]:
 def web_candidates(path: Path) -> list[tuple]:
     found = []
     seen = set()
-    for line in open(path, encoding='utf8'):
-        _, _, text = line.rstrip('\n').partition('\t')
-        cleaned = clean_web(text)
-        if not cleaned or dedupe_key(cleaned) in seen:
-            continue
-        seen.add(dedupe_key(cleaned))
-        found.append((stable_id('w', cleaned), cleaned, '', 4, [(cleaned, '')]))
+    with open(path, encoding='utf8') as file:
+        for line in file:
+            _, _, text = line.rstrip('\n').partition('\t')
+            cleaned = clean_web(text)
+            if not cleaned or dedupe_key(cleaned) in seen:
+                continue
+            seen.add(dedupe_key(cleaned))
+            found.append((stable_id('w', cleaned), cleaned, '', 4, [(cleaned, '')]))
     print(f'web: {len(found)} usable sentences')
     return found
 
@@ -465,7 +497,11 @@ def select(
         key = dedupe_key(candidate[1])
         if key in seen:
             continue
-        ranks = [token[1] for token in lexicon.tokens(candidate[1]) if token]
+        ranks = [
+            token[1]
+            for token in lexicon.tokens(candidate[1])
+            if token
+        ]  # fmt: off
         bucket = bucket_of(max(ranks)) if ranks else None
         if bucket is None or len(buckets[bucket]) >= per_bucket:
             continue
@@ -558,8 +594,10 @@ def _stress_worker(texts: list[str]) -> list[str]:
 
 def read_cache(path: Path) -> dict[str, list]:
     cache: dict[str, list] = {}
-    if path.exists():
-        for line in open(path, encoding='utf8'):
+    if not path.exists():
+        return cache
+    with open(path, encoding='utf8') as file:
+        for line in file:
             try:
                 key, *value = json.loads(line)
             except ValueError:
@@ -576,7 +614,11 @@ def stress_all(texts: list[str], workers: int, cache_path: Path) -> list[tuple[s
     """
     dictionary = load_stress_dictionary()
     cache = read_cache(cache_path)
-    missing = sorted({text for text in texts if text not in cache})
+    missing = sorted({
+        text
+        for text in texts
+        if text not in cache
+    })  # fmt: off
     chunks = [missing[i : i + 2000] for i in range(0, len(missing), 2000)]
     if chunks:
         # fresh worker processes: forked ones would share, and slowly copy, the parent's large memory
@@ -603,7 +645,11 @@ def translate_all(texts: list[str], cache: Path, threads: int) -> list[str]:
     """English for each text; finished translations are cached so reruns are quick."""
     cache_path = cache / 'translations.jsonl'
     done = read_cache(cache_path)
-    missing = sorted({text for text in texts if text not in done})
+    missing = sorted({
+        text
+        for text in texts
+        if text not in done
+    })  # fmt: off
     if missing:
         import ctranslate2
         import sentencepiece
@@ -653,7 +699,13 @@ def complete(russian: str, english: str) -> bool:
     return len(english.strip()) >= MIN_LENGTH_RATIO * len(russian)
 
 
-def run(cache: Path, scale: float, workers: int, threads: int, out: Path) -> None:
+def bucket_target(source: str, scale: float) -> int:
+    """Sentences each bucket keeps from one source."""
+    return int(TARGETS[source] * scale / len(BUCKET_LIMITS))
+
+
+def gather_candidates(cache: Path) -> dict[str, list[tuple]]:
+    """Candidate cards per source, in the order selection should prefer them."""
     tatoeba = tatoeba_candidates(fetch_tatoeba(cache))
     random.Random(72).shuffle(tatoeba)
     # recorded Tatoeba sentences go first so that deduplication keeps them
@@ -662,50 +714,82 @@ def run(cache: Path, scale: float, workers: int, threads: int, out: Path) -> Non
     subtitles = subtitle_candidates(fetch_subtitles(cache), keep=600_000)
     web = web_candidates(fetch_web(cache))
     random.Random(9).shuffle(web)
+    return {'t': tatoeba, 's': subtitles, 'w': web}
 
-    lexicon = Lexicon()
-    seen: set[str] = set()
-    chosen: dict[str, dict[int, list]] = {}
-    for source, candidates in [('t', tatoeba), ('s', subtitles), ('w', web)]:
-        per_bucket = int(TARGETS[source] * scale / len(BUCKET_LIMITS))
-        chosen[source] = select(
-            candidates, lexicon, int(per_bucket * OVERSAMPLE), seen, cap_names=source == 't'
-        )
 
-    # Translate every line. Human-translated cards whose English is far from the machine
-    # translation are misaligned; web sentences take the machine translation, unless it is so
-    # much shorter than the Russian that the model probably dropped part of it. Translations
-    # are cached, so reruns are quick.
-    checked = sorted({
-        russian
-        for buckets in chosen.values()
-        for bucket in buckets.values()
-        for row in bucket
-        for russian, _ in row[4]
-    })
-    machine = dict(zip(checked, translate_all(checked, cache, threads)))
+def check_translations(
+    chosen: dict[str, dict[int, list]], scale: float, cache: Path, threads: int
+) -> list[tuple[str, str, str, int]]:
+    """The rows whose English fits, trimmed to each bucket's target.
+
+    Every line is machine-translated. Human-translated cards whose English is far from the
+    machine translation are misaligned. Web sentences take the machine translation, unless it is
+    so much shorter than the Russian that the model probably dropped part of it.
+    """
+    checked = set()
+    for buckets in chosen.values():
+        for bucket in buckets.values():
+            for row in bucket:
+                checked.update(russian for russian, _ in row[4])
+    ordered = sorted(checked)
+    machine = dict(zip(ordered, translate_all(ordered, cache, threads)))
+
+    rows = []
     for source in ('t', 's', 'w'):
-        per_bucket = int(TARGETS[source] * scale / len(BUCKET_LIMITS))
+        kept_per_bucket = {}
         for bucket, candidates in chosen[source].items():
             if source == 'w':
                 kept = [
                     (row[0], row[1], machine[row[1]], row[3])
                     for row in candidates
                     if complete(row[1], machine[row[1]])
-                ]
+                ]  # fmt: off
             else:
-                kept = [row[:4] for row in candidates if aligned(row[4], machine)]
-            dropped_here = len(candidates) - len(kept)
-            chosen[source][bucket] = kept[:per_bucket]
-            if dropped_here:
-                print(f'{source} bucket {bucket}: {dropped_here} rejected of {len(candidates)}')
-        print(source, {bucket: len(rows) for bucket, rows in sorted(chosen[source].items())})
+                kept = [
+                    row[:4]
+                    for row in candidates
+                    if aligned(row[4], machine)
+                ]  # fmt: off
+            rejected = len(candidates) - len(kept)
+            if rejected:
+                print(f'{source} bucket {bucket}: {rejected} rejected of {len(candidates)}')
+            kept_per_bucket[bucket] = kept[: bucket_target(source, scale)]
+            rows.extend(kept_per_bucket[bucket])
+        print(source, {bucket: len(kept) for bucket, kept in sorted(kept_per_bucket.items())})
+    return rows
 
-    rows = [row for buckets in chosen.values() for bucket in buckets.values() for row in bucket]
+
+def run(cache: Path, scale: float, workers: int, threads: int, out: Path) -> None:
+    """Writes the sentence pool: selects, checks translations, marks stress, then writes shards."""
+    candidates = gather_candidates(cache)
+    lexicon = Lexicon()
+    seen: set[str] = set()
+    chosen: dict[str, dict[int, list]] = {}
+    for source in ('t', 's', 'w'):
+        wanted = int(bucket_target(source, scale) * OVERSAMPLE)
+        chosen[source] = select(candidates[source], lexicon, wanted, seen, cap_names=source == 't')
+
+    rows = check_translations(chosen, scale, cache, threads)
     # the candidate lists are no longer needed; freeing them keeps the stress workers in memory
-    del tatoeba, subtitles, web, chosen, machine
+    del candidates, chosen
     stressed = stress_all([row[1] for row in rows], workers, cache / 'stress.jsonl')
+    write_pool(out, lexicon, rows, stressed)
 
+
+def shard_row(row: tuple, index: dict[str, int]) -> list:
+    """A sentence as the app reads it, with each word token's index in the word table, or -1."""
+    sid, text, english, flags, tokens = row
+    word_indices = [index[token[0]] if token else -1 for token in tokens]
+    return [sid, text, english, flags, word_indices]
+
+
+def write_pool(
+    out: Path,
+    lexicon: Lexicon,
+    rows: list[tuple[str, str, str, int]],
+    stressed: list[tuple[str, bool]],
+) -> None:
+    """Writes the word table, the shards and the manifest for the stress-marked rows."""
     words: dict[str, int] = {}
     marked_rows = []
     dropped = 0
@@ -723,7 +807,12 @@ def run(cache: Path, scale: float, workers: int, threads: int, out: Path) -> Non
     # decided only now, from the same ranks the app will read from the word table.
     final: dict[int, list] = defaultdict(list)
     for row in marked_rows:
-        bucket = bucket_of(max(words[token[0]] for token in row[4] if token))
+        ranks = [
+            words[token[0]]
+            for token in row[4]
+            if token
+        ]  # fmt: off
+        bucket = bucket_of(max(ranks))
         if bucket is None:
             dropped += 1
             continue
@@ -745,13 +834,7 @@ def run(cache: Path, scale: float, workers: int, threads: int, out: Path) -> Non
         for number, start in enumerate(range(0, len(entries), SHARD_SIZE), start=1):
             chunk = entries[start : start + SHARD_SIZE]
             name = f'b{bucket}-{number}.json.zst'
-            write_zst(
-                out / name,
-                [
-                    [sid, text, english, flags, [index[t[0]] if t else -1 for t in tokens]]
-                    for sid, text, english, flags, tokens in chunk
-                ],
-            )
+            write_zst(out / name, [shard_row(row, index) for row in chunk])
             shards.append({'file': name, 'sentences': len(chunk)})
             manifest['sources'].update(row[0][0] for row in chunk)
         manifest['buckets'].append({

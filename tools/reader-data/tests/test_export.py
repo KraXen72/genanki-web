@@ -15,6 +15,7 @@ from reader_data.export import (
     stable_id,
     tatoeba_candidates,
     limit_ruaccent_threads,
+    replace_folder,
     tidy_stress,
 )
 from reader_data.cli import default_workers
@@ -154,3 +155,23 @@ def test_ruaccent_sessions_use_one_thread(monkeypatch):
 
     assert created[0].intra_op_num_threads == 1
     assert created[0].inter_op_num_threads == 1
+
+
+def test_replace_folder_keeps_the_old_folder_until_filling_finishes(tmp_path: Path):
+    folder = tmp_path / 'leipzig'
+    folder.mkdir()
+    (folder / 'old.txt').write_text('old')
+
+    def interrupted(partial: Path) -> None:
+        (partial / 'half.txt').write_text('half')
+        raise KeyboardInterrupt
+
+    try:
+        replace_folder(folder, interrupted)
+    except KeyboardInterrupt:
+        pass
+    assert [path.name for path in folder.iterdir()] == ['old.txt']
+
+    replace_folder(folder, lambda partial: (partial / 'new.txt').write_text('new'))
+    assert [path.name for path in folder.iterdir()] == ['new.txt']
+    assert not folder.with_name('leipzig.part').exists()

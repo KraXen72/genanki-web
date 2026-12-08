@@ -20,45 +20,66 @@ async function downloadTable(table) {
 	return await response.text();
 }
 
-/** Parses CSV with quoted fields, which can contain commas, quotes and line breaks. */
-function parseCsv(text) {
-	const rows = [];
-	let row = [];
-	let field = "";
-	let inQuotes = false;
-
-	for (let i = 0; i < text.length; i++) {
-		const char = text[i];
-		if (inQuotes) {
-			if (char !== '"') field += char;
-			else if (text[i + 1] === '"') field += text[++i];
-			else inQuotes = false;
-		} else if (char === '"') {
-			inQuotes = true;
-		} else if (char === ",") {
-			row.push(field);
-			field = "";
-		} else if (char === "\n") {
-			row.push(field);
-			rows.push(row);
-			row = [];
-			field = "";
-		} else if (char !== "\r") {
-			field += char;
-		}
+/** Reads a quoted field that starts at `start`; returns its text and the index after it. */
+function readQuoted(text, start) {
+	let value = "";
+	let index = start + 1;
+	for (;;) {
+		const quote = text.indexOf('"', index);
+		if (quote < 0) return { value: value + text.slice(index), end: text.length };
+		value += text.slice(index, quote);
+		// a doubled quote stands for one quote character
+		if (text[quote + 1] !== '"') return { value, end: quote + 1 };
+		value += '"';
+		index = quote + 2;
 	}
-	if (field || row.length) rows.push([...row, field]);
-
-	return rows;
 }
 
-/** Turns CSV rows into objects keyed by the header names. */
-export function parseTable(text, requiredColumns = []) {
-	const [header, ...rows] = parseCsv(text.replace(/^\uFEFF/, ""));
-	for (const column of requiredColumns) {
-		if (!header?.includes(column)) throw new Error(`OpenRussian table lacks column "${column}".`);
+/**
+ * Parses CSV with quoted fields, which can contain commas, quotes and line breaks, and calls
+ * `onRow` with the fields of each row.
+ *
+ * Fields are sliced from the text whole: building them a character at a time made the
+ * OpenRussian forms table take about a gigabyte.
+ */
+function parseCsv(text, onRow) {
+	let row = [];
+	let index = 0;
+	while (index < text.length) {
+		let field = "";
+		if (text[index] === '"') {
+			const quoted = readQuoted(text, index);
+			field = quoted.value;
+			index = quoted.end;
+		}
+		let end = index;
+		while (end < text.length && text[end] !== "," && text[end] !== "\n") end++;
+		field += text.slice(index, end).replaceAll("\r", "");
+		row.push(field);
+		index = end + 1;
+		if (end >= text.length || text[end] === "\n") {
+			onRow(row);
+			row = [];
+		}
 	}
-	return rows.map((row) => Object.fromEntries(header.map((name, index) => [name, row[index]])));
+}
+
+/** Turns CSV rows into objects with only the named columns, which the table must have. */
+export function parseTable(text, columns) {
+	let indices;
+	const rows = [];
+	parseCsv(text.replace(/^\uFEFF/, ""), (row) => {
+		if (!indices) {
+			indices = columns.map((column) => {
+				const index = row.indexOf(column);
+				if (index < 0) throw new Error(`OpenRussian table lacks column "${column}".`);
+				return index;
+			});
+			return;
+		}
+		rows.push(Object.fromEntries(columns.map((column, i) => [column, row[indices[i]]])));
+	});
+	return rows;
 }
 
 /**
@@ -76,7 +97,7 @@ export async function downloadOpenRussianData({ includeForms = false, includeVer
 		includeForms ? downloadTable("words_forms") : undefined,
 		includeVerbs ? downloadTable("verbs") : undefined,
 	]);
-	const words = parseTable(wordsCsv, ["id", "type", "accented", "disabled", "created_at"]);
+	const words = parseTable(wordsCsv, ["id", "type", "accented", "disabled", "created_at", "rank"]);
 	// created_at holds ISO timestamps, so the latest one sorts last
 	const createdDates = words.map((word) => word.created_at ?? "").sort();
 	return {

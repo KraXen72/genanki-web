@@ -135,6 +135,19 @@ it("parses quoted CSV fields and checks required columns when reading OpenRussia
 	expect(() => parseTable("word_id,aspect\n1,pf\n", ["partner"])).toThrow('lacks column "partner"');
 });
 
+it("reads quotes, line breaks and CRLF in OpenRussian CSV, keeping only the named columns", () => {
+	const csv = 'id,note,form\r\n1,"a ""quoted""\r\nnote","до\'м, дома\'"\r\n2,,\r\n3,x,"last"';
+
+	const rows = parseTable(csv, ["form", "id"]);
+
+	expect(rows).toEqual([
+		{ form: "до'м, дома'", id: "1" },
+		{ form: "", id: "2" },
+		{ form: "last", id: "3" },
+	]);
+	expect(parseTable('id,note\n1,"a ""quoted""\r\nnote"\n', ["note"])).toEqual([{ note: 'a "quoted"\r\nnote' }]);
+});
+
 it("joins enabled verbs and resolves partner IDs or spellings when reading OpenRussian data", () => {
 	const data = {
 		words: [

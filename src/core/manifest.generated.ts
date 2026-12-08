@@ -19,7 +19,7 @@ export interface PackManifest {
   fields: {
     name: string;
     path: string;
-    format: 'text' | 'lines' | 'list' | 'label';
+    format: "text" | "lines" | "list" | "label";
     labels?: {
       [k: string]: string;
     };
@@ -42,7 +42,7 @@ export interface PackManifest {
     back: string;
   }[];
   destination: {
-    policy: 'fixed' | 'shared-source';
+    policy: "fixed" | "shared-source";
     deck: string;
   };
   /**
@@ -51,7 +51,7 @@ export interface PackManifest {
    * @maxItems 8
    */
   validators?: {
-    name: 'ru-stress' | 'ru-aspect' | 'ru-lexicon' | 'ru-text' | 'ru-style';
+    name: "ru-stress" | "ru-aspect" | "ru-lexicon" | "ru-text" | "ru-style";
     /**
      * @minItems 1
      * @maxItems 64

@@ -1,0 +1,93 @@
+{
+	"root": true,
+	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+	"vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+	"files": {
+		"includes": [
+			"**",
+			"!!**/node_modules",
+			"!!**/build",
+			"!!**/dist",
+			"!!**/test-results",
+			"!!**/.playwright",
+			"!!**/.overnight",
+			"!!**/playwright-report",
+			"!**/*.min.js",
+			"!!**/__pycache__",
+			"!!**/.svelte-kit",
+
+			"!!**/static/datasets",
+			"!!**/static/test-fixtures",
+			"!!**/experiments",
+
+			// generated files keep their generators' output, so regenerating them leaves no diff
+			"!templates/*/input.schema.json",
+			"!src/core/*.generated.ts",
+			"!data",
+			"!src/reader/data"
+		]
+	},
+	"formatter": {
+		"enabled": true,
+		"indentStyle": "tab",
+		"lineWidth": 120 // matches ruff; 100-120 is more usual for markup-heavy svelte
+	},
+	"javascript": {
+		"formatter": { "quoteStyle": "double" }
+	},
+	"html": {
+		"formatter": { "enabled": true },
+		"experimentalFullSupportEnabled": true // svelte/vue/astro templates
+	},
+	"css": {
+		"parser": {
+			"tailwindDirectives": true
+		}
+	},
+	"assist": {
+		"actions": {
+			"source": {
+				"organizeImports": {
+					"level": "on",
+					"options": {
+						"groups": [{ "type": false }]
+					}
+				}
+			}
+		}
+	},
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"preset": "recommended",
+			"correctness": {
+				"noUnusedVariables": { "level": "warn", "options": { "ignoreRestSiblings": true } },
+				"noUnusedImports": "warn",
+				"noUnusedFunctionParameters": "warn" // ruff ARG001 equivalent; prefix with _ to silence
+			},
+			"suspicious": {
+				"noDoubleEquals": { "level": "warn", "options": { "ignoreNull": true } }, // eqeqeq w/ null ignore
+				"noDebugger": "warn",
+				"noAssignInExpressions": "error", // if (x = 14); already recommended, explicit for clarity
+				"useAwait": "warn", // async fn with no await
+				"noEvolvingTypes": "warn", // let x; x = 1; x = "a"
+				"noImplicitAnyLet": "warn"
+			},
+			"style": {
+				"useImportType": {
+					"level": "on",
+					"options": {
+						"style": "separatedType"
+					}
+				}, // consistent-type-imports
+				"noNonNullAssertion": "warn"
+			},
+			"nursery": {
+				"noFloatingPromises": "warn",
+				"noMisusedPromises": "warn",
+				"noUselessAssignment": "warn", // value assigned then overwritten before use
+				"noUnsafePlusOperands": "warn" // number + object, etc.
+			}
+		}
+	}
+}

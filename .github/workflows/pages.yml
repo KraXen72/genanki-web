@@ -30,6 +30,8 @@ jobs:
       - run: pnpm schemas:generate
       - name: Check generated contracts
         run: git diff --exit-code -- schemas templates src/core/*.generated.ts
+      - run: pnpm format:check
+      - run: pnpm lint
       - run: pnpm runtime:prepare
       - run: pnpm typecheck
       - run: pnpm test

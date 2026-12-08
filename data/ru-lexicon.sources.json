@@ -1,12 +1,12 @@
 {
-	"wiktionary": {
-		"url": "https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz",
-		"lastModified": "2026-10-30T20:48:24.000Z (local file)"
-	},
-	"lines": 125789,
-	"lemmas": 60183,
-	"imperatives": 27129,
-	"yoLines": 43013,
-	"supplementRows": 3,
-	"bytes": 216696
+  "wiktionary": {
+    "url": "https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz",
+    "lastModified": "2026-10-30T20:48:24.000Z (local file)"
+  },
+  "lines": 125789,
+  "lemmas": 60183,
+  "imperatives": 27129,
+  "yoLines": 43013,
+  "supplementRows": 3,
+  "bytes": 216696
 }

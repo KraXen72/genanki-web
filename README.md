@@ -60,7 +60,8 @@ Use Node 24 and pnpm 10.34.9, and run `pnpm install --frozen-lockfile` first. Th
 | `pnpm test`                                | Run unit and Pyodide runtime tests                                                    |
 | `pnpm typecheck`                           | Check UI and worker types                                                             |
 | `pnpm test:e2e`                            | Run Chromium and Firefox tests against the running dev server                         |
-| `pnpm format` / `pnpm format:check`        | Format or check source, tests, scripts, and template HTML/CSS                         |
+| `pnpm format` / `pnpm format:check`        | Format or check the project with Biome; generated files are excluded                  |
+| `pnpm lint`                                | Lint the project with Biome                                                           |
 | `pnpm schemas:generate`                    | Regenerate bundled input schemas and TypeScript contracts                             |
 | `pnpm ru-stress:generate [dump.jsonl.gz]`  | Rebuild the Russian stress dictionary                                                 |
 | `pnpm ru-aspect:generate [dump.jsonl.gz]`  | Rebuild the aspect dictionary, TSV, and source metadata                               |

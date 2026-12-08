@@ -31,7 +31,7 @@ Playwright starts the static preview server in production mode. It downloads act
 - `src/core/banned-text.ts` owns the supported text patterns; the authoring guide displays those same values. Portable JSON schemas repeat the patterns and are checked against this allowlist when loaded.
 - `src/runtime/protocol.ts` owns worker requests, stages, and the verified export result shared by the worker and client.
 
-The build regenerates contracts, prepares the runtime, type-checks the UI and worker separately, and bundles the site. Generated files must be committed; CI checks them for drift. Run `pnpm format` / `pnpm format:check` for TypeScript, JSX, styles, scripts, tests, and template/starter HTML and CSS.
+The build regenerates contracts, prepares the runtime, type-checks the UI and worker separately, and bundles the site. Generated files must be committed; CI checks them for drift. Run `pnpm format` / `pnpm format:check` and `pnpm lint` to format and lint with Biome (`biome.jsonc`). Biome skips generated files, so regenerating them leaves no diff.
 
 Duplicate detection ignores object-property order and preserves array order, including the order of meanings. Tests should check compiled fields, rendered layout, package contents, and user-visible transitions.
 

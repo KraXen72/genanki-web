@@ -110,7 +110,7 @@ test('copies the selected schema-derived prompt and offers a clipboard fallback'
   await page.getByLabel('Note type').selectOption('basic');
   await page.getByRole('button', { name: 'Copy LLM prompt' }).click();
   const copied = await page.evaluate(() => (window as any).copiedPrompt as string);
-  expect(copied).toContain('## Queue');
+  expect(copied).toContain('## Session');
   expect(copied).toContain('question');
   expect(copied).toMatch(/template = "basic"/);
   expect(copied).toMatch(/```$/);
@@ -497,7 +497,7 @@ test('shows the shared queue prompt in an accessible modal and links its source'
   await page.getByRole('button', { name: 'Queue prompt', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Queue prompt' });
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText('## Queue');
+  await expect(dialog).toContainText('## Session');
   const codeBlock = dialog.locator('pre');
   await dialog.getByRole('button', { name: 'Copy', exact: true }).click();
   await expect(dialog.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();

@@ -8,6 +8,28 @@ from pathlib import Path
 
 from . import export
 
+# a stress-marking process with its models loaded, measured on Linux
+WORKER_MEMORY = 1.7 * 2**30
+
+
+def available_memory() -> int | None:
+    """Bytes the system can give to new processes, or None where /proc/meminfo is missing."""
+    try:
+        with open('/proc/meminfo') as file:
+            for line in file:
+                if line.startswith('MemAvailable:'):
+                    return int(line.split()[1]) * 1024
+    except OSError:
+        pass
+    return None
+
+
+def default_workers(cpus: int, memory: int | None) -> int:
+    """One stress worker per core, as far as about two thirds of the available memory allows."""
+    if memory is None:
+        return min(2, cpus)
+    return max(1, min(cpus, int(memory * 2 / 3 // WORKER_MEMORY)))
+
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog='reader-data', description=__doc__)
@@ -26,10 +48,11 @@ def main(argv: list[str] | None = None) -> None:
     build.add_argument(
         '--workers',
         type=int,
-        default=min(4, max(1, cpus // 2)),
-        help='stress-marking processes; each needs about 2 GB of memory',
+        default=default_workers(cpus, available_memory()),
+        help='stress-marking processes, one thread each; each needs about 1.7 GB of memory '
+        '(default: what the cores and free memory allow)',
     )
-    build.add_argument('--threads', type=int, default=cpus, help='CPU threads for translation')
+    build.add_argument('--threads', type=int, default=cpus, help='parallel translation threads')
     args = parser.parse_args(argv)
     if args.command == 'export':
         export.run(args.cache, args.scale, args.workers, args.threads, args.out)

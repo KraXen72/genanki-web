@@ -234,20 +234,24 @@ def clean_web(text: str) -> str | None:
     return text
 
 
+def character_grams(text: str, n: int) -> Counter[str]:
+    return Counter(text[i : i + n] for i in range(len(text) - n + 1))
+
+
 def chrf(hypothesis: str, reference: str, order: int = 4) -> float:
     """Character n-gram F-score (n = 1..order), a simple, language-agnostic similarity."""
-    a = re.sub(r'\s+', ' ', hypothesis.lower()).strip()
-    b = re.sub(r'\s+', ' ', reference.lower()).strip()
+    hypothesis_text = re.sub(r'\s+', ' ', hypothesis.lower()).strip()
+    reference_text = re.sub(r'\s+', ' ', reference.lower()).strip()
     precision = recall = 0.0
     used = 0
     for n in range(1, order + 1):
-        grams_a = Counter(a[i : i + n] for i in range(len(a) - n + 1))
-        grams_b = Counter(b[i : i + n] for i in range(len(b) - n + 1))
-        if not grams_a or not grams_b:
+        hypothesis_grams = character_grams(hypothesis_text, n)
+        reference_grams = character_grams(reference_text, n)
+        if not hypothesis_grams or not reference_grams:
             continue
-        common = sum((grams_a & grams_b).values())
-        precision += common / sum(grams_a.values())
-        recall += common / sum(grams_b.values())
+        common = sum((hypothesis_grams & reference_grams).values())
+        precision += common / sum(hypothesis_grams.values())
+        recall += common / sum(reference_grams.values())
         used += 1
     if not used or precision + recall == 0:
         return 0.0
@@ -272,31 +276,42 @@ def chunk_sizes(length: int, seed: str) -> list[int]:
 
 
 def tatoeba_candidates(folder: Path) -> list[tuple]:
+    """Russian sentences by native speakers, each with its first English translation."""
     native = set()
-    for line in open(folder / 'user_languages.csv', encoding='utf8'):
-        parts = line.rstrip('\n').split('\t')
-        if len(parts) >= 3 and parts[0] == 'rus' and parts[1] == '5':
-            native.add(parts[2])
+    with open(folder / 'user_languages.csv', encoding='utf8') as file:
+        for line in file:
+            parts = line.rstrip('\n').split('\t')
+            if len(parts) >= 3 and parts[0] == 'rus' and parts[1] == '5':
+                native.add(parts[2])
 
     russian = {}
-    for line in open(folder / 'rus_sentences_detailed.tsv', encoding='utf8'):
-        parts = line.split('\t')
-        text = tidy_spaces(parts[2])
-        if parts[3] in native and 4 <= len(text.split()) <= 14:
-            russian[int(parts[0])] = text
+    with open(folder / 'rus_sentences_detailed.tsv', encoding='utf8') as file:
+        for line in file:
+            parts = line.split('\t')
+            text = tidy_spaces(parts[2])
+            if parts[3] in native and 4 <= len(text.split()) <= 14:
+                russian[int(parts[0])] = text
 
+    # links.csv links every language, so only links to English sentences count
+    with open(folder / 'eng_sentences.tsv', encoding='utf8') as file:
+        english_ids = {int(line.split('\t', 1)[0]) for line in file}
     linked: dict[int, int] = {}
-    for line in open(folder / 'links.csv'):
-        source, target = map(int, line.split('\t'))
-        if source in russian and source not in linked:
-            linked[source] = target
+    with open(folder / 'links.csv') as file:
+        for line in file:
+            source, target = map(int, line.split('\t'))
+            if source in russian and source not in linked and target in english_ids:
+                linked[source] = target
+    del english_ids
+
     wanted = set(linked.values())
     english = {}
-    for line in open(folder / 'eng_sentences.tsv', encoding='utf8'):
-        parts = line.rstrip('\n').split('\t')
-        if int(parts[0]) in wanted:
-            english[int(parts[0])] = parts[2]
-    audio = {int(line.split('\t')[0]) for line in open(folder / 'sentences_with_audio.csv')}
+    with open(folder / 'eng_sentences.tsv', encoding='utf8') as file:
+        for line in file:
+            parts = line.rstrip('\n').split('\t')
+            if int(parts[0]) in wanted:
+                english[int(parts[0])] = parts[2]
+    with open(folder / 'sentences_with_audio.csv') as file:
+        audio = {int(line.split('\t')[0]) for line in file}
 
     return [
         (f't{sid}', text, english[linked[sid]], 1 if sid in audio else 0, [(text, english[linked[sid]])])
@@ -463,51 +478,81 @@ def select(
     return buckets
 
 
-def load_stress_dictionary() -> dict[str, set[str]]:
+def load_stress_dictionary() -> dict[str, str]:
+    """Accepted stressed forms per unstressed spelling, joined with "|" when there are several."""
     import zstandard
 
     text = zstandard.ZstdDecompressor().decompress(STRESS_DICTIONARY.read_bytes()).decode()
-    forms: dict[str, set[str]] = defaultdict(set)
+    forms: dict[str, str] = {}
     previous = ''
     for line in text.splitlines():
         form = previous[: int(line[0], 36)] + line[1:]
-        forms[form.replace(STRESS, '')].add(form)
+        plain = form.replace(STRESS, '')
+        earlier = forms.get(plain)
+        forms[plain] = form if earlier is None else f'{earlier}|{form}'
         previous = form
     return forms
 
 
-_stresser = None
+def tidy_stress(marked: str, dictionary: dict[str, str]) -> tuple[str, bool]:
+    """Removes marks that are not needed, and flags stress the dictionary does not list.
+
+    Running it again on its own output gives the same text, so cached output can be checked
+    against a newer dictionary.
+    """
+    uncertain = False
+
+    def tidy(match: re.Match) -> str:
+        nonlocal uncertain
+        word = match.group(0)
+        plain = word.replace(STRESS, '')
+        # ё already shows the stress, and one-syllable words do not need a mark
+        if 'ё' in plain.lower() or sum(c in VOWELS for c in plain.lower()) < 2:
+            return plain
+        known = dictionary.get(plain.lower())
+        if STRESS in word and known and word.lower() not in known.split('|'):
+            uncertain = True
+        return word
+
+    return WORD.sub(tidy, marked), uncertain
 
 
-def _stress_worker(texts: list[str]) -> list[tuple[str, bool]]:
-    global _stresser
-    if _stresser is None:
+def single_threaded_session_options():
+    """ONNX Runtime options for one thread; several worker processes share the cores instead."""
+    from onnxruntime import SessionOptions
+
+    options = SessionOptions()
+    options.intra_op_num_threads = 1
+    options.inter_op_num_threads = 1
+    return options
+
+
+def limit_ruaccent_threads() -> None:
+    """Makes ruaccent's ONNX sessions single-threaded; otherwise each starts one thread per core."""
+    import ruaccent.session_helper
+
+    # create_session looks the options class up in its module on every call
+    ruaccent.session_helper.SessionOptions = single_threaded_session_options
+
+
+_accent = None
+
+
+def _stress_worker(texts: list[str]) -> list[str]:
+    """ruaccent's stress marks for each text, written with U+0301 after the stressed vowel."""
+    global _accent
+    if _accent is None:
         from ruaccent import RUAccent
 
-        accent = RUAccent()
-        accent.load(omograph_model_size='turbo3.1', use_dictionary=True)
-        _stresser = (accent, load_stress_dictionary())
-    accent, dictionary = _stresser
+        limit_ruaccent_threads()
+        _accent = RUAccent()
+        _accent.load(omograph_model_size='turbo3.1', use_dictionary=True)
     out = []
     for text in texts:
-        marked = accent.process_all(text)
+        marked = _accent.process_all(text)
         # ruaccent writes "+" before the stressed vowel
         marked = re.sub(r'\+([А-Яа-яЁё])', lambda m: m.group(1) + STRESS, marked).replace('+', '')
-        uncertain = False
-
-        def tidy(match: re.Match) -> str:
-            nonlocal uncertain
-            word = match.group(0)
-            plain = word.replace(STRESS, '')
-            # ё already shows the stress, and one-syllable words do not need a mark
-            if 'ё' in plain.lower() or sum(c in VOWELS for c in plain.lower()) < 2:
-                return plain
-            known = dictionary.get(plain.lower())
-            if STRESS in word and known and word.lower() not in known:
-                uncertain = True
-            return word
-
-        out.append((WORD.sub(tidy, marked), uncertain))
+        out.append(marked)
     return out
 
 
@@ -524,23 +569,34 @@ def read_cache(path: Path) -> dict[str, list]:
 
 
 def stress_all(texts: list[str], workers: int, cache_path: Path) -> list[tuple[str, bool]]:
-    """Stress marks for each text; finished texts are kept in a cache so reruns are quick."""
+    """Stress marks for each text, and whether the dictionary disagrees with any of them.
+
+    Finished texts are kept in a cache so reruns are quick. The cache keeps the marked text;
+    the uncertainty flag is computed again on every run, from the current stress dictionary.
+    """
+    dictionary = load_stress_dictionary()
     cache = read_cache(cache_path)
     missing = sorted({text for text in texts if text not in cache})
     chunks = [missing[i : i + 2000] for i in range(0, len(missing), 2000)]
-    # fresh worker processes: forked ones would share, and slowly copy, the parent's large memory
-    context = multiprocessing.get_context('spawn')
-    with (
-        ProcessPoolExecutor(max_workers=workers, mp_context=context) as pool,
-        open(cache_path, 'a', encoding='utf8') as out,
-    ):
-        for done, (chunk, results) in enumerate(zip(chunks, pool.map(_stress_worker, chunks)), 1):
-            for text, (marked, uncertain) in zip(chunk, results):
-                cache[text] = [marked, uncertain]
-                out.write(json.dumps([text, marked, uncertain], ensure_ascii=False) + '\n')
-            out.flush()
-            print(f'stress: {min(done * 2000, len(missing))}/{len(missing)}', flush=True)
-    return [(cache[text][0], bool(cache[text][1])) for text in texts]
+    if chunks:
+        # fresh worker processes: forked ones would share, and slowly copy, the parent's large memory
+        context = multiprocessing.get_context('spawn')
+        with (
+            ProcessPoolExecutor(max_workers=workers, mp_context=context) as pool,
+            open(cache_path, 'a', encoding='utf8') as out,
+        ):
+            for done, (chunk, results) in enumerate(zip(chunks, pool.map(_stress_worker, chunks)), 1):
+                for text, marked in zip(chunk, results):
+                    tidied, uncertain = tidy_stress(marked, dictionary)
+                    cache[text] = [tidied, uncertain]
+                    out.write(json.dumps([text, tidied, uncertain], ensure_ascii=False) + '\n')
+                out.flush()
+                print(f'stress: {min(done * 2000, len(missing))}/{len(missing)}', flush=True)
+    return [tidy_stress(cache[text][0], dictionary) for text in texts]
+
+
+# texts per translate_batch call; enough that every replica stays busy until the call ends
+TRANSLATION_CHUNK = 4096
 
 
 def translate_all(texts: list[str], cache: Path, threads: int) -> list[str]:
@@ -553,12 +609,15 @@ def translate_all(texts: list[str], cache: Path, threads: int) -> list[str]:
         import sentencepiece
 
         model = fetch_translator(cache)
-        translator = ctranslate2.Translator(str(model / 'ct2'), device='cpu', intra_threads=threads)
+        # small batches on many single-threaded replicas are far faster than one replica on all cores
+        translator = ctranslate2.Translator(
+            str(model / 'ct2'), device='cpu', intra_threads=1, inter_threads=threads
+        )
         source = sentencepiece.SentencePieceProcessor(model_file=str(model / 'source.spm'))
         target = sentencepiece.SentencePieceProcessor(model_file=str(model / 'target.spm'))
         with open(cache_path, 'a', encoding='utf8') as out:
-            for start in range(0, len(missing), 512):
-                batch = missing[start : start + 512]
+            for start in range(0, len(missing), TRANSLATION_CHUNK):
+                batch = missing[start : start + TRANSLATION_CHUNK]
                 results = translator.translate_batch(
                     [source.encode(text, out_type=str) for text in batch],
                     max_batch_size=32,
@@ -568,7 +627,7 @@ def translate_all(texts: list[str], cache: Path, threads: int) -> list[str]:
                     done[text] = [target.decode(result.hypotheses[0])]
                     out.write(json.dumps([text, done[text][0]], ensure_ascii=False) + '\n')
                 out.flush()
-                print(f'translate: {min(start + 512, len(missing))}/{len(missing)}', flush=True)
+                print(f'translate: {min(start + TRANSLATION_CHUNK, len(missing))}/{len(missing)}', flush=True)
     return [done[text][0] for text in texts]
 
 

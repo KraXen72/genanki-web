@@ -1,4 +1,5 @@
 from collections import Counter
+from pathlib import Path
 
 from reader_data.export import (
     ALIGN_THRESHOLD,
@@ -12,10 +13,14 @@ from reader_data.export import (
     clean_web,
     dedupe_key,
     stable_id,
+    tatoeba_candidates,
+    limit_ruaccent_threads,
+    tidy_stress,
 )
+from reader_data.cli import default_workers
 
 
-def test_chrf_is_one_for_equal_text_and_symmetric_in_spirit():
+def test_chrf_scores_equal_text_one_and_unrelated_text_below_threshold():
     assert chrf('I was at the match.', 'I was at the match.') == 1
     assert chrf('', 'anything') == 0
     close = chrf("It's no longer interesting!", "It's not fun anymore!")
@@ -92,3 +97,60 @@ def test_capitals_after_a_sentence_end_are_words_not_names():
     tokens = lexicon.tokens('Ты где? Я тут, Маша. - Да!')
     # the lone dash is a token without a word
     assert [token is None for token in tokens] == [False, False, False, False, True, True, False]
+
+
+def test_tatoeba_uses_the_first_english_link_after_links_to_other_languages(tmp_path: Path):
+    files = {
+        'user_languages.csv': 'rus\t5\tanna\n',
+        'rus_sentences_detailed.tsv': '10\trus\tЯ была вчера на матче.\tanna\t2020-01-01\t2020-01-01\n',
+        # sentence 5 is French, so the English translation is the second link
+        'links.csv': '10\t5\n10\t20\n',
+        'eng_sentences.tsv': '20\teng\tI was at the match yesterday.\n',
+        'sentences_with_audio.csv': '',
+    }
+    for name, text in files.items():
+        (tmp_path / name).write_text(text, encoding='utf8')
+
+    candidates = tatoeba_candidates(tmp_path)
+
+    assert [(row[0], row[2]) for row in candidates] == [('t10', 'I was at the match yesterday.')]
+
+
+def test_tidy_stress_drops_needless_marks_and_flags_unlisted_stress():
+    dictionary = {'замок': 'за́мок|замо́к', 'мама': 'ма́ма'}
+
+    assert tidy_stress('Ма́ма в за́мке.', dictionary) == ('Ма́ма в за́мке.', False)
+    assert tidy_stress('мама́', dictionary) == ('мама́', True)
+    assert tidy_stress('замо́к', dictionary) == ('замо́к', False)
+    # ё and one-syllable words lose their marks
+    assert tidy_stress('ещё́ до́м', dictionary) == ('ещё дом', False)
+
+
+def test_tidy_stress_gives_the_same_text_when_run_again():
+    marked, _ = tidy_stress('ещё́ до́м ма́ма', {})
+    assert tidy_stress(marked, {})[0] == marked
+
+
+def test_default_workers_follow_cores_and_free_memory():
+    gib = 2**30
+    assert default_workers(8, 12 * gib) == 4
+    assert default_workers(2, 64 * gib) == 2
+    assert default_workers(8, 1 * gib) == 1
+    assert default_workers(8, None) == 2
+
+
+def test_ruaccent_sessions_use_one_thread(monkeypatch):
+    import ruaccent.session_helper as session_helper
+
+    created = []
+    monkeypatch.setattr(session_helper, 'SessionOptions', session_helper.SessionOptions)
+    def record_session(path, sess_options, providers):
+        created.append(sess_options)
+
+    monkeypatch.setattr(session_helper, 'InferenceSession', record_session)
+
+    limit_ruaccent_threads()
+    session_helper.create_session('model.onnx')
+
+    assert created[0].intra_op_num_threads == 1
+    assert created[0].inter_op_num_threads == 1

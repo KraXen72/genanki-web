@@ -1,10 +1,10 @@
-import { SCIENTIFIC, translate } from 'iuliia';
+import { SCIENTIFIC, translate } from "iuliia";
 
-const STRESS_MARK = '́';
+const STRESS_MARK = "́";
 
 /** The sentence as it appears in ordinary Russian text, which has no stress marks. */
 export function removeStress(text: string): string {
-  return text.normalize('NFD').replaceAll(STRESS_MARK, '').normalize('NFC');
+	return text.normalize("NFD").replaceAll(STRESS_MARK, "").normalize("NFC");
 }
 
 /**
@@ -14,14 +14,6 @@ export function removeStress(text: string): string {
  * which read naturally to a Slovak speaker.
  */
 export function transliterate(text: string): string {
-  const latin = translate(
-    text.normalize('NFD').replaceAll('\u0301', '').normalize('NFC'),
-    SCIENTIFIC,
-  );
-  return latin
-    .replaceAll('Ё', 'Jo')
-    .replaceAll('ё', 'jo')
-    .replaceAll('X', 'Ch')
-    .replaceAll('x', 'ch')
-    .normalize('NFC');
+	const latin = translate(text.normalize("NFD").replaceAll("\u0301", "").normalize("NFC"), SCIENTIFIC);
+	return latin.replaceAll("Ё", "Jo").replaceAll("ё", "jo").replaceAll("X", "Ch").replaceAll("x", "ch").normalize("NFC");
 }

@@ -8,7 +8,7 @@ on:
     inputs:
       scale:
         description: Fraction of the full pool (0.01 for a quick test)
-        default: '1'
+        default: "1"
 
 permissions:
   contents: write

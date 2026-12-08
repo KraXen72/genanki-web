@@ -1,9 +1,9 @@
-import type { CheckedNote, Validator } from '../types';
-import type { Report } from '../report';
-import type { Lexicon } from '../ru-lexicon/lexicon';
-import { fold } from '../text';
+import type { CheckedNote, Validator } from "../types";
+import type { Report } from "../report";
+import type { Lexicon } from "../ru-lexicon/lexicon";
+import { fold } from "../text";
 
-const SENTENCE_FIELDS = ['Sentence1', 'Sentence2', 'Sentence3'];
+const SENTENCE_FIELDS = ["Sentence1", "Sentence2", "Sentence3"];
 /** A sentence opening repeated this often in one batch reads as a template. */
 const MAX_SAME_OPENER = 2;
 const MIN_SENTENCES_FOR_IMPERATIVES = 10;
@@ -16,7 +16,7 @@ const MAX_MULTI_MEANING_SHARE = 0.5;
  * "у меня", is ordinary Russian and may repeat.
  */
 const FUNCTION_WORDS = new Set(
-  `я ты он она оно мы вы они меня тебя его ее нас вас их мне тебе ему ей нам вам им
+	`я ты он она оно мы вы они меня тебя его ее нас вас их мне тебе ему ей нам вам им
   него нее нему ней ним нем них ними
   мой моя мое мои твой твоя твое твои наш наша ваш ваша свой себя себе
   у в во на с со к ко по за из от до о об обо при для без над под про через
@@ -26,80 +26,80 @@ const FUNCTION_WORDS = new Set(
 
 /** Lowercase words without stress marks, with ё read as е. */
 function wordsOf(sentence: string): string[] {
-  return (fold(sentence).match(/[\p{Script=Cyrillic}]+(?:-[\p{Script=Cyrillic}]+)*/gu) ?? []).map(
-    (word) => word.replaceAll('ё', 'е'),
-  );
+	return (fold(sentence).match(/[\p{Script=Cyrillic}]+(?:-[\p{Script=Cyrillic}]+)*/gu) ?? []).map((word) =>
+		word.replaceAll("ё", "е"),
+	);
 }
 
 function sentencesOf(notes: readonly CheckedNote[]): string[] {
-  return notes.flatMap(({ fields }) =>
-    SENTENCE_FIELDS.map((field) => fields[field]).filter((value) => value !== undefined),
-  );
+	return notes.flatMap(({ fields }) =>
+		SENTENCE_FIELDS.map((field) => fields[field]).filter((value) => value !== undefined),
+	);
 }
 
 function checkOpeners(sentences: string[], report: Report): void {
-  const counts = new Map<string, number>();
-  for (const sentence of sentences) {
-    const [first, second] = wordsOf(sentence);
-    if (!second || (FUNCTION_WORDS.has(first) && FUNCTION_WORDS.has(second))) continue;
-    const opener = `${first} ${second}`;
-    counts.set(opener, (counts.get(opener) ?? 0) + 1);
-  }
+	const counts = new Map<string, number>();
+	for (const sentence of sentences) {
+		const [first, second] = wordsOf(sentence);
+		if (!second || (FUNCTION_WORDS.has(first) && FUNCTION_WORDS.has(second))) continue;
+		const opener = `${first} ${second}`;
+		counts.set(opener, (counts.get(opener) ?? 0) + 1);
+	}
 
-  for (const [opener, count] of counts) {
-    if (count <= MAX_SAME_OPENER) continue;
-    report.add(
-      'review',
-      'style.opener',
-      `${count} sentences start with "${opener}"; vary how the sentences begin.`,
-      'batch',
-    );
-  }
+	for (const [opener, count] of counts) {
+		if (count <= MAX_SAME_OPENER) continue;
+		report.add(
+			"review",
+			"style.opener",
+			`${count} sentences start with "${opener}"; vary how the sentences begin.`,
+			"batch",
+		);
+	}
 }
 
 /** An imperative that is also a pronoun, such as мой, does not count. */
 function isImperative(word: string, lexicon: Lexicon): boolean {
-  const entry = lexicon.entryFor(word);
-  return Boolean(entry?.isImperative && !entry.partsOfSpeech.includes('R'));
+	const entry = lexicon.entryFor(word);
+	return Boolean(entry?.isImperative && !entry.partsOfSpeech.includes("R"));
 }
 
 function checkImperatives(sentences: string[], lexicon: Lexicon, report: Report): void {
-  if (sentences.length < MIN_SENTENCES_FOR_IMPERATIVES) return;
+	if (sentences.length < MIN_SENTENCES_FOR_IMPERATIVES) return;
 
-  const imperatives = sentences.filter((sentence) =>
-    wordsOf(sentence).some((word) => isImperative(word, lexicon)),
-  ).length;
-  if (imperatives / sentences.length > MAX_IMPERATIVE_SHARE) {
-    report.add(
-      'review',
-      'style.imperatives',
-      `${imperatives} of ${sentences.length} sentences use an imperative; keep it to ${MAX_IMPERATIVE_SHARE * 100}% or fewer.`,
-      'batch',
-    );
-  }
+	const imperatives = sentences.filter((sentence) =>
+		wordsOf(sentence).some((word) => isImperative(word, lexicon)),
+	).length;
+	if (imperatives / sentences.length > MAX_IMPERATIVE_SHARE) {
+		report.add(
+			"review",
+			"style.imperatives",
+			`${imperatives} of ${sentences.length} sentences use an imperative; keep it to ${MAX_IMPERATIVE_SHARE * 100}% or fewer.`,
+			"batch",
+		);
+	}
 }
 
 function checkMeaningCounts(notes: readonly CheckedNote[], report: Report): void {
-  if (notes.length < MIN_NOTES_FOR_MEANINGS) return;
+	if (notes.length < MIN_NOTES_FOR_MEANINGS) return;
 
-  const withSeveral = notes.filter(({ fields }) => fields.SlovakMeaning2 !== undefined).length;
-  if (withSeveral / notes.length > MAX_MULTI_MEANING_SHARE) {
-    report.add(
-      'review',
-      'style.meanings',
-      `${withSeveral} of ${notes.length} notes have two or more meanings; most notes should have one.`,
-      'batch',
-    );
-  }
+	const withSeveral = notes.filter(({ fields }) => fields.SlovakMeaning2 !== undefined).length;
+	if (withSeveral / notes.length > MAX_MULTI_MEANING_SHARE) {
+		report.add(
+			"review",
+			"style.meanings",
+			`${withSeveral} of ${notes.length} notes have two or more meanings; most notes should have one.`,
+			"batch",
+		);
+	}
 }
 
 /** Looks at the whole batch for repetitive sentence openings and imbalanced notes. */
-export const ruStyle: Validator<'lexicon'> = {
-  assets: ['lexicon'],
-  check(notes, { lexicon }, report) {
-    const sentences = sentencesOf(notes);
-    checkOpeners(sentences, report);
-    checkImperatives(sentences, lexicon, report);
-    checkMeaningCounts(notes, report);
-  },
+export const ruStyle: Validator<"lexicon"> = {
+	assets: ["lexicon"],
+	check(notes, { lexicon }, report) {
+		const sentences = sentencesOf(notes);
+		checkOpeners(sentences, report);
+		checkImperatives(sentences, lexicon, report);
+		checkMeaningCounts(notes, report);
+	},
 };

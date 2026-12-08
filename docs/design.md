@@ -17,16 +17,16 @@ GitHub Pages serves the site, template assets, dictionaries, and Python runtime 
 
 ## Code ownership
 
-| Area | Files | Responsibility |
-| --- | --- | --- |
-| UI | `src/App.tsx`, `src/components/` | Session state, editing, validation results, export progress, and downloads |
-| Pack loading | `src/core/packs.ts`, `src/core/paths.ts` | Bundled/imported pack loading, file paths, schemas, and resource bounds |
-| Input and compilation | `src/core/schema.ts`, `src/core/validation.ts`, `src/core/compiler.ts` | TOML validation, identities, duplicates, destinations, fields, labels, and tags |
-| LLM instructions | `prompts/queue.md`, each pack's `prompt.md`, `src/core/prompt.ts` | Shared queue rules, subject instructions, and schema-derived references/examples |
-| Content validation | `src/validators/` | Russian stress and verb checks |
-| Worker client | `src/runtime/exporter.ts`, `src/runtime/protocol.ts` | Worker lifecycle, progress, cancellation, and transferred bytes |
-| Python runtime | `src/runtime/export.worker.ts`, `bootstrap.py`, `adapter.py` | Runtime initialization, package construction, verification, and temporary-file cleanup |
-| Template authoring guide | `src/docs/`, `examples/vocabulary-starter/` | Browser documentation and the downloadable starter pack |
+| Area                     | Files                                                                  | Responsibility                                                                         |
+| ------------------------ | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| UI                       | `src/App.tsx`, `src/components/`                                       | Session state, editing, validation results, export progress, and downloads             |
+| Pack loading             | `src/core/packs.ts`, `src/core/paths.ts`                               | Bundled/imported pack loading, file paths, schemas, and resource bounds                |
+| Input and compilation    | `src/core/schema.ts`, `src/core/validation.ts`, `src/core/compiler.ts` | TOML validation, identities, duplicates, destinations, fields, labels, and tags        |
+| LLM instructions         | `prompts/queue.md`, each pack's `prompt.md`, `src/core/prompt.ts`      | Shared queue rules, subject instructions, and schema-derived references/examples       |
+| Content validation       | `src/validators/`                                                      | Russian stress and verb checks                                                         |
+| Worker client            | `src/runtime/exporter.ts`, `src/runtime/protocol.ts`                   | Worker lifecycle, progress, cancellation, and transferred bytes                        |
+| Python runtime           | `src/runtime/export.worker.ts`, `bootstrap.py`, `adapter.py`           | Runtime initialization, package construction, verification, and temporary-file cleanup |
+| Template authoring guide | `src/docs/`, `examples/vocabulary-starter/`                            | Browser documentation and the downloadable starter pack                                |
 
 ## Templates and contracts
 

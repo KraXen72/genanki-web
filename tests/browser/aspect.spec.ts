@@ -1,79 +1,77 @@
-import { expect, test } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
-import { stringify } from 'smol-toml';
+import { expect, test } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { stringify } from "smol-toml";
 
 const meaning = {
-  sk: 'urobiť, spraviť',
-  en: 'to do, to make',
-  sentence: 'Я сде́лал э́то сам.',
-  translation: 'Urobil som to sám.',
+	sk: "urobiť, spraviť",
+	en: "to do, to make",
+	sentence: "Я сде́лал э́то сам.",
+	translation: "Urobil som to sám.",
 };
 const notes = [
-  {
-    id: 'ru:сделать:general',
-    kind: 'slov',
-    aspect: 'pf',
-    partner: 'де́лать',
-    word: 'сде́лать',
-    meanings: [meaning],
-  },
-  {
-    id: 'ru:ходить:general',
-    kind: 'slov',
-    aspect: 'impf',
-    motion: 'multidir',
-    word: 'ходи́ть',
-    meanings: [
-      {
-        sk: 'chodiť',
-        en: 'to walk',
-        sentence: 'Я ча́сто хожу́ пешко́м.',
-        translation: 'Často chodím pešo.',
-      },
-    ],
-  },
-  {
-    id: 'ru:тачка:general',
-    kind: 'pod.m:ž',
-    usage: 'hovorové',
-    word: 'та́чка',
-    meanings: [
-      {
-        sk: 'fúrik, auto',
-        en: 'wheelbarrow, car',
-        sentence: 'Кла́ссная та́чка!',
-        translation: 'Super auto!',
-      },
-    ],
-  },
+	{
+		id: "ru:сделать:general",
+		kind: "slov",
+		aspect: "pf",
+		partner: "де́лать",
+		word: "сде́лать",
+		meanings: [meaning],
+	},
+	{
+		id: "ru:ходить:general",
+		kind: "slov",
+		aspect: "impf",
+		motion: "multidir",
+		word: "ходи́ть",
+		meanings: [
+			{
+				sk: "chodiť",
+				en: "to walk",
+				sentence: "Я ча́сто хожу́ пешко́м.",
+				translation: "Často chodím pešo.",
+			},
+		],
+	},
+	{
+		id: "ru:тачка:general",
+		kind: "pod.m:ž",
+		usage: "hovorové",
+		word: "та́чка",
+		meanings: [
+			{
+				sk: "fúrik, auto",
+				en: "wheelbarrow, car",
+				sentence: "Кла́ссная та́чка!",
+				translation: "Super auto!",
+			},
+		],
+	},
 ];
 const valid = stringify({
-  format_version: 1,
-  template: 'russian-vocabulary',
-  template_version: 3,
-  notes,
+	format_version: 1,
+	template: "russian-vocabulary",
+	template_version: 3,
+	notes,
 });
 const invalid = valid.replace('aspect = "pf"', 'aspect = "impf"');
 const correction =
-  'note "ru:сделать:general": aspect is "impf", but the dictionary has "сде́лать" as "pf" (partner: де́лать). Fix aspect.';
+	'note "ru:сделать:general": aspect is "impf", but the dictionary has "сде́лать" as "pf" (partner: де́лать). Fix aspect.';
 
-test('exports the v4 specification batch with grammar labels and kind tags', async ({
-  page,
-}, testInfo) => {
-  await page.goto('./');
-  await page.getByLabel('Paste the completed TOML batch').fill(valid);
+test("exports the v4 specification batch with grammar labels and kind tags", async ({ page }, testInfo) => {
+	await page.goto("./");
+	await page.getByLabel("Paste the completed TOML batch").fill(valid);
 
-  await page.getByRole('button', { name: 'Generate .apkg', exact: true }).click();
-  const link = page.getByRole('link', { name: 'Download .apkg' });
-  await expect(link).toBeVisible();
-  const downloaded = page.waitForEvent('download');
-  await link.click();
-  const path = testInfo.outputPath('v4.apkg');
-  await (await downloaded).saveAs(path);
+	await page.getByRole("button", { name: "Generate .apkg", exact: true }).click();
+	const link = page.getByRole("link", { name: "Download .apkg" });
+	await expect(link).toBeVisible();
+	const downloaded = page.waitForEvent("download");
+	await link.click();
+	const path = testInfo.outputPath("v4.apkg");
+	await (await downloaded).saveAs(path);
 
-  execFileSync('python3', [
-    '-c',
-    `
+	execFileSync("python3", [
+		"-c",
+		`
 import json, sqlite3, sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as archive:
     assert archive.testzip() is None
@@ -93,57 +91,49 @@ with sqlite3.connect(':memory:') as connection:
     }
     assert connection.execute('SELECT count(*) FROM cards').fetchone()[0] == 6
 `,
-    path,
-  ]);
+		path,
+	]);
 });
 
-test('blocks incorrect aspect and recovers after the flagged field is corrected', async ({
-  page,
-}) => {
-  await page.goto('./');
-  const editor = page.getByLabel('Paste the completed TOML batch');
-  await editor.fill(invalid);
+test("blocks incorrect aspect and recovers after the flagged field is corrected", async ({ page }) => {
+	await page.goto("./");
+	const editor = page.getByLabel("Paste the completed TOML batch");
+	await editor.fill(invalid);
 
-  await page.getByRole('button', { name: 'Generate .apkg', exact: true }).click();
+	await page.getByRole("button", { name: "Generate .apkg", exact: true }).click();
 
-  await expect(page.getByRole('alert')).toContainText(correction);
-  await expect(page.getByRole('link', { name: 'Download .apkg' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Export anyway' })).toHaveCount(0);
-  await expect(editor).toHaveValue(invalid);
+	await expect(page.getByRole("alert")).toContainText(correction);
+	await expect(page.getByRole("link", { name: "Download .apkg" })).toHaveCount(0);
+	await expect(page.getByRole("button", { name: "Export anyway" })).toHaveCount(0);
+	await expect(editor).toHaveValue(invalid);
 
-  await editor.fill(valid);
-  await page.getByRole('button', { name: 'Validate', exact: true }).click();
+	await editor.fill(valid);
+	await page.getByRole("button", { name: "Validate", exact: true }).click();
 
-  await expect(page.getByRole('alert')).toHaveCount(0);
-  await expect(page.getByText('Batch valid', { exact: true })).toBeVisible();
+	await expect(page.getByRole("alert")).toHaveCount(0);
+	await expect(page.getByText("Batch valid", { exact: true })).toBeVisible();
 });
 
-test('copies aspect errors through the real clipboard', async ({ page, context, browserName }) => {
-  test.skip(browserName !== 'chromium', 'Clipboard read permission requires Chromium.');
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.goto('./');
-  await page.getByLabel('Paste the completed TOML batch').fill(invalid);
-  await page.getByRole('button', { name: 'Validate', exact: true }).click();
+test("copies aspect errors through the real clipboard", async ({ page, context, browserName }) => {
+	test.skip(browserName !== "chromium", "Clipboard read permission requires Chromium.");
+	await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+	await page.goto("./");
+	await page.getByLabel("Paste the completed TOML batch").fill(invalid);
+	await page.getByRole("button", { name: "Validate", exact: true }).click();
 
-  await page.getByRole('button', { name: 'Copy all errors and warnings' }).click();
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
+	await page.getByRole("button", { name: "Copy all errors and warnings" }).click();
+	const copied = await page.evaluate(() => navigator.clipboard.readText());
 
-  expect(copied).toBe(correction);
+	expect(copied).toBe(correction);
 });
 
-test('offers the complete aspect correction when the clipboard is unavailable', async ({
-  page,
-}) => {
-  await page.addInitScript(() =>
-    Object.defineProperty(navigator, 'clipboard', { value: undefined }),
-  );
-  await page.goto('./');
-  await page.getByLabel('Paste the completed TOML batch').fill(invalid);
-  await page.getByRole('button', { name: 'Validate', exact: true }).click();
+test("offers the complete aspect correction when the clipboard is unavailable", async ({ page }) => {
+	await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
+	await page.goto("./");
+	await page.getByLabel("Paste the completed TOML batch").fill(invalid);
+	await page.getByRole("button", { name: "Validate", exact: true }).click();
 
-  await page.getByRole('button', { name: 'Copy all errors and warnings' }).click();
+	await page.getByRole("button", { name: "Copy all errors and warnings" }).click();
 
-  await expect(page.getByRole('textbox', { name: 'Errors and warnings to copy' })).toHaveValue(
-    correction,
-  );
+	await expect(page.getByRole("textbox", { name: "Errors and warnings to copy" })).toHaveValue(correction);
 });

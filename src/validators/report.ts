@@ -1,27 +1,27 @@
-import type { Severity, ValidatorResult } from './types';
+import type { Severity, ValidatorResult } from "./types";
 
 /** Where a finding applies: one note, optionally one of its fields, or the whole batch. */
-export type Location = { noteId: string; field?: string } | 'batch';
+export type Location = { noteId: string; field?: string } | "batch";
 
 /** One reported problem; `rule` (such as `stress.missing`) identifies the check that found it. */
 export interface Finding {
-  severity: Severity;
-  rule: string;
-  text: string;
-  noteId?: string;
+	severity: Severity;
+	rule: string;
+	text: string;
+	noteId?: string;
 }
 
 const RESULT_KEYS = {
-  error: 'errors',
-  review: 'reviewWarnings',
-  notice: 'notices',
+	error: "errors",
+	review: "reviewWarnings",
+	notice: "notices",
 } as const satisfies Record<Severity, keyof ValidatorResult>;
 
 function describe(message: string, at: Location | undefined): string {
-  if (at === undefined) return message;
-  if (at === 'batch') return `batch: ${message}`;
-  if (at.field) return `note "${at.noteId}", ${at.field}: ${message}`;
-  return `note "${at.noteId}": ${message}`;
+	if (at === undefined) return message;
+	if (at === "batch") return `batch: ${message}`;
+	if (at.field) return `note "${at.noteId}", ${at.field}: ${message}`;
+	return `note "${at.noteId}": ${message}`;
 }
 
 /**
@@ -31,32 +31,32 @@ function describe(message: string, at: Location | undefined): string {
  * unchecked words.
  */
 export class Report {
-  readonly findings: Finding[] = [];
+	readonly findings: Finding[] = [];
 
-  /** @param noteIds the batch's note order, which orders the result */
-  constructor(private readonly noteIds: readonly string[] = []) {}
+	/** @param noteIds the batch's note order, which orders the result */
+	constructor(private readonly noteIds: readonly string[] = []) {}
 
-  add(severity: Severity, rule: string, message: string, at?: Location): void {
-    const noteId = typeof at === 'object' ? at.noteId : undefined;
-    this.findings.push({ severity, rule, text: describe(message, at), noteId });
-  }
+	add(severity: Severity, rule: string, message: string, at?: Location): void {
+		const noteId = typeof at === "object" ? at.noteId : undefined;
+		this.findings.push({ severity, rule, text: describe(message, at), noteId });
+	}
 
-  /** Orders findings by note, then by the order validators reported them, and drops repeats. */
-  result(): ValidatorResult {
-    const noteOrder = new Map(this.noteIds.map((id, index) => [id, index]));
-    const afterAllNotes = this.noteIds.length + 1;
-    const position = (finding: Finding) => {
-      if (finding.noteId === undefined) return afterAllNotes;
-      return noteOrder.get(finding.noteId) ?? this.noteIds.length;
-    };
-    // Array.prototype.sort is stable, so findings of one note keep the validators' order
-    const ordered = [...this.findings].sort((left, right) => position(left) - position(right));
+	/** Orders findings by note, then by the order validators reported them, and drops repeats. */
+	result(): ValidatorResult {
+		const noteOrder = new Map(this.noteIds.map((id, index) => [id, index]));
+		const afterAllNotes = this.noteIds.length + 1;
+		const position = (finding: Finding) => {
+			if (finding.noteId === undefined) return afterAllNotes;
+			return noteOrder.get(finding.noteId) ?? this.noteIds.length;
+		};
+		// Array.prototype.sort is stable, so findings of one note keep the validators' order
+		const ordered = [...this.findings].sort((left, right) => position(left) - position(right));
 
-    const result: ValidatorResult = { errors: [], reviewWarnings: [], notices: [] };
-    for (const finding of ordered) {
-      const lines = result[RESULT_KEYS[finding.severity]];
-      if (!lines.includes(finding.text)) lines.push(finding.text);
-    }
-    return result;
-  }
+		const result: ValidatorResult = { errors: [], reviewWarnings: [], notices: [] };
+		for (const finding of ordered) {
+			const lines = result[RESULT_KEYS[finding.severity]];
+			if (!lines.includes(finding.text)) lines.push(finding.text);
+		}
+		return result;
+	}
 }

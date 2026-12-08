@@ -43,23 +43,23 @@ These names refer to Anki mappings whose raw input paths supply the values. Vali
 
 Each finding has one of three severities:
 
-| Severity | Effect |
-| --- | --- |
-| Error | Blocks export. The error panel lets you copy the errors for correction in the LLM chat. |
-| Review | Requires **Export anyway** before packaging. |
-| Notice | Informs only, such as which words could not be checked. Export proceeds immediately. |
+| Severity | Effect                                                                                  |
+| -------- | --------------------------------------------------------------------------------------- |
+| Error    | Blocks export. The error panel lets you copy the errors for correction in the LLM chat. |
+| Review   | Requires **Export anyway** before packaging.                                            |
+| Notice   | Informs only, such as which words could not be checked. Export proceeds immediately.    |
 
 Before validation, the compiler normalizes every input string except `id` and `source`: Unicode NFC, no zero-width characters or soft hyphens, no repeated or outer spaces.
 
 ### Bundled validators
 
-| Validator | Reads | Data | Checks |
-| --- | --- | --- | --- |
-| `ru-stress` | Russian words and sentences | stress | Stress marks: missing, doubled, misplaced, look-alike characters, and marks that differ from the dictionary |
-| `ru-aspect` | `Word`, `Kind`, `Aspect`, `Partner`, `Motion` | aspect | Verb aspect, aspect partners, and motion verb directions |
-| `ru-lexicon` | `Word`, `Kind`, sentences | lexicon, stress | Kind against part of speech and noun gender, inflected headwords, and missing ё |
-| `ru-text` | Meanings, glosses, sentences, translations | none | IDs, duplicates, quotes, mixed scripts, sentence length, and English gloss style |
-| `ru-style` | Sentences, second meaning | lexicon | Batch habits: repeated sentence openings, too many imperatives, too many multi-meaning notes |
+| Validator    | Reads                                         | Data            | Checks                                                                                                      |
+| ------------ | --------------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------- |
+| `ru-stress`  | Russian words and sentences                   | stress          | Stress marks: missing, doubled, misplaced, look-alike characters, and marks that differ from the dictionary |
+| `ru-aspect`  | `Word`, `Kind`, `Aspect`, `Partner`, `Motion` | aspect          | Verb aspect, aspect partners, and motion verb directions                                                    |
+| `ru-lexicon` | `Word`, `Kind`, sentences                     | lexicon, stress | Kind against part of speech and noun gender, inflected headwords, and missing ё                             |
+| `ru-text`    | Meanings, glosses, sentences, translations    | none            | IDs, duplicates, quotes, mixed scripts, sentence length, and English gloss style                            |
+| `ru-style`   | Sentences, second meaning                     | lexicon         | Batch habits: repeated sentence openings, too many imperatives, too many multi-meaning notes                |
 
 The Russian pack enables all five; see `templates/russian-vocabulary/template.toml` for the fields each one reads.
 
@@ -81,10 +81,10 @@ Storage restrictions or quota failures fall back to normal downloads. Clearing s
 
 Each dictionary has a supplement file for manual corrections, applied after the sources. Rebuild after editing one:
 
-| File | Corrects |
-| --- | --- |
-| `src/validators/ru-stress/supplement.txt` | Missing words and valid stress variants |
-| `src/validators/ru-aspect/supplement.tsv` | Aspects and partners of whole headwords |
+| File                                       | Corrects                                                                                |
+| ------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `src/validators/ru-stress/supplement.txt`  | Missing words and valid stress variants                                                 |
+| `src/validators/ru-aspect/supplement.tsv`  | Aspects and partners of whole headwords                                                 |
 | `src/validators/ru-lexicon/supplement.tsv` | Parts of speech and genders that Wiktionary lists differently from the vocabulary kinds |
 
 ### Adding a validator
@@ -98,12 +98,12 @@ Each dictionary has a supplement file for manual corrections, applied after the 
 
 Each ordered `[[fields]]` definition has `name`, `path`, and `format`:
 
-| Format | Behavior |
-| --- | --- |
-| `text` | Read an object/array path, HTML-escape a scalar, and use an empty string for a missing optional value. |
-| `lines` | Apply text mapping and convert newlines to `<br>`. |
-| `list` | Read an array and its `item_path`, creating escaped grid items with the field name as their CSS class and a one-based `grid-row`. |
-| `label` | Map a string enum through `[fields.labels]`, then HTML-escape the display label. Missing optional values leave the field empty. |
+| Format  | Behavior                                                                                                                          |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `text`  | Read an object/array path, HTML-escape a scalar, and use an empty string for a missing optional value.                            |
+| `lines` | Apply text mapping and convert newlines to `<br>`.                                                                                |
+| `list`  | Read an array and its `item_path`, creating escaped grid items with the field name as their CSS class and a one-based `grid-row`. |
+| `label` | Map a string enum through `[fields.labels]`, then HTML-escape the display label. Missing optional values leave the field empty.   |
 
 Paths such as `meanings.0.sentence` support own object properties and array indices. The schema enforces required content. Card HTML passes unchanged to Anki as `qfmt`/`afmt`; the application keeps card templates and styles outside its DOM. A card front must reference populated fields. An export whose generated card count differs from the manifest is rejected.
 
@@ -147,13 +147,13 @@ Input contract changes require a new `input_version`. TOML must use that exact `
 
 ## Bounds
 
-| Resource | Limit |
-| --- | --- |
-| TOML | 4 MiB UTF-8, 2,000 notes |
-| Pack ZIP | 2 MiB compressed |
-| Expanded pack | 8 MiB, 64 members, 512 KiB per file |
-| Input schema | 64 KiB, 512 nodes, 12 levels, 64 enum values |
-| Schema arrays/strings | 2,000 items / 4,000 characters |
-| Compiled Anki field | 32 KiB UTF-8 |
+| Resource              | Limit                                        |
+| --------------------- | -------------------------------------------- |
+| TOML                  | 4 MiB UTF-8, 2,000 notes                     |
+| Pack ZIP              | 2 MiB compressed                             |
+| Expanded pack         | 8 MiB, 64 members, 512 KiB per file          |
+| Input schema          | 64 KiB, 512 nodes, 12 levels, 64 enum values |
+| Schema arrays/strings | 2,000 items / 4,000 characters               |
+| Compiled Anki field   | 32 KiB UTF-8                                 |
 
 These limits bound input and output sizes. See [Verification](verification.md) for recorded measurements and AnkiDroid device checks.

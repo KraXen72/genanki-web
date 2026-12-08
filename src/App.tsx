@@ -1,273 +1,266 @@
-import { createEffect, createSignal, onCleanup, Show } from 'solid-js';
-import type { ProcessingStage } from './components/BatchEditor';
-import { BatchEditor, } from './components/BatchEditor';
-import type { Download } from './components/ExportResult';
-import { TemplatePicker } from './components/TemplatePicker';
-import { ThemePicker } from './components/ThemePicker';
-import type { Compilation } from './core/compiler';
-import { compileBatch, } from './core/compiler';
-import { errorMessage } from './core/errors';
-import type { Pack } from './core/packs';
-import { bundledPacks, importPack, } from './core/packs';
-import { assemblePrompt } from './core/prompt';
-import { LIMITS } from './core/validation';
-import { Exporter } from './runtime/exporter';
-import { preloadValidators } from './validators';
+import { createEffect, createSignal, onCleanup, Show } from "solid-js";
+import type { ProcessingStage } from "./components/BatchEditor";
+import { BatchEditor } from "./components/BatchEditor";
+import type { Download } from "./components/ExportResult";
+import { TemplatePicker } from "./components/TemplatePicker";
+import { ThemePicker } from "./components/ThemePicker";
+import type { Compilation } from "./core/compiler";
+import { compileBatch } from "./core/compiler";
+import { errorMessage } from "./core/errors";
+import type { Pack } from "./core/packs";
+import { bundledPacks, importPack } from "./core/packs";
+import { assemblePrompt } from "./core/prompt";
+import { LIMITS } from "./core/validation";
+import { Exporter } from "./runtime/exporter";
+import { preloadValidators } from "./validators";
 
-type BatchAction = 'validate' | 'export' | 'export-reviewed';
+type BatchAction = "validate" | "export" | "export-reviewed";
 
 /** Coordinates session-only inputs, compilation, and cancellable package downloads. */
 function App() {
-  const [packs, setPacks] = createSignal(bundledPacks());
-  const [selectedKey, setSelectedKey] = createSignal('russian-vocabulary');
-  const [input, setInput] = createSignal('');
-  const [isFileInput, setIsFileInput] = createSignal(false);
-  const [error, setError] = createSignal('');
-  const [notice, setNotice] = createSignal('');
-  const [promptFallback, setPromptFallback] = createSignal('');
-  const [compilation, setCompilation] = createSignal<Compilation>();
-  const [stage, setStage] = createSignal<ProcessingStage>('');
-  const [download, setDownload] = createSignal<Download>();
+	const [packs, setPacks] = createSignal(bundledPacks());
+	const [selectedKey, setSelectedKey] = createSignal("russian-vocabulary");
+	const [input, setInput] = createSignal("");
+	const [isFileInput, setIsFileInput] = createSignal(false);
+	const [error, setError] = createSignal("");
+	const [notice, setNotice] = createSignal("");
+	const [promptFallback, setPromptFallback] = createSignal("");
+	const [compilation, setCompilation] = createSignal<Compilation>();
+	const [stage, setStage] = createSignal<ProcessingStage>("");
+	const [download, setDownload] = createSignal<Download>();
 
-  const exporter = new Exporter();
-  const selectedPack = () => packs().find((pack) => pack.manifest.key === selectedKey())!;
-  createEffect(() => preloadValidators(selectedPack()));
-  let operation = 0;
+	const exporter = new Exporter();
+	const selectedPack = () => packs().find((pack) => pack.manifest.key === selectedKey())!;
+	createEffect(() => preloadValidators(selectedPack()));
+	let operation = 0;
 
-  function releaseDownload() {
-    const previous = download();
-    if (previous) URL.revokeObjectURL(previous.url);
-    setDownload(undefined);
-  }
+	function releaseDownload() {
+		const previous = download();
+		if (previous) URL.revokeObjectURL(previous.url);
+		setDownload(undefined);
+	}
 
-  function clearResult() {
-    releaseDownload();
-    setCompilation(undefined);
-    setError('');
-  }
+	function clearResult() {
+		releaseDownload();
+		setCompilation(undefined);
+		setError("");
+	}
 
-  function editInput(text: string, fromFile = false) {
-    clearResult();
-    setInput(text);
-    setIsFileInput(fromFile);
-  }
+	function editInput(text: string, fromFile = false) {
+		clearResult();
+		setInput(text);
+		setIsFileInput(fromFile);
+	}
 
-  function selectPack(key: string) {
-    setSelectedKey(key);
-    setPromptFallback('');
-    setNotice('');
-  }
+	function selectPack(key: string) {
+		setSelectedKey(key);
+		setPromptFallback("");
+		setNotice("");
+	}
 
-  async function copyPrompt() {
-    const text = assemblePrompt(selectedPack());
+	async function copyPrompt() {
+		const text = assemblePrompt(selectedPack());
 
-    try {
-      await navigator.clipboard.writeText(text);
-      setNotice('LLM prompt copied. Paste it into your conversation.');
-      setPromptFallback('');
-    } catch {
-      setPromptFallback(text);
-      setNotice('Clipboard access is unavailable. Select and copy the prompt below.');
-    }
-  }
+		try {
+			await navigator.clipboard.writeText(text);
+			setNotice("LLM prompt copied. Paste it into your conversation.");
+			setPromptFallback("");
+		} catch {
+			setPromptFallback(text);
+			setNotice("Clipboard access is unavailable. Select and copy the prompt below.");
+		}
+	}
 
-  async function openToml(file: File) {
-    try {
-      if (file.size > LIMITS.inputBytes) throw new Error('TOML file exceeds 4 MiB.');
-      const buffer = await file.arrayBuffer();
-      const text = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
-      editInput(text, true);
-    } catch (error) {
-      setError(errorMessage(error));
-    }
-  }
+	async function openToml(file: File) {
+		try {
+			if (file.size > LIMITS.inputBytes) throw new Error("TOML file exceeds 4 MiB.");
+			const buffer = await file.arrayBuffer();
+			const text = new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+			editInput(text, true);
+		} catch (error) {
+			setError(errorMessage(error));
+		}
+	}
 
-  function addPack(imported: Pack) {
-    const { key, model } = imported.manifest;
-    if (packs().some((pack) => pack.manifest.key === key)) {
-      throw new Error(`Template key "${key}" is already loaded. Reload to reset imported packs.`);
-    }
-    if (packs().some((pack) => pack.manifest.model.id === model.id)) {
-      throw new Error(
-        'This pack reuses the model ID of another loaded pack. Use a unique model ID.',
-      );
-    }
+	function addPack(imported: Pack) {
+		const { key, model } = imported.manifest;
+		if (packs().some((pack) => pack.manifest.key === key)) {
+			throw new Error(`Template key "${key}" is already loaded. Reload to reset imported packs.`);
+		}
+		if (packs().some((pack) => pack.manifest.model.id === model.id)) {
+			throw new Error("This pack reuses the model ID of another loaded pack. Use a unique model ID.");
+		}
 
-    setPacks([...packs(), imported]);
-    selectPack(key);
-    clearResult();
-  }
+		setPacks([...packs(), imported]);
+		selectPack(key);
+		clearResult();
+	}
 
-  async function openPack(file: File) {
-    try {
-      if (file.size > LIMITS.packBytes) throw new Error('Pack ZIP exceeds 2 MiB.');
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      const imported = importPack(bytes);
-      addPack(imported);
-      setNotice(`Imported ${imported.manifest.name} for this session.`);
-    } catch (error) {
-      setError(errorMessage(error));
-    }
-  }
+	async function openPack(file: File) {
+		try {
+			if (file.size > LIMITS.packBytes) throw new Error("Pack ZIP exceeds 2 MiB.");
+			const bytes = new Uint8Array(await file.arrayBuffer());
+			const imported = importPack(bytes);
+			addPack(imported);
+			setNotice(`Imported ${imported.manifest.name} for this session.`);
+		} catch (error) {
+			setError(errorMessage(error));
+		}
+	}
 
-  async function processBatch(action: BatchAction) {
-    const currentOperation = ++operation;
-    clearResult();
-    setStage('compiling');
+	async function processBatch(action: BatchAction) {
+		const currentOperation = ++operation;
+		clearResult();
+		setStage("compiling");
 
-    try {
-      const result = await compileBatch(input(), packs(), !isFileInput());
-      if (currentOperation !== operation) return;
-      setCompilation(result);
-      selectPack(result.payload.packKey);
+		try {
+			const result = await compileBatch(input(), packs(), !isFileInput());
+			if (currentOperation !== operation) return;
+			setCompilation(result);
+			selectPack(result.payload.packKey);
 
-      const needsReview = result.reviewWarnings.length > 0 && action !== 'export-reviewed';
-      if (action === 'validate' || needsReview) return;
+			const needsReview = result.reviewWarnings.length > 0 && action !== "export-reviewed";
+			if (action === "validate" || needsReview) return;
 
-      const output = await exporter.export(result.payload, setStage);
-      if (currentOperation !== operation) return;
-      const blob = new Blob([output.bytes], { type: 'application/octet-stream' });
-      setDownload({
-        url: URL.createObjectURL(blob),
-        name: result.filename,
-        size: output.bytes.byteLength,
-        seconds: (output.elapsedMs / 1000).toFixed(1),
-      });
-    } catch (error) {
-      if (currentOperation === operation) setError(errorMessage(error));
-    } finally {
-      if (currentOperation === operation) setStage('');
-    }
-  }
+			const output = await exporter.export(result.payload, setStage);
+			if (currentOperation !== operation) return;
+			const blob = new Blob([output.bytes], { type: "application/octet-stream" });
+			setDownload({
+				url: URL.createObjectURL(blob),
+				name: result.filename,
+				size: output.bytes.byteLength,
+				seconds: (output.elapsedMs / 1000).toFixed(1),
+			});
+		} catch (error) {
+			if (currentOperation === operation) setError(errorMessage(error));
+		} finally {
+			if (currentOperation === operation) setStage("");
+		}
+	}
 
-  function cancelExport() {
-    // ignore any compilation/export completion that arrives after cancellation
-    operation++;
-    exporter.cancel();
-    setStage('');
-    setError('Export cancelled. Your TOML is still available; you can retry.');
-  }
+	function cancelExport() {
+		// ignore any compilation/export completion that arrives after cancellation
+		operation++;
+		exporter.cancel();
+		setStage("");
+		setError("Export cancelled. Your TOML is still available; you can retry.");
+	}
 
-  onCleanup(() => {
-    exporter.cancel();
-    releaseDownload();
-  });
+	onCleanup(() => {
+		exporter.cancel();
+		releaseDownload();
+	});
 
-  return (
-    <>
-      <main class="mx-auto max-w-6xl px-4 py-7 sm:px-8 sm:py-14">
-        <div class="mb-9">
-          <div class="flex items-start justify-between gap-4">
-            <h1 class="mb-4 text-4xl font-medium tracking-[-0.055em] sm:text-5xl">
-              <span class="text-primary">genanki</span>{' '}
-              <span class="text-base-content dark:text-[#fffcf0]">web</span>
-            </h1>
-            <ThemePicker />
-          </div>
-          <p class="max-w-3xl text-base leading-relaxed text-base-content/80">
-            Ask your LLM for translations, example sentences, or other note content in TOML. Paste
-            the TOML here to validate it and create an Anki package{' '}
-            <code class="rounded bg-base-300/60 px-1.5 py-0.5 text-primary">.apkg</code>.
-          </p>
-        </div>
-        <div class="grid items-start gap-7 md:grid-cols-[260px_minmax(0,1fr)] md:gap-x-10 md:gap-y-6 lg:gap-x-14">
-          <TemplatePicker
-            packs={packs()}
-            selected={selectedPack()}
-            busy={!!stage()}
-            onSelect={selectPack}
-            onCopy={copyPrompt}
-            onImport={openPack}
-          />
-          <BatchEditor
-            input={input()}
-            stage={stage()}
-            error={error()}
-            compilation={compilation()}
-            download={download()}
-            onEdit={editInput}
-            onOpen={openToml}
-            onValidate={() => processBatch('validate')}
-            onGenerate={() => processBatch('export')}
-            onExportAnyway={() => processBatch('export-reviewed')}
-            onCancel={cancelExport}
-          />
-          <Show when={notice()}>
-            <p class="text-[15px] text-primary md:col-start-2" role="status">
-              {notice()}
-            </p>
-          </Show>
-          <Show when={promptFallback()}>
-            <section class="min-w-0 md:col-start-2">
-              <label class="mb-3" for="prompt">
-                LLM instructions
-              </label>
-              <textarea
-                id="prompt"
-                class="textarea min-h-80 w-full bg-base-100 font-mono"
-                readonly
-                value={promptFallback()}
-                onFocus={(event) => event.currentTarget.select()}
-              />
-            </section>
-          </Show>
-          <footer class="footer md:col-start-2 gap-5 border-t border-base-content/15 pt-6 text-[15px] leading-relaxed text-base-content/75">
-            <nav class="flex flex-wrap gap-3" aria-label="More pages">
-              <a
-                class="btn btn-outline border-base-content/20 bg-base-100 text-base-content"
-                href={`${import.meta.env.BASE_URL}docs.html`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <span class="iconify lucide--book-open size-5" aria-hidden="true" />
-                Template docs
-                <span class="iconify lucide--arrow-up-right size-4" aria-hidden="true" />
-                <span class="sr-only">(opens in a new tab)</span>
-              </a>
-              <a
-                class="btn btn-outline border-base-content/20 bg-base-100 text-base-content"
-                href={`${import.meta.env.BASE_URL}reader.html`}
-              >
-                <span class="iconify lucide--book-open-text size-5" aria-hidden="true" />
-                genanki read
-              </a>
-            </nav>
-            <aside class="max-w-4xl gap-2">
-              <p>
-                Packages use the <code>genanki</code> Python library in Pyodide. Import the
-                downloaded package into Anki or AnkiDroid. Russian TTS requires AnkiDroid{' '}
-                <code>2.17+</code> and a Russian voice.
-              </p>
-              <p>
-                Stable IDs support updates; Anki import options and local edits affect reimports.
-              </p>
-              <p>
-                Additional validation uses data from{' '}
-                <a class="link" href="https://en.wiktionary.org">
-                  Wiktionary
-                </a>{' '}
-                and{' '}
-                <a class="link" href="https://en.openrussian.org">
-                  OpenRussian
-                </a>
-                , licensed under{' '}
-                <a class="link" href="https://creativecommons.org/licenses/by-sa/4.0/">
-                  CC BY-SA 4.0
-                </a>
-                .
-              </p>
-            </aside>
-            <aside>
-              <p class="font-mono text-base-content/65" data-testid="build-info">
-                build {__BUILD_INFO__.commit} · genanki {__BUILD_INFO__.genanki} ·{' '}
-                {__BUILD_INFO__.timestamp}
-              </p>
-            </aside>
-          </footer>
-        </div>
-      </main>
-    </>
-  );
+	return (
+		<>
+			<main class="mx-auto max-w-6xl px-4 py-7 sm:px-8 sm:py-14">
+				<div class="mb-9">
+					<div class="flex items-start justify-between gap-4">
+						<h1 class="mb-4 text-4xl font-medium tracking-[-0.055em] sm:text-5xl">
+							<span class="text-primary">genanki</span> <span class="text-base-content dark:text-[#fffcf0]">web</span>
+						</h1>
+						<ThemePicker />
+					</div>
+					<p class="max-w-3xl text-base leading-relaxed text-base-content/80">
+						Ask your LLM for translations, example sentences, or other note content in TOML. Paste the TOML here to
+						validate it and create an Anki package{" "}
+						<code class="rounded bg-base-300/60 px-1.5 py-0.5 text-primary">.apkg</code>.
+					</p>
+				</div>
+				<div class="grid items-start gap-7 md:grid-cols-[260px_minmax(0,1fr)] md:gap-x-10 md:gap-y-6 lg:gap-x-14">
+					<TemplatePicker
+						packs={packs()}
+						selected={selectedPack()}
+						busy={!!stage()}
+						onSelect={selectPack}
+						onCopy={copyPrompt}
+						onImport={openPack}
+					/>
+					<BatchEditor
+						input={input()}
+						stage={stage()}
+						error={error()}
+						compilation={compilation()}
+						download={download()}
+						onEdit={editInput}
+						onOpen={openToml}
+						onValidate={() => processBatch("validate")}
+						onGenerate={() => processBatch("export")}
+						onExportAnyway={() => processBatch("export-reviewed")}
+						onCancel={cancelExport}
+					/>
+					<Show when={notice()}>
+						<p class="text-[15px] text-primary md:col-start-2" role="status">
+							{notice()}
+						</p>
+					</Show>
+					<Show when={promptFallback()}>
+						<section class="min-w-0 md:col-start-2">
+							<label class="mb-3" for="prompt">
+								LLM instructions
+							</label>
+							<textarea
+								id="prompt"
+								class="textarea min-h-80 w-full bg-base-100 font-mono"
+								readonly
+								value={promptFallback()}
+								onFocus={(event) => event.currentTarget.select()}
+							/>
+						</section>
+					</Show>
+					<footer class="footer md:col-start-2 gap-5 border-t border-base-content/15 pt-6 text-[15px] leading-relaxed text-base-content/75">
+						<nav class="flex flex-wrap gap-3" aria-label="More pages">
+							<a
+								class="btn btn-outline border-base-content/20 bg-base-100 text-base-content"
+								href={`${import.meta.env.BASE_URL}docs.html`}
+								target="_blank"
+								rel="noopener noreferrer"
+							>
+								<span class="iconify lucide--book-open size-5" aria-hidden="true" />
+								Template docs
+								<span class="iconify lucide--arrow-up-right size-4" aria-hidden="true" />
+								<span class="sr-only">(opens in a new tab)</span>
+							</a>
+							<a
+								class="btn btn-outline border-base-content/20 bg-base-100 text-base-content"
+								href={`${import.meta.env.BASE_URL}reader.html`}
+							>
+								<span class="iconify lucide--book-open-text size-5" aria-hidden="true" />
+								genanki read
+							</a>
+						</nav>
+						<aside class="max-w-4xl gap-2">
+							<p>
+								Packages use the <code>genanki</code> Python library in Pyodide. Import the downloaded package into Anki
+								or AnkiDroid. Russian TTS requires AnkiDroid <code>2.17+</code> and a Russian voice.
+							</p>
+							<p>Stable IDs support updates; Anki import options and local edits affect reimports.</p>
+							<p>
+								Additional validation uses data from{" "}
+								<a class="link" href="https://en.wiktionary.org">
+									Wiktionary
+								</a>{" "}
+								and{" "}
+								<a class="link" href="https://en.openrussian.org">
+									OpenRussian
+								</a>
+								, licensed under{" "}
+								<a class="link" href="https://creativecommons.org/licenses/by-sa/4.0/">
+									CC BY-SA 4.0
+								</a>
+								.
+							</p>
+						</aside>
+						<aside>
+							<p class="font-mono text-base-content/65" data-testid="build-info">
+								build {__BUILD_INFO__.commit} · genanki {__BUILD_INFO__.genanki} · {__BUILD_INFO__.timestamp}
+							</p>
+						</aside>
+					</footer>
+				</div>
+			</main>
+		</>
+	);
 }
 
 export default App;

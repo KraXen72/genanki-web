@@ -19,13 +19,13 @@
  * the reader understands as much as predicted.
  */
 
-export type Rating = 'again' | 'hard' | 'good' | 'easy';
+export type Rating = "again" | "hard" | "good" | "easy";
 
 export interface LearnerState {
-  /** ln(estimated vocabulary size). */
-  theta: number;
-  /** Answers since the estimate was last set by hand; drives the step size. */
-  answers: number;
+	/** ln(estimated vocabulary size). */
+	theta: number;
+	/** Answers since the estimate was last set by hand; drives the step size. */
+	answers: number;
 }
 
 /** How sharply word knowledge drops around the vocabulary size (Rasch discrimination). */
@@ -65,63 +65,61 @@ export const MAX_WORD_STEP = 1.5;
  * reader read the sentence and pointed out every gap; with Again some gaps may be unmarked.
  */
 export const UNMARKED_CONFIDENCE: Record<Rating, number> = {
-  again: 0.5,
-  hard: 0.5,
-  good: 1,
-  easy: 1,
+	again: 0.5,
+	hard: 0.5,
+	good: 1,
+	easy: 1,
 };
 
 export const MIN_THETA = Math.log(MIN_VOCABULARY);
 export const MAX_THETA = Math.log(MAX_VOCABULARY);
 
 export function clampTheta(theta: number): number {
-  if (!Number.isFinite(theta)) return Math.log(DEFAULT_VOCABULARY);
-  return Math.min(MAX_THETA, Math.max(MIN_THETA, theta));
+	if (!Number.isFinite(theta)) return Math.log(DEFAULT_VOCABULARY);
+	return Math.min(MAX_THETA, Math.max(MIN_THETA, theta));
 }
 
 export function thetaForVocabulary(vocabulary: number): number {
-  return clampTheta(Math.log(vocabulary));
+	return clampTheta(Math.log(vocabulary));
 }
 
 /** Estimated vocabulary size, rounded to a readable number. */
 export function vocabularyOf(theta: number): number {
-  const size = Math.exp(clampTheta(theta));
-  const unit = size < 1000 ? 10 : size < 10_000 ? 50 : 100;
-  return Math.round(size / unit) * unit;
+	const size = Math.exp(clampTheta(theta));
+	const unit = size < 1000 ? 10 : size < 10_000 ? 50 : 100;
+	return Math.round(size / unit) * unit;
 }
 
 export function initialState(vocabulary = DEFAULT_VOCABULARY): LearnerState {
-  return { theta: thetaForVocabulary(vocabulary), answers: 0 };
+	return { theta: thetaForVocabulary(vocabulary), answers: 0 };
 }
 
 /** A stored state that is missing or damaged falls back to the default. */
 export function normalizeState(value: unknown): LearnerState {
-  const state = value as Partial<LearnerState> | null;
-  if (!state || typeof state !== 'object' || typeof state.theta !== 'number') {
-    return initialState();
-  }
-  const answers =
-    typeof state.answers === 'number' && Number.isFinite(state.answers) && state.answers > 0
-      ? Math.floor(state.answers)
-      : 0;
-  return { theta: clampTheta(state.theta), answers };
+	const state = value as Partial<LearnerState> | null;
+	if (!state || typeof state !== "object" || typeof state.theta !== "number") {
+		return initialState();
+	}
+	const answers =
+		typeof state.answers === "number" && Number.isFinite(state.answers) && state.answers > 0
+			? Math.floor(state.answers)
+			: 0;
+	return { theta: clampTheta(state.theta), answers };
 }
 
 /** ln σ(x), accurate for large |x|. */
 function logSigmoid(x: number): number {
-  return x >= 0 ? -Math.log1p(Math.exp(-x)) : x - Math.log1p(Math.exp(x));
+	return x >= 0 ? -Math.log1p(Math.exp(-x)) : x - Math.log1p(Math.exp(x));
 }
 
 function safeOffset(offset: number | undefined): number {
-  return offset !== undefined && Number.isFinite(offset)
-    ? Math.min(MAX_OFFSET, Math.max(-MAX_OFFSET, offset))
-    : 0;
+	return offset !== undefined && Number.isFinite(offset) ? Math.min(MAX_OFFSET, Math.max(-MAX_OFFSET, offset)) : 0;
 }
 
 /** The word's log-odds of being known: frequency-based, plus the reader's own offset. */
 function logit(theta: number, rank: number, offset?: number): number {
-  const safeRank = Number.isFinite(rank) && rank >= 1 ? rank : 1;
-  return SLOPE * (theta - Math.log(safeRank)) + safeOffset(offset);
+	const safeRank = Number.isFinite(rank) && rank >= 1 ? rank : 1;
+	return SLOPE * (theta - Math.log(safeRank)) + safeOffset(offset);
 }
 
 /**
@@ -129,90 +127,79 @@ function logit(theta: number, rank: number, offset?: number): number {
  * reader's personal correction for the word in log-odds; positive means better known.
  */
 export function wordKnown(theta: number, rank: number, offset?: number): number {
-  return Math.exp(logSigmoid(logit(theta, rank, offset)));
+	return Math.exp(logSigmoid(logit(theta, rank, offset)));
 }
 
 /** Probability that every word of the sentence is known; a sentence without words is 1. */
-export function comprehension(
-  theta: number,
-  ranks: readonly number[],
-  offsets?: readonly number[],
-): number {
-  let logP = 0;
-  for (const [i, rank] of ranks.entries()) {
-    logP += logSigmoid(logit(theta, rank, offsets?.[i]));
-  }
-  return Math.exp(logP);
+export function comprehension(theta: number, ranks: readonly number[], offsets?: readonly number[]): number {
+	let logP = 0;
+	for (const [i, rank] of ranks.entries()) {
+		logP += logSigmoid(logit(theta, rank, offsets?.[i]));
+	}
+	return Math.exp(logP);
 }
 
 /** Σ(1 − p_i) / (1 − p): how strongly θ moves this sentence's probability, 1 for one word. */
-export function gradientWeight(
-  theta: number,
-  ranks: readonly number[],
-  offsets?: readonly number[],
-): number {
-  if (!ranks.length) return 1;
-  let logP = 0;
-  let unknown = 0;
-  ranks.forEach((rank, i) => {
-    const z = logit(theta, rank, offsets?.[i]);
-    logP += logSigmoid(z);
-    unknown += Math.exp(logSigmoid(-z));
-  });
-  const missing = -Math.expm1(logP);
-  // as every word becomes certain the ratio tends to 1; it always lies between 1 and the word count
-  if (missing < 1e-12) return 1;
-  return Math.min(ranks.length, Math.max(1, unknown / missing));
+export function gradientWeight(theta: number, ranks: readonly number[], offsets?: readonly number[]): number {
+	if (!ranks.length) return 1;
+	let logP = 0;
+	let unknown = 0;
+	ranks.forEach((rank, i) => {
+		const z = logit(theta, rank, offsets?.[i]);
+		logP += logSigmoid(z);
+		unknown += Math.exp(logSigmoid(-z));
+	});
+	const missing = -Math.expm1(logP);
+	// as every word becomes certain the ratio tends to 1; it always lies between 1 and the word count
+	if (missing < 1e-12) return 1;
+	return Math.min(ranks.length, Math.max(1, unknown / missing));
 }
 
 export function stepSize(answers: number): number {
-  const done = Number.isFinite(answers) && answers > 0 ? answers : 0;
-  return Math.max(STEP_FLOOR, STEP_START / (1 + done / STEP_HALF_LIFE));
+	const done = Number.isFinite(answers) && answers > 0 ? answers : 0;
+	return Math.max(STEP_FLOOR, STEP_START / (1 + done / STEP_HALF_LIFE));
 }
 
 /** The learner state after answering a sentence with these word ranks. */
 export function update(
-  state: LearnerState,
-  ranks: readonly number[],
-  rating: Rating,
-  offsets?: readonly number[],
+	state: LearnerState,
+	ranks: readonly number[],
+	rating: Rating,
+	offsets?: readonly number[],
 ): LearnerState {
-  const theta = clampTheta(state.theta);
-  const predicted = comprehension(theta, ranks, offsets);
-  const raw =
-    stepSize(state.answers) *
-    STEP_MULTIPLIER[rating] *
-    (OUTCOME[rating] - predicted) *
-    gradientWeight(theta, ranks, offsets);
-  const step = Math.min(MAX_STEP, Math.max(-MAX_STEP, raw));
-  return {
-    theta: clampTheta(theta + step),
-    answers: Math.max(0, Math.floor(state.answers) || 0) + 1,
-  };
+	const theta = clampTheta(state.theta);
+	const predicted = comprehension(theta, ranks, offsets);
+	const raw =
+		stepSize(state.answers) *
+		STEP_MULTIPLIER[rating] *
+		(OUTCOME[rating] - predicted) *
+		gradientWeight(theta, ranks, offsets);
+	const step = Math.min(MAX_STEP, Math.max(-MAX_STEP, raw));
+	return {
+		theta: clampTheta(theta + step),
+		answers: Math.max(0, Math.floor(state.answers) || 0) + 1,
+	};
 }
 
 /** What the model remembers about one word for this reader. */
 export interface WordStat {
-  /** Personal correction in log-odds; positive means better known than its rank suggests. */
-  offset: number;
-  /** Answers that included the word. */
-  seen: number;
+	/** Personal correction in log-odds; positive means better known than its rank suggests. */
+	offset: number;
+	/** Answers that included the word. */
+	seen: number;
 }
 
 export function wordStepSize(seen: number): number {
-  const done = Number.isFinite(seen) && seen > 0 ? seen : 0;
-  return Math.max(WORD_STEP_FLOOR, WORD_STEP_START / (1 + done / WORD_STEP_HALF_LIFE));
+	const done = Number.isFinite(seen) && seen > 0 ? seen : 0;
+	return Math.max(WORD_STEP_FLOOR, WORD_STEP_START / (1 + done / WORD_STEP_HALF_LIFE));
 }
 
 export function normalizeWordStat(value: unknown): WordStat {
-  const stat = value as Partial<WordStat> | null;
-  return {
-    offset: safeOffset(typeof stat?.offset === 'number' ? stat.offset : 0),
-    seen:
-      typeof stat?.seen === 'number' && Number.isFinite(stat.seen) && stat.seen > 0
-        ? Math.floor(stat.seen)
-        : 0,
-  };
+	const stat = value as Partial<WordStat> | null;
+	return {
+		offset: safeOffset(typeof stat?.offset === "number" ? stat.offset : 0),
+		seen: typeof stat?.seen === "number" && Number.isFinite(stat.seen) && stat.seen > 0 ? Math.floor(stat.seen) : 0,
+	};
 }
 
 /**
@@ -228,52 +215,51 @@ export function normalizeWordStat(value: unknown): WordStat {
  * move by c · (1 − p_i).
  */
 export function updateWords(
-  theta: number,
-  ranks: readonly number[],
-  stats: readonly WordStat[],
-  rating: Rating,
-  marked: readonly boolean[] = [],
-  /** Something without a word entry (a name) was marked, so unmarked words count as known. */
-  otherMarked = false,
+	theta: number,
+	ranks: readonly number[],
+	stats: readonly WordStat[],
+	rating: Rating,
+	marked: readonly boolean[] = [],
+	/** Something without a word entry (a name) was marked, so unmarked words count as known. */
+	otherMarked = false,
 ): WordStat[] {
-  const safeTheta = clampTheta(theta);
-  const offsets = stats.map((stat) => safeOffset(stat?.offset));
-  const known = ranks.map((rank, i) => wordKnown(safeTheta, rank, offsets[i]));
-  const anyMarked = otherMarked || marked.some(Boolean);
+	const safeTheta = clampTheta(theta);
+	const offsets = stats.map((stat) => safeOffset(stat?.offset));
+	const known = ranks.map((rank, i) => wordKnown(safeTheta, rank, offsets[i]));
+	const anyMarked = otherMarked || marked.some(Boolean);
 
-  let logP = 0;
-  let unknownTotal = 0;
-  ranks.forEach((rank, i) => {
-    const z = logit(safeTheta, rank, offsets[i]);
-    logP += logSigmoid(z);
-    unknownTotal += Math.exp(logSigmoid(-z));
-  });
-  const predicted = Math.exp(logP);
-  const missing = -Math.expm1(logP);
+	let logP = 0;
+	let unknownTotal = 0;
+	ranks.forEach((rank, i) => {
+		const z = logit(safeTheta, rank, offsets[i]);
+		logP += logSigmoid(z);
+		unknownTotal += Math.exp(logSigmoid(-z));
+	});
+	const predicted = Math.exp(logP);
+	const missing = -Math.expm1(logP);
 
-  return ranks.map((rank, i) => {
-    const previous = normalizeWordStat(stats[i]);
-    let gradient: number;
-    if (anyMarked) {
-      gradient = marked[i] ? -known[i] : UNMARKED_CONFIDENCE[rating] * (1 - known[i]);
-    } else {
-      const unknown = Math.exp(logSigmoid(-logit(safeTheta, rank, offsets[i])));
-      // as every word becomes certain, the share tends to each word's part of the total doubt
-      const share =
-        missing > 1e-12 ? unknown / missing : unknownTotal > 0 ? unknown / unknownTotal : 0;
-      gradient = (OUTCOME[rating] - predicted) * Math.min(1, share);
-    }
-    const step = Math.max(
-      -MAX_WORD_STEP,
-      Math.min(MAX_WORD_STEP, wordStepSize(previous.seen) * STEP_MULTIPLIER[rating] * gradient),
-    );
-    return { offset: safeOffset(previous.offset + step), seen: previous.seen + 1 };
-  });
+	return ranks.map((rank, i) => {
+		const previous = normalizeWordStat(stats[i]);
+		let gradient: number;
+		if (anyMarked) {
+			gradient = marked[i] ? -known[i] : UNMARKED_CONFIDENCE[rating] * (1 - known[i]);
+		} else {
+			const unknown = Math.exp(logSigmoid(-logit(safeTheta, rank, offsets[i])));
+			// as every word becomes certain, the share tends to each word's part of the total doubt
+			const share = missing > 1e-12 ? unknown / missing : unknownTotal > 0 ? unknown / unknownTotal : 0;
+			gradient = (OUTCOME[rating] - predicted) * Math.min(1, share);
+		}
+		const step = Math.max(
+			-MAX_WORD_STEP,
+			Math.min(MAX_WORD_STEP, wordStepSize(previous.seen) * STEP_MULTIPLIER[rating] * gradient),
+		);
+		return { offset: safeOffset(previous.offset + step), seen: previous.seen + 1 };
+	});
 }
 
 export interface Candidate<T> {
-  item: T;
-  predicted: number;
+	item: T;
+	predicted: number;
 }
 
 /**
@@ -282,30 +268,30 @@ export interface Candidate<T> {
  * when every item was seen recently does it reuse one.
  */
 export function pick<T>(
-  items: readonly T[],
-  ranksOf: (item: T) => readonly number[],
-  theta: number,
-  isRecent: (item: T) => boolean,
-  random: () => number = Math.random,
-  offsetsOf?: (item: T) => readonly number[] | undefined,
+	items: readonly T[],
+	ranksOf: (item: T) => readonly number[],
+	theta: number,
+	isRecent: (item: T) => boolean,
+	random: () => number = Math.random,
+	offsetsOf?: (item: T) => readonly number[] | undefined,
 ): Candidate<T> | undefined {
-  if (!items.length) return undefined;
+	if (!items.length) return undefined;
 
-  const predict = (item: T) => comprehension(theta, ranksOf(item), offsetsOf?.(item));
-  const scored: Candidate<T>[] = [];
-  for (const item of items) {
-    if (!isRecent(item)) scored.push({ item, predicted: predict(item) });
-  }
-  const pool = scored.length ? scored : items.map((item) => ({ item, predicted: predict(item) }));
+	const predict = (item: T) => comprehension(theta, ranksOf(item), offsetsOf?.(item));
+	const scored: Candidate<T>[] = [];
+	for (const item of items) {
+		if (!isRecent(item)) scored.push({ item, predicted: predict(item) });
+	}
+	const pool = scored.length ? scored : items.map((item) => ({ item, predicted: predict(item) }));
 
-  let candidates = pool.filter(({ predicted }) => predicted >= BAND[0] && predicted <= BAND[1]);
-  if (candidates.length < MIN_CANDIDATES) {
-    candidates = [...pool]
-      .sort((a, b) => Math.abs(a.predicted - TARGET) - Math.abs(b.predicted - TARGET))
-      .slice(0, MIN_CANDIDATES);
-  }
-  const index = Math.min(candidates.length - 1, Math.floor(random() * candidates.length));
-  return candidates[Math.max(0, index)];
+	let candidates = pool.filter(({ predicted }) => predicted >= BAND[0] && predicted <= BAND[1]);
+	if (candidates.length < MIN_CANDIDATES) {
+		candidates = [...pool]
+			.sort((a, b) => Math.abs(a.predicted - TARGET) - Math.abs(b.predicted - TARGET))
+			.slice(0, MIN_CANDIDATES);
+	}
+	const index = Math.min(candidates.length - 1, Math.floor(random() * candidates.length));
+	return candidates[Math.max(0, index)];
 }
 
 /**
@@ -313,44 +299,40 @@ export function pick<T>(
  * always far from the target band, too hard above and too easy below.
  */
 export function usefulRankRange(theta: number): [number, number] {
-  // rounding first keeps exp(ln 1600) = 1599.999… from shifting the edges
-  const vocabulary = Math.round(Math.exp(clampTheta(theta)));
-  return [Math.max(1, Math.floor(vocabulary / 16)), vocabulary];
+	// rounding first keeps exp(ln 1600) = 1599.999… from shifting the edges
+	const vocabulary = Math.round(Math.exp(clampTheta(theta)));
+	return [Math.max(1, Math.floor(vocabulary / 16)), vocabulary];
 }
 
 /** Buckets whose rarest-word range overlaps the useful range, or the nearest one if none do. */
-export function bucketsFor<B extends { minRank: number; maxRank: number }>(
-  buckets: readonly B[],
-  theta: number,
-): B[] {
-  const [low, high] = usefulRankRange(theta);
-  const overlapping = buckets.filter((bucket) => bucket.maxRank >= low && bucket.minRank <= high);
-  if (overlapping.length || !buckets.length) return overlapping;
-  const distance = (bucket: B) =>
-    bucket.maxRank < low ? low / bucket.maxRank : bucket.minRank / high;
-  return [buckets.reduce((best, bucket) => (distance(bucket) < distance(best) ? bucket : best))];
+export function bucketsFor<B extends { minRank: number; maxRank: number }>(buckets: readonly B[], theta: number): B[] {
+	const [low, high] = usefulRankRange(theta);
+	const overlapping = buckets.filter((bucket) => bucket.maxRank >= low && bucket.minRank <= high);
+	if (overlapping.length || !buckets.length) return overlapping;
+	const distance = (bucket: B) => (bucket.maxRank < low ? low / bucket.maxRank : bucket.minRank / high);
+	return [buckets.reduce((best, bucket) => (distance(bucket) < distance(best) ? bucket : best))];
 }
 
 /** The preset closest to the estimate on a log scale, or undefined when the list is empty. */
 export function nearestPreset(theta: number, presets: readonly number[]): number | undefined {
-  let best: number | undefined;
-  let bestDistance = Infinity;
-  const target = clampTheta(theta);
-  for (const preset of presets) {
-    if (!(preset > 0)) continue;
-    const distance = Math.abs(Math.log(preset) - target);
-    if (distance < bestDistance) {
-      best = preset;
-      bestDistance = distance;
-    }
-  }
-  return best;
+	let best: number | undefined;
+	let bestDistance = Infinity;
+	const target = clampTheta(theta);
+	for (const preset of presets) {
+		if (!(preset > 0)) continue;
+		const distance = Math.abs(Math.log(preset) - target);
+		if (distance < bestDistance) {
+			best = preset;
+			bestDistance = distance;
+		}
+	}
+	return best;
 }
 
 /** Turns a score from the old 1–7 level system into a learner state. */
 export function migrateLevelScore(score: unknown): LearnerState | undefined {
-  if (typeof score !== 'number' || !Number.isFinite(score)) return undefined;
-  const limits = [500, 1000, 2000, 3500, 6000, 10000, 20000];
-  const level = Math.min(7, Math.max(1, Math.floor(score)));
-  return initialState(limits[level - 1] * 1.5);
+	if (typeof score !== "number" || !Number.isFinite(score)) return undefined;
+	const limits = [500, 1000, 2000, 3500, 6000, 10000, 20000];
+	const level = Math.min(7, Math.max(1, Math.floor(score)));
+	return initialState(limits[level - 1] * 1.5);
 }

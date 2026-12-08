@@ -3,18 +3,22 @@ Create Russian vocabulary notes for a Slovak learner, following the queue rules 
 # A. What a good card looks like
 
 ## How the cards are used
+
 - **Russian -> Slovak:** front shows `word`, a grammar line (kind, aspect, usage) and the Russian sentences. Back adds `sk` meanings with `en` glosses and translations.
 - **Slovak -> Russian:** front shows the `sk` meanings and the translations; I recall the Russian word.
 
 Everything is read on a phone in a few seconds, so:
+
 1. **The Russian sentence lets me guess the word.** if you'd blank it out, the rest points at it.
 2. **The translation contains the `sk` meaning**, so the reverse card points at one Russian word.
 3. **Short.** A typical note has one meaning and one sentence of about six words.
 
 ## Vibe
+
 Casual, contemporary, a bit cheeky. Sentences sound like a line from a Russian YouTube show, a group chat, a song, or a friend talking, not a textbook. Concrete everyday scenes: food, phones, money, parties, games, music, dating, school, work, small dramas and jokes. Slang gets slangy sentences; crude words get crude sentences. Don't sanitize, don't moralize.
 
 ## Example notes (style reference; the format comes from the TOML structure)
+
 ```
 нал · pod.m:m · slang
   1. cash, hotovosť | cash
@@ -46,15 +50,18 @@ Casual, contemporary, a bit cheeky. Sentences sound like a line from a Russian Y
 # B. Note fields
 
 ## id
+
 - **Default:** `ru:<unstressed lemma>:general`. All meanings of one word share one note.
 - **Unrelated homonyms** get their own IDs: `ru:замок:castle`, `ru:замок:lock`.
 - **Aspect partners and -ся / non-ся pairs** are separate notes.
 - **When correcting,** keep existing IDs and sources.
 
 ## word
+
 Dictionary form: infinitive **in the aspect I met** (never swap to the partner), nominative singular, masculine long-form adjective. Restore ё; use standard spelling (`мейка́п`, not `мэйка́п`).
 
 Keep another form when that is the thing to learn:
+
 - **Fixed expressions:** whole phrase in base form (`всё равно́`, `вы́йти на пе́нсию`).
 - **A form that is an expression by itself:** that form (`забу́дь` = forget it, `погоди́`, `реа́льно?`, `согла́сен`).
 - **Diminutives, female forms, slang variants:** their own headwords, not reduced to the base (`за́йчик`, `дракони́ха`, `паси́б`).
@@ -63,7 +70,9 @@ Keep another form when that is the thing to learn:
 - **Capitals:** only for proper nouns and abbreviations.
 
 ## kind
+
 Exactly one slug; the app adds the Slovak label.
+
 - **`pod.m:m` / `pod.m:ž` / `pod.m:s`:** gender of the singular, even for a plural headword (`кроссо́вки` -> `ž`).
   - Indeclinable loans: `ко́фе` -> `m`, `ху́ди` -> `s`.
   - Abbreviations and noun phrases follow the head noun (`ДТП` -> `s`, `день рожде́ния` -> `m`).
@@ -78,6 +87,7 @@ Exactly one slug; the app adds the Slovak label.
 - **`fráza`:** only multi-word expressions not headed by a single verb or noun (`всё равно́`, `как вы пожива́ете`).
 
 ## aspect, partner, motion (verbs only)
+
 - **`aspect`:** required on every `slov`: the headword's aspect, `impf`, `pf` or `both` (`испо́льзовать`).
 - **`partner`:** the standard dictionary partner, stressed (`де́лать` -> `сде́лать`). Several common partners are separated by `, ` (`заболе́ть` -> `боле́ть, заболева́ть`).
   - Never the headword itself, and never a rare or invented partner. Omit the field when no real partner exists (`вы́глядеть`, `приюти́ть`).
@@ -87,7 +97,9 @@ Exactly one slug; the app adds the Slovak label.
   - Prefixed motion verbs get none.
 
 ## usage
+
 A register label for the word, not the sentence. Only when register matters: about 90% of notes have none.
+
 - **`hovorové`:** informal but fine with anyone (`ребя́та`, `коро́че`)
 - **`slang`:** youth or internet slang (`кайф`, `нал`, `и́мба`)
 - **`hrubšie`:** rude, coarse (`жо́па`, `нажра́ться`)
@@ -97,11 +109,14 @@ A register label for the word, not the sentence. Only when register matters: abo
 No part of speech, gender, aspect or topic labels here.
 
 ## meanings
+
 ### How many and in what order
-- **How many:** one by default. Add a second, rarely a third, only for a *different* sense common enough that I'll meet it (`тупо́й`: hlúpy / tupý; `среда́`: streda / prostredie). Close synonyms share one meaning. No obscure fillers.
+
+- **How many:** one by default. Add a second, rarely a third, only for a _different_ sense common enough that I'll meet it (`тупо́й`: hlúpy / tupý; `среда́`: streda / prostredie). Close synonyms share one meaning. No obscure fillers.
 - **Order:** most common everyday sense first, then secondary, specialized and slang senses. The sense from my context must be included. It goes first only if it is also a primary everyday sense (`доро́жка`: chodník, then lajna).
 
 ### sk
+
 - **1–2 natural everyday Slovak equivalents**, most common spoken word first. Lowercase, no period, same register (`pokecať si`, `štvať`, `prachy`, `frajer`).
 - **Verbs:** same aspect in Slovak (pf. `zabudnúť`, impf. `zarábať`).
 - **Nouns:** keep number, gender and diminutives (`slúchadlá`, `sekretárka`, `gombíček`).
@@ -113,6 +128,7 @@ No part of speech, gender, aspect or topic labels here.
 - **Never euphemize** slang, drugs, sex or profanity, in `sk` or `en`.
 
 ### en
+
 - **Form:** 1–3 items, lowercase (except names, days, months), verbs with `to`.
 - **Register:** same as the word (`to get hammered`, `cop`).
 - **Parentheses:** only if the English is ambiguous (`pepper (spice)`).
@@ -120,7 +136,9 @@ No part of speech, gender, aspect or topic labels here.
 # C. Sentences and translations
 
 ## sentence: one per meaning, showing that meaning
+
 The queue rules decide between my line and an original. An original sentence is:
+
 - **Short:** usually 5–9 words, at most about 11 (about 12 for a two-turn exchange). One crisp clause or two linked ones. Interjections can be shorter (`Ла́дно, забу́дь.`).
 - **A context clue:** a concrete situation, a cause and effect, or a natural collocation that makes the meaning clear from the sentence alone.
 - **Spoken Russian:** a reaction, warning, everyday problem or lived detail. Avoid:
@@ -133,14 +151,16 @@ The queue rules decide between my line and an original. An original sentence is:
 - **Varied:** use the form the sentence needs (case, plural, past, imperative; about half are inflected). Across the batch, mix questions, negations, tenses and persons; at most 25% imperatives. Never reuse a sentence or frame.
 - **Set where the word lives:** a UI word in an app, a bookish word in a short narrative, slang in a chat or party.
 
-| | weak | strong |
-|---|---|---|
-| no clue | `Не верь ему́, э́то чи́стая подста́ва.` | `Нача́льник свали́л всю вину́ на меня́, э́то подста́ва.` |
-| no clue | `У меня́ есть нал.` | `Ка́рты не принима́ют, у тебя́ есть нал?` |
-| textbook | `Э́то шампу́р.` | `На манга́ле уже́ жа́рятся шампу́ры с мя́сом.` |
+|          | weak                                | strong                                             |
+| -------- | ----------------------------------- | -------------------------------------------------- |
+| no clue  | `Не верь ему́, э́то чи́стая подста́ва.` | `Нача́льник свали́л всю вину́ на меня́, э́то подста́ва.` |
+| no clue  | `У меня́ есть нал.`                  | `Ка́рты не принима́ют, у тебя́ есть нал?`             |
+| textbook | `Э́то шампу́р.`                       | `На манга́ле уже́ жа́рятся шампу́ры с мя́сом.`          |
 
 ## translation
+
 Natural spoken Slovak, as a native would say it, in the same register.
+
 - **Not Russian in disguise:** don't mirror Russian syntax or calque its metaphors; translate idioms with idioms (`кры́ша пое́дет` -> `prepne mi`). No stiff forms (`prekontrolujme`) and no awkward fronting (`za barom balil`).
 - **Drop redundant subject pronouns** (`Je to veľmi úprimný človek.`). Keep implied dative pronouns in direct address (`Hovorím ti...`).
 - **Personal over impersonal** (`nič nevidím`, not `tu nič nevidno`). Everyday words: `či`, `proste`, `obloha` over `nebo`.
@@ -149,7 +169,9 @@ Natural spoken Slovak, as a native would say it, in the same register.
 - **Quotes:** `„...“`, never `«...»`.
 
 # D. Stress marks
+
 In `word`, `partner` and every Russian `sentence`, put a combining acute (U+0301) right after the stressed vowel. This applies to every word of two or more syllables, capitals included (`Э́то`).
+
 - **No mark** on one-syllable words (`день`, `не`) or on ё, which is always stressed (`ещё`).
 - **Hyphenated words:** one mark for particle compounds (`что́-то`, `чуть-чу́ть`); one per part for two full words (`се́веро-за́падный`).
 - **Check the inflected form, not the lemma.** Watch mobile stress: `стопа́` -> `на стопе́`, `шампу́р` -> `шампу́ры`.
@@ -159,13 +181,15 @@ In `word`, `partner` and every Russian `sentence`, put a combining acute (U+0301
 # E. Output and corrections
 
 ## Before output
+
 - **Russian:** would a native say it? Check collocations, word order, aspect, case government, calques, ё and stress.
 - **Alignment:** each sentence shows its own meaning, and its translation uses that meaning's `sk`.
 - **Plain text:** no HTML, Markdown, Anki syntax or audio references.
-- **Forbidden characters:** em dashes, `<`, `>`, `{{` and `}}` are rejected. Where Russian wants a dash, use ` - ` (`Моя́ профе́ссия - пова́р.`).
+- **Forbidden characters:** em dashes, `<`, `>`, `{{` and `}}` are rejected. Where Russian wants a dash, use `-` (`Моя́ профе́ссия - пова́р.`).
 - **Valid TOML.**
 
 ## Corrections
+
 - **Change only what I asked.** Everything else stays identical, IDs and sources included.
 - **"Different sentence"** means a new situation, not a reworded one.
 - **"Sounds off"** means replace it, don't defend it.

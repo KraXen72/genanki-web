@@ -1,23 +1,23 @@
 {
-  "wiktionary": {
-    "url": "https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz",
-    "lastModified": "2026-10-30T20:48:24.000Z (local file)",
-    "entries": 196831,
-    "unknownAspects": {
-      "(missing)": 2034
-    }
-  },
-  "openRussian": {
-    "url": "https://en.openrussian.org/dictionary-data",
-    "newestWord": "2026-01-06 02:27:55",
-    "entries": 15298,
-    "unknownAspects": {
-      "(missing)": 28
-    }
-  },
-  "entries": 200976,
-  "webEntries": 17826,
-  "webBytes": 152618,
-  "rarePartners": 1098,
-  "conflicts": 104
+	"wiktionary": {
+		"url": "https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz",
+		"lastModified": "2026-10-30T20:48:24.000Z (local file)",
+		"entries": 196831,
+		"unknownAspects": {
+			"(missing)": 2034
+		}
+	},
+	"openRussian": {
+		"url": "https://en.openrussian.org/dictionary-data",
+		"newestWord": "2026-01-06 02:27:55",
+		"entries": 15298,
+		"unknownAspects": {
+			"(missing)": 28
+		}
+	},
+	"entries": 200976,
+	"webEntries": 17826,
+	"webBytes": 152618,
+	"rarePartners": 1098,
+	"conflicts": 104
 }

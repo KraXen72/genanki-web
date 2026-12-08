@@ -23,14 +23,14 @@ Desktop migration coverage is described in the [fixup CLI guide](../tools/anki-f
 
 The following results were recorded on 2026-10-26 with Node 24 and Pyodide 314.0.7:
 
-| Measurement | Result |
-| --- | --- |
-| Runtime core + pinned wheels, uncompressed | 13,811,058 bytes (13.17 MiB) |
-| Same files individually gzip-compressed | 6,661,194 bytes (6.35 MiB) |
-| Representative maximum batch | 2,000 Russian notes / 4,000 cards |
-| Resulting APKG | 1,183,962 bytes |
-| Warm packaging + SQLite/ZIP verification | 159 ms |
-| Whole Node test-process resident memory | 242,155,520 bytes (231 MiB) |
+| Measurement                                | Result                            |
+| ------------------------------------------ | --------------------------------- |
+| Runtime core + pinned wheels, uncompressed | 13,811,058 bytes (13.17 MiB)      |
+| Same files individually gzip-compressed    | 6,661,194 bytes (6.35 MiB)        |
+| Representative maximum batch               | 2,000 Russian notes / 4,000 cards |
+| Resulting APKG                             | 1,183,962 bytes                   |
+| Warm packaging + SQLite/ZIP verification   | 159 ms                            |
+| Whole Node test-process resident memory    | 242,155,520 bytes (231 MiB)       |
 
 These measurements describe the initial implementation. Measure the current build and target device before using them to choose batch sizes.
 
@@ -42,13 +42,13 @@ Run `pnpm runtime:prepare`, then `MEASURE_RUNTIME=1 pnpm exec vitest run tests/r
 
 These results were recorded on 2026-12-08 with Node 26, from five runs of a 30-note batch:
 
-| Measurement | Result | Limit |
-| --- | --- | --- |
-| Stress dictionary, compressed | 374,896 bytes (366 KiB) | 420 KiB |
-| Aspect dictionary, compressed | 152,618 bytes (149 KiB) | 200 KiB |
-| Lexicon, compressed | 216,696 bytes (212 KiB) | 400 KiB |
-| First load of all three dictionaries | 159–177 ms | 300 ms |
-| All validators on 30 notes, after loading | 3–6 ms | 25 ms |
+| Measurement                               | Result                  | Limit   |
+| ----------------------------------------- | ----------------------- | ------- |
+| Stress dictionary, compressed             | 374,896 bytes (366 KiB) | 420 KiB |
+| Aspect dictionary, compressed             | 152,618 bytes (149 KiB) | 200 KiB |
+| Lexicon, compressed                       | 216,696 bytes (212 KiB) | 400 KiB |
+| First load of all three dictionaries      | 159–177 ms              | 300 ms  |
+| All validators on 30 notes, after loading | 3–6 ms                  | 25 ms   |
 
 The test suite always checks the sizes. Run `MEASURE_RUNTIME=1 pnpm exec vitest run tests/validator-performance.test.ts` to check the time limits; it writes `/tmp/genanki-validator-metrics.json`. The time limits apply to this file run alone, because the full parallel suite slows loading down.
 

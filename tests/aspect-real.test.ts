@@ -1,120 +1,116 @@
-import { expect, it } from 'vitest';
-import { ruAspect } from '../src/validators/ru-aspect';
+import { expect, it } from "vitest";
+import { ruAspect } from "../src/validators/ru-aspect";
 import {
-  AspectDictionary,
-  ASPECT_HEADER,
-  aspectKey,
-  loadAspectDictionary,
-} from '../src/validators/ru-aspect/dictionary';
-import { findRules, runOne } from './helpers/validators';
+	AspectDictionary,
+	ASPECT_HEADER,
+	aspectKey,
+	loadAspectDictionary,
+} from "../src/validators/ru-aspect/dictionary";
+import { findRules, runOne } from "./helpers/validators";
 
 const realDictionary = await loadAspectDictionary();
 
 it.each([
-  ['де́лать', 'impf', false],
-  ['сде́лать', 'impf', true],
-  ['засы́пать', 'pf', false],
-  ['засыпа́ть', 'pf', true],
-  ['засыпать', 'pf', false],
-  ['засыпать', 'impf', false],
-  ['име́ть в виду́', 'impf', false],
-])('checks real-data aspect of %s as %s', (word, aspect, rejected) => {
-  const notes = [
-    { noteId: 'ru:реальные-данные:general', fields: { Word: word, Kind: 'slov', Aspect: aspect } },
-  ];
+	["де́лать", "impf", false],
+	["сде́лать", "impf", true],
+	["засы́пать", "pf", false],
+	["засыпа́ть", "pf", true],
+	["засыпать", "pf", false],
+	["засыпать", "impf", false],
+	["име́ть в виду́", "impf", false],
+])("checks real-data aspect of %s as %s", (word, aspect, rejected) => {
+	const notes = [{ noteId: "ru:реальные-данные:general", fields: { Word: word, Kind: "slov", Aspect: aspect } }];
 
-  const result = runOne(ruAspect, notes, { aspect: realDictionary });
+	const result = runOne(ruAspect, notes, { aspect: realDictionary });
 
-  expect(result.errors.length > 0).toBe(rejected);
-  expect(findRules(ruAspect, notes, { aspect: realDictionary })).not.toContain(
-    'notice aspect.unknown',
-  );
+	expect(result.errors.length > 0).toBe(rejected);
+	expect(findRules(ruAspect, notes, { aspect: realDictionary })).not.toContain("notice aspect.unknown");
 });
 
-it('names the usual partner when a real-data verb has none', () => {
-  const notes = [
-    {
-      noteId: 'ru:практиковаться:general',
-      fields: { Word: 'практикова́ться', Kind: 'slov', Aspect: 'impf' },
-    },
-  ];
+it("names the usual partner when a real-data verb has none", () => {
+	const notes = [
+		{
+			noteId: "ru:практиковаться:general",
+			fields: { Word: "практикова́ться", Kind: "slov", Aspect: "impf" },
+		},
+	];
 
-  const result = runOne(ruAspect, notes, { aspect: realDictionary });
+	const result = runOne(ruAspect, notes, { aspect: realDictionary });
 
-  expect(result.notices).toEqual([
-    'note "ru:практиковаться:general": the dictionary has the partner "попрактикова́ться"; consider adding it.',
-  ]);
+	expect(result.notices).toEqual([
+		'note "ru:практиковаться:general": the dictionary has the partner "попрактикова́ться"; consider adding it.',
+	]);
 });
 
-it('suggests omitting a partner that real data lists only as rare', () => {
-  const notes = [
-    {
-      noteId: 'ru:помнить:general',
-      fields: { Word: 'по́мнить', Kind: 'slov', Aspect: 'impf', Partner: 'упо́мнить' },
-    },
-  ];
+it("suggests omitting a partner that real data lists only as rare", () => {
+	const notes = [
+		{
+			noteId: "ru:помнить:general",
+			fields: { Word: "по́мнить", Kind: "slov", Aspect: "impf", Partner: "упо́мнить" },
+		},
+	];
 
-  const result = runOne(ruAspect, notes, { aspect: realDictionary });
+	const result = runOne(ruAspect, notes, { aspect: realDictionary });
 
-  expect(result.reviewWarnings).toEqual([]);
-  expect(result.notices).toEqual([
-    'note "ru:помнить:general": partner "упо́мнить": the dictionary lists only rare partners; consider omitting partner.',
-  ]);
+	expect(result.reviewWarnings).toEqual([]);
+	expect(result.notices).toEqual([
+		'note "ru:помнить:general": partner "упо́мнить": the dictionary lists only rare partners; consider omitting partner.',
+	]);
 });
 
-it.each(['врать', 'скрыть', 'ржать'])(
-  'lists no stray stress mark or self-partner for the one-syllable verb %s',
-  (key) => {
-    const entries = realDictionary.entriesFor(key);
+it.each(["врать", "скрыть", "ржать"])(
+	"lists no stray stress mark or self-partner for the one-syllable verb %s",
+	(key) => {
+		const entries = realDictionary.entriesFor(key);
 
-    expect(entries.length).toBeGreaterThan(0);
-    for (const entry of entries) {
-      expect(entry.stressed).toBe(key);
-      expect([...entry.partners, ...entry.rarePartners].map(aspectKey)).not.toContain(key);
-    }
-  },
+		expect(entries.length).toBeGreaterThan(0);
+		for (const entry of entries) {
+			expect(entry.stressed).toBe(key);
+			expect([...entry.partners, ...entry.rarePartners].map(aspectKey)).not.toContain(key);
+		}
+	},
 );
 
-it('accepts a specific aspect with a notice when real data lists a biaspectual verb', () => {
-  const notes = [
-    {
-      noteId: 'ru:использовать:general',
-      fields: { Word: 'испо́льзовать', Kind: 'slov', Aspect: 'impf' },
-    },
-  ];
+it("accepts a specific aspect with a notice when real data lists a biaspectual verb", () => {
+	const notes = [
+		{
+			noteId: "ru:использовать:general",
+			fields: { Word: "испо́льзовать", Kind: "slov", Aspect: "impf" },
+		},
+	];
 
-  const result = runOne(ruAspect, notes, { aspect: realDictionary });
+	const result = runOne(ruAspect, notes, { aspect: realDictionary });
 
-  expect(result.errors).toEqual([]);
-  expect(result.notices).toEqual([
-    'note "ru:использовать:general": the dictionary lists "испо́льзовать" as biaspectual (both); "impf" is accepted.',
-  ]);
+	expect(result.errors).toEqual([]);
+	expect(result.notices).toEqual([
+		'note "ru:использовать:general": the dictionary lists "испо́льзовать" as biaspectual (both); "impf" is accepted.',
+	]);
 });
 
-it('preserves ё when normalizing dictionary keys', () => {
-  const word = 'Ё́ЖИТЬСЯ'.normalize('NFD');
-  const dictionary = new AspectDictionary(`${ASPECT_HEADER}\nёжиться\tёжиться\timpf\t\twikt\n`);
+it("preserves ё when normalizing dictionary keys", () => {
+	const word = "Ё́ЖИТЬСЯ".normalize("NFD");
+	const dictionary = new AspectDictionary(`${ASPECT_HEADER}\nёжиться\tёжиться\timpf\t\twikt\n`);
 
-  const entries = dictionary.entriesFor(aspectKey(word));
+	const entries = dictionary.entriesFor(aspectKey(word));
 
-  expect(entries).toEqual([
-    {
-      key: 'ёжиться',
-      stressed: 'ёжиться',
-      aspect: 'impf',
-      partners: [],
-      rarePartners: [],
-      sources: 'wikt',
-    },
-  ]);
+	expect(entries).toEqual([
+		{
+			key: "ёжиться",
+			stressed: "ёжиться",
+			aspect: "impf",
+			partners: [],
+			rarePartners: [],
+			sources: "wikt",
+		},
+	]);
 });
 
 it.each([
-  `wrong\n`,
-  `${ASPECT_HEADER}\nделать\tде́лать\tunknown\t\twikt\n`,
-  `${ASPECT_HEADER}\nсделать\tсде́лать\tpf\t\twikt\nделать\tде́лать\timpf\t\twikt\n`,
-])('rejects corrupt dictionary content before it can approve an aspect', (text) => {
-  const construct = () => new AspectDictionary(text);
+	`wrong\n`,
+	`${ASPECT_HEADER}\nделать\tде́лать\tunknown\t\twikt\n`,
+	`${ASPECT_HEADER}\nсделать\tсде́лать\tpf\t\twikt\nделать\tде́лать\timpf\t\twikt\n`,
+])("rejects corrupt dictionary content before it can approve an aspect", (text) => {
+	const construct = () => new AspectDictionary(text);
 
-  expect(construct).toThrow(/(header|row)/);
+	expect(construct).toThrow(/(header|row)/);
 });

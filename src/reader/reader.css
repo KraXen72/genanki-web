@@ -2,38 +2,38 @@
    the reader instead of the browser. Pinch zoom and long-press text selection still work. */
 html:has(.reader-page),
 html:has(.reader-page) body {
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
-  overscroll-behavior: none;
+	height: 100%;
+	min-height: 0;
+	overflow: hidden;
+	overscroll-behavior: none;
 }
 
 .reader-page {
-  touch-action: pinch-zoom;
+	touch-action: pinch-zoom;
 }
 
 .reader-card-scrolls {
-  touch-action: pan-y pinch-zoom;
+	touch-action: pan-y pinch-zoom;
 }
 
 .reader-card {
-  font-family: Arial, sans-serif;
-  /* very large font sizes must wrap long words instead of overflowing the card */
-  overflow-wrap: anywhere;
+	font-family: Arial, sans-serif;
+	/* very large font sizes must wrap long words instead of overflowing the card */
+	overflow-wrap: anywhere;
 }
 
 /* On large screens the reader is a centred column instead of a full-height page. */
 @media (min-width: 640px) {
-  .reader-page {
-    height: min(100dvh, 46rem);
-    margin-top: max(0px, calc((100dvh - 46rem) / 2));
-  }
+	.reader-page {
+		height: min(100dvh, 46rem);
+		margin-top: max(0px, calc((100dvh - 46rem) / 2));
+	}
 }
 
 .reader-sentence {
-  /* --reader-fit shrinks the text of long cards so the front fits without scrolling */
-  font-size: calc(var(--reader-text-size, 26px) * var(--reader-fit, 1));
-  line-height: 1.35;
+	/* --reader-fit shrinks the text of long cards so the front fits without scrolling */
+	font-size: calc(var(--reader-text-size, 26px) * var(--reader-fit, 1));
+	line-height: 1.35;
 }
 
 /* Upright text only for now. To practise italic shapes, enable this rule:
@@ -44,61 +44,61 @@ html:has(.reader-page) body {
 */
 
 .reader-pair + .reader-pair {
-  margin-top: 0.75rem;
+	margin-top: 0.75rem;
 }
 
 .reader-latin,
 .reader-translation {
-  color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
-  font-size: var(--reader-latin-size, 17px);
-  line-height: 1.4;
+	color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+	font-size: var(--reader-latin-size, 17px);
+	line-height: 1.4;
 }
 
 .reader-translation {
-  margin-top: 0.75rem;
+	margin-top: 0.75rem;
 }
 
 /* Swipe hints on touch screens, keyboard hints with a mouse. */
 @media (pointer: fine) {
-  .touch-only {
-    display: none !important;
-  }
+	.touch-only {
+		display: none !important;
+	}
 }
 @media not (pointer: fine) {
-  .mouse-only {
-    display: none !important;
-  }
+	.mouse-only {
+		display: none !important;
+	}
 }
 
 /* Font size inputs are too narrow for the browser's spin buttons; +/- buttons replace them. */
 .reader-number {
-  appearance: textfield;
+	appearance: textfield;
 }
 .reader-number::-webkit-inner-spin-button,
 .reader-number::-webkit-outer-spin-button {
-  appearance: none;
-  margin: 0;
+	appearance: none;
+	margin: 0;
 }
 
 /* Tappable words on the back; marked ones keep a faint red background. */
 .reader-word {
-  border-radius: 0.2em;
-  cursor: pointer;
+	border-radius: 0.2em;
+	cursor: pointer;
 }
 .reader-word-marked {
-  background-color: color-mix(in oklab, var(--color-error) 22%, transparent);
+	background-color: color-mix(in oklab, var(--color-error) 22%, transparent);
 }
 /* A small context menu under a tapped word; it never blocks the rest of the page. */
 .reader-word-menu {
-  position: fixed;
-  z-index: 30;
-  min-width: 9rem;
-  padding: 0.25rem;
-  border: 1px solid color-mix(in oklab, var(--color-base-content) 15%, transparent);
-  border-radius: var(--radius-box, 0.5rem);
-  background: var(--color-base-100);
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+	position: fixed;
+	z-index: 30;
+	min-width: 9rem;
+	padding: 0.25rem;
+	border: 1px solid color-mix(in oklab, var(--color-base-content) 15%, transparent);
+	border-radius: var(--radius-box, 0.5rem);
+	background: var(--color-base-100);
+	box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
 }
 .reader-word-menu .btn {
-  width: 100%;
+	width: 100%;
 }

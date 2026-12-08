@@ -25,11 +25,11 @@ Use a Linux-local collection copy for WSL tests. The CLI rejects standard Window
 
 VS Code recommends Python and Pylance. Select the interpreter in `tools/anki-fixups/.venv`.
 
-| Command | Action |
-| --- | --- |
-| `python -m pip wheel --no-deps tools/anki-fixups -w _artifacts/anki-fixups/wheels` | Build the CLI wheel |
-| `python -m anki_fixups --help` | List commands |
-| `python -m pytest tools/anki-fixups/tests` | Run parser, lookup, formatting, and Anki collection tests |
+| Command                                                                                  | Action                                                               |
+| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `python -m pip wheel --no-deps tools/anki-fixups -w _artifacts/anki-fixups/wheels`       | Build the CLI wheel                                                  |
+| `python -m anki_fixups --help`                                                           | List commands                                                        |
+| `python -m pytest tools/anki-fixups/tests`                                               | Run parser, lookup, formatting, and Anki collection tests            |
 | `python -m coverage run --branch --source=anki_fixups -m pytest tools/anki-fixups/tests` | Measure branch coverage; view it with `python -m coverage report -m` |
 
 Use the virtual environment's Python in these commands. Install `requirements-desktop.txt` before using a built wheel; it supplies the pinned Anki library.

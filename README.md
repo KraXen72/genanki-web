@@ -57,7 +57,7 @@ Use Node 24 and pnpm 10.34.9, and run `pnpm install --frozen-lockfile` first. Th
 | `pnpm schemas:generate` | Regenerate bundled input schemas and TypeScript contracts |
 | `pnpm ru-stress:generate [dump.jsonl.gz]` | Rebuild the Russian stress dictionary |
 | `pnpm ru-aspect:generate [dump.jsonl.gz]` | Rebuild the aspect dictionary, TSV, and source metadata |
-| `pnpm ru-data:generate [dump.jsonl.gz]` | Rebuild both dictionaries in one Wiktionary pass |
+| `pnpm ru-data:generate [dump.jsonl.gz]` | Rebuild the stress, aspect and lexicon dictionaries in one Wiktionary pass |
 | `python -m pytest tools/anki-fixups/tests` | Test the desktop Anki tools after [Python setup](tools/anki-fixups/README.md#install) |
 
 The dictionary commands download the full 3 GB Wiktionary dump from kaikki.org (plus OpenRussian data). To reuse a copy you already downloaded, pass its path, e.g. `pnpm ru-data:generate path/to/raw-wiktextract-data.jsonl.gz`. The script prints which version of each source it used; put that in the commit message.

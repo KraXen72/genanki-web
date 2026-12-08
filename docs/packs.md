@@ -39,31 +39,60 @@ name = "ru-stress"
 fields = ["Word", "Sentence1"]
 ```
 
-Validators read the raw input values of their declared Anki fields together for each note. Errors block export, and the error panel lets you copy them for correction in the LLM chat.
+These names refer to Anki mappings whose raw input paths supply the values. Validators read the values of their declared fields together for each note. Some rules also compare notes across the batch.
 
-Review warnings require **Export anyway** before packaging. Notices report unchecked content and allow export immediately.
+Each finding has one of three severities:
 
-`ru-stress` compares stress-marked Russian words with a dictionary of about 540,000 word forms. It skips words without a mark and words with ё. Unexpected stress produces a review warning with accepted spellings. Words missing from the dictionary produce a notice. A spelling with several valid stresses, such as `за́мок` and `замо́к`, accepts all of them.
+| Severity | Effect |
+| --- | --- |
+| Error | Blocks export. The error panel lets you copy the errors for correction in the LLM chat. |
+| Review | Requires **Export anyway** before packaging. |
+| Notice | Informs only, such as which words could not be checked. Export proceeds immediately. |
 
-`ru-aspect` reads `Word`, `Kind`, `Aspect`, `Partner`, and `Motion`. It blocks dictionary aspect conflicts, missing verb aspects, verb-only fields on other kinds, and invalid directions for the 14 unprefixed motion pairs.
+Before validation, the compiler normalizes every input string except `id` and `source`: Unicode NFC, no zero-width characters or soft hyphens, no repeated or outer spaces.
 
-It resolves homographs by stress and checks verb-headed phrases through their first token. Either aspect of a biaspectual verb is accepted with a notice. Unknown verbs produce notices. Partner disagreements and verb-like nonverb kinds request review.
+### Bundled validators
 
-```toml
-[[validators]]
-name = "ru-aspect"
-fields = ["Word", "Kind", "Aspect", "Partner", "Motion"]
-```
+| Validator | Reads | Data | Checks |
+| --- | --- | --- | --- |
+| `ru-stress` | Russian words and sentences | stress | Stress marks: missing, doubled, misplaced, look-alike characters, and marks that differ from the dictionary |
+| `ru-aspect` | `Word`, `Kind`, `Aspect`, `Partner`, `Motion` | aspect | Verb aspect, aspect partners, and motion verb directions |
+| `ru-lexicon` | `Word`, `Kind`, sentences | lexicon, stress | Kind against part of speech and noun gender, inflected headwords, and missing ё |
+| `ru-text` | Meanings, glosses, sentences, translations | none | IDs, duplicates, quotes, mixed scripts, sentence length, and English gloss style |
+| `ru-style` | Sentences, second meaning | lexicon | Batch habits: repeated sentence openings, too many imperatives, too many multi-meaning notes |
 
-These names refer to Anki mappings whose raw input paths supply the values. Include `Partner` in `ru-stress` to check its stress too. Aspect conflicts and invalid field combinations block export. Stress mismatches, partner disagreements, and heuristic findings request review.
+The Russian pack enables all five; see `templates/russian-vocabulary/template.toml` for the fields each one reads.
 
-Production builds keep compressed dictionaries in the browser's Cache Storage, keyed by each asset's complete content-hashed URL. Repeat visits reuse those bytes. A changed URL downloads a new asset. Development builds fetch directly because their asset URLs stay constant.
+`ru-stress` compares stress-marked words with a dictionary of about 1.2 million word forms. A spelling with several valid stresses, such as `за́мок` and `замо́к`, accepts all of them. Words with ё need no mark. A word of two or more syllables without a mark is an error; a mark the dictionary disagrees with needs review. Words missing from the dictionary produce a notice. Include `Partner` in its fields to check the partner's stress too.
+
+`ru-aspect` blocks dictionary aspect conflicts, missing verb aspects, verb-only fields on other kinds, a partner that is the word itself, and invalid directions for the 14 unprefixed motion pairs. It resolves homographs by stress and checks verb-headed phrases through their first verb. Either aspect of a biaspectual verb is accepted with a notice.
+
+For partners, `ru-aspect` asks for review when the partner differs from the dictionary's partners, when the dictionary lists no partner for the word, when the partner has the same aspect as the word, or when two notes in the batch disagree about being partners. A partner that the dictionary marks as rare, or a missing partner the dictionary knows, produces a notice.
+
+`ru-lexicon` and `ru-style` use a Wiktionary lexicon of parts of speech, noun genders, imperative forms and ё spellings. For example, `kind = "pod.m:m"` on `кни́га` needs review because Wiktionary lists it as feminine.
+
+### Dictionary data and caching
+
+Production builds keep compressed dictionaries in the browser's Cache Storage, keyed by each asset's complete content-hashed URL. Repeat visits reuse those bytes. A changed URL downloads a new asset. Development builds fetch directly because their asset URLs stay constant. Packs without Russian validators download no dictionary data.
 
 Storage restrictions or quota failures fall back to normal downloads. Clearing site data or browser eviction removes cached assets. The cache contains dictionary assets; note input stays in memory.
 
-Rebuild aspect data with `pnpm ru-aspect:generate`, or both dictionaries with `pnpm ru-data:generate` in one Wiktionary pass. Pass an existing gzip dump path to reuse a download. `src/validators/ru-aspect/supplement.tsv` overrides matching stressed headwords last. `data/ru-aspect.tsv` is the uncompressed dictionary for the separate Anki fixup scripts. Source dates and extraction counts are recorded in `data/ru-aspect.sources.json`.
+`pnpm ru-data:generate` rebuilds all three dictionaries in one Wiktionary pass; `pnpm ru-aspect:generate` and `pnpm ru-stress:generate` rebuild one. Pass an existing gzip dump path to reuse a download. `data/ru-aspect.tsv` is the uncompressed aspect dictionary for the separate Anki fixup scripts. Source dates and extraction counts are recorded in `data/ru-aspect.sources.json`.
 
-To add a word or a valid variant, edit `src/validators/ru-stress/supplement.txt` and run `pnpm ru-stress:generate`. To add a validator, add a module in `src/validators/`, register it in `src/validators/index.ts`, and add its name to `schemas/manifest.schema.json`.
+Each dictionary has a supplement file for manual corrections, applied after the sources. Rebuild after editing one:
+
+| File | Corrects |
+| --- | --- |
+| `src/validators/ru-stress/supplement.txt` | Missing words and valid stress variants |
+| `src/validators/ru-aspect/supplement.tsv` | Aspects and partners of whole headwords |
+| `src/validators/ru-lexicon/supplement.tsv` | Parts of speech and genders that Wiktionary lists differently from the vocabulary kinds |
+
+### Adding a validator
+
+1. Create a module in `src/validators/<name>/` that exports a `Validator` (`src/validators/types.ts`). It lists the assets it needs and a synchronous `check` that adds findings to the `Report`.
+2. Register it by name in the `validators` record in `src/validators/index.ts`.
+3. Add its name to the validator `enum` in `schemas/manifest.schema.json`, then run `pnpm schemas:generate`.
+4. If it needs new data, add the asset type to `Assets` in `types.ts` and its loader to `assetLoaders` in `index.ts`. Loaders download through `fetchDictionaryAsset` and keep the loaded result for the session; `src/validators/ru-lexicon/lexicon.ts` is an example.
 
 ## Field mappings
 

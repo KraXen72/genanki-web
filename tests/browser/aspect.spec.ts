@@ -23,20 +23,34 @@ const notes = [
     aspect: 'impf',
     motion: 'multidir',
     word: 'ходи́ть',
-    meanings: [{ sk: 'chodiť', en: 'to walk' }],
+    meanings: [
+      {
+        sk: 'chodiť',
+        en: 'to walk',
+        sentence: 'Я ча́сто хожу́ пешко́м.',
+        translation: 'Často chodím pešo.',
+      },
+    ],
   },
   {
     id: 'ru:тачка:general',
     kind: 'pod.m:ž',
     usage: 'hovorové',
     word: 'та́чка',
-    meanings: [{ sk: 'fúrik, auto', en: 'wheelbarrow, car' }],
+    meanings: [
+      {
+        sk: 'fúrik, auto',
+        en: 'wheelbarrow, car',
+        sentence: 'Кла́ссная та́чка!',
+        translation: 'Super auto!',
+      },
+    ],
   },
 ];
 const valid = stringify({
   format_version: 1,
   template: 'russian-vocabulary',
-  template_version: 2,
+  template_version: 3,
   notes,
 });
 const invalid = valid.replace('aspect = "pf"', 'aspect = "impf"');

@@ -5,7 +5,7 @@
 The unit tests cover:
 
 - Both bundled packs, TOML schemas, generated prompts, explicit IDs, duplicate handling, and destination selection.
-- Russian v4 field/card order, kind labels, tags, one to three meanings, optional sentence/translation pairs, Unicode, and escaping.
+- Russian v4 field/card order, kind labels, usage labels, tags, one to three meanings with a required sentence and translation each, Unicode, and escaping.
 - Stress checks and aspect cases: stressed homographs, biaspectual verbs, verb phrases, partner disagreements, unknown words, all 14 motion pairs, and multiple blocking errors.
 - Dictionary extraction, source precedence, supplements, and matching TSV/zstd data.
 - Imported ZIP paths, schema restrictions, resource limits, and the downloadable starter pack.

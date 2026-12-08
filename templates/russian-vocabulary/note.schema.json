@@ -70,11 +70,11 @@
     },
     "usage": {
       "type": "string",
-      "minLength": 1,
       "maxLength": 4000,
       "pattern": "^(?![\\s\\S]*(?:—|<|>|\\{\\{|\\}\\}|\\[sound:))[\\s\\S]*$",
+      "enum": ["hovorové", "slang", "hrubšie", "vulgárne", "knižné", "zastarané"],
       "examples": ["hovorové"],
-      "description": "Optional Slovak register or usage labels."
+      "description": "Optional Slovak register label."
     },
     "word": {
       "type": "string",
@@ -119,12 +119,8 @@
             "examples": ["Robím to sám."]
           }
         },
-        "required": ["sk", "en"],
-        "additionalProperties": false,
-        "dependencies": {
-          "sentence": ["translation"],
-          "translation": ["sentence"]
-        }
+        "required": ["sk", "en", "sentence", "translation"],
+        "additionalProperties": false
       }
     }
   },

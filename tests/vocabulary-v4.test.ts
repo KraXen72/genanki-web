@@ -7,7 +7,12 @@ import noteSchema from '../templates/russian-vocabulary/note.schema.json';
 
 const packs = bundledPacks();
 const russian = packs.find((pack) => pack.manifest.key === 'russian-vocabulary')!;
-const meaning = { sk: 'robiť', en: 'to do, to make' };
+const meaning = {
+  sk: 'robiť',
+  en: 'to do, to make',
+  sentence: 'Я де́лаю э́то сам.',
+  translation: 'Robím to sám.',
+};
 interface BatchFixture {
   format_version: number;
   template: string;
@@ -18,7 +23,7 @@ function batch(note: Record<string, unknown> = {}): BatchFixture {
   return {
     format_version: 1,
     template: 'russian-vocabulary',
-    template_version: 2,
+    template_version: 3,
     notes: [
       {
         id: 'ru:делать:general',
@@ -48,13 +53,35 @@ it.each(noteSchema.properties.kind.enum)(
 );
 
 it('rejects the previous contract with a clear version error', async () => {
-  const document = { ...batch(), template_version: 1 };
+  const document = { ...batch(), template_version: 2 };
 
   const compile = compileBatch(stringify(document), packs);
 
   await expect(compile).rejects.toThrow(
-    'template_version: 1 is unsupported for russian-vocabulary; expected 2.',
+    'template_version: 2 is unsupported for russian-vocabulary; expected 3.',
   );
+});
+
+it.each(['sentence', 'translation'])('requires a %s for every meaning', async (property) => {
+  const document = batch({ meanings: [{ ...meaning, [property]: undefined }] });
+
+  const compile = compileBatch(stringify(document), packs);
+
+  await expect(compile).rejects.toThrow(
+    `notes.0.meanings.0.${property} (note "ru:делать:general"): must have required property '${property}'.`,
+  );
+});
+
+it.each(['hovorové', 'zastarané'])('accepts the usage label %s', async (usage) => {
+  const result = await compileBatch(stringify(batch({ usage })), packs);
+
+  expect(result.payload.notes[0].fields[6]).toBe(usage);
+});
+
+it('rejects a usage label outside the list', async () => {
+  const compile = compileBatch(stringify(batch({ usage: 'colloquial' })), packs);
+
+  await expect(compile).rejects.toThrow('notes.0.usage (note "ru:делать:general")');
 });
 
 it('rejects category when an input uses the v4 contract', async () => {
@@ -100,6 +127,14 @@ it('rejects every wrong aspect in a batch with complete copyable lines', async (
     id: 'ru:сделать:general',
     word: 'сде́лать',
     aspect: 'impf',
+    meanings: [
+      {
+        sk: 'urobiť',
+        en: 'to do',
+        sentence: 'Я сде́лал э́то сам.',
+        translation: 'Urobil som to sám.',
+      },
+    ],
   });
 
   const failure = await compileBatch(stringify(document), packs).catch((error: Error) => error);
@@ -119,6 +154,9 @@ it('blocks missing aspect and non-verb aspect after structural validation', asyn
     word: 'кни́га',
     kind: 'pod.m:ž',
     aspect: 'pf',
+    meanings: [
+      { sk: 'kniha', en: 'book', sentence: 'Я чита́ю кни́гу.', translation: 'Čítam knihu.' },
+    ],
   });
 
   const failure = await compileBatch(stringify(document), packs).catch((error: Error) => error);

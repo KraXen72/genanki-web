@@ -1,6 +1,6 @@
 format_version = 1
 key = "russian-vocabulary"
-input_version = 2
+input_version = 3
 name = "Russian vocabulary"
 schema = "input.schema.json"
 prompt = "prompt.md"

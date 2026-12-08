@@ -7,7 +7,7 @@ const CACHE_NAME = 'genanki-web:dictionary-assets:v1';
 const dictionaryAsset = /\/(?:aspects\.tsv|dictionary\.txt)(?:-[^/]+)?\.zst$/;
 const toml = `format_version = 1
 template = "russian-vocabulary"
-template_version = 2
+template_version = 3
 [[notes]]
 id = "ru:сделать:general"
 kind = "slov"
@@ -16,6 +16,8 @@ word = "сде́лать"
 [[notes.meanings]]
 sk = "urobiť"
 en = "to do"
+sentence = "Я сде́лал э́то сам."
+translation = "Urobil som to sám."
 `;
 
 async function validate(page: Page) {

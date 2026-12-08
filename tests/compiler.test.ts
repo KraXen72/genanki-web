@@ -68,19 +68,19 @@ it.each([1, 2, 3])('compiles %i paired meanings in exact field/card order', asyn
   ]);
 });
 
-it('keeps optional pairs empty, combining stress and ё unchanged', async () => {
+it('keeps unused meaning fields empty, combining stress and ё unchanged', async () => {
   const document = example();
   document.notes[0].word = 'всё ещё до́ма';
-  delete document.notes[0].meanings[0].sentence;
-  delete document.notes[0].meanings[0].translation;
   const result = await compile(document);
   expect(result.payload.notes[0].fields[1]).toBe('всё ещё до́ма');
-  expect(result.payload.notes[0].fields.slice(13)).toEqual(['', '', '', '', '', '']);
+  expect(result.payload.notes[0].fields.slice(15)).toEqual(['', '', '', '']);
 });
 
 it('keeps meaning fields editable as escaped text without layout markup', async () => {
   const document = example();
-  document.notes[0].meanings = [{ sk: 'kniha & text', en: 'a "book"' }];
+  document.notes[0].meanings = [
+    { sk: 'kniha & text', en: 'a "book"', sentence: 'Я де́лаю э́то сам.', translation: 'Robím.' },
+  ];
   const result = await compile(document);
   expect(result.payload.notes[0].fields.slice(7, 13)).toEqual([
     'kniha &amp; text',
@@ -175,8 +175,8 @@ it('deduplicates reordered nested properties but rejects reordered meanings', as
   const document = example();
   const first = document.notes[0];
   first.meanings = [
-    { sk: 'kniha', en: 'book' },
-    { sk: 'zväzok', en: 'volume' },
+    { sk: 'kniha', en: 'book', sentence: 'Э́то кни́га.', translation: 'To je kniha.' },
+    { sk: 'zväzok', en: 'volume', sentence: 'Пе́рвый том.', translation: 'Prvý zväzok.' },
   ];
   const reordered = Object.fromEntries(Object.entries(first).reverse());
   const reorderedMeanings = first.meanings.map((meaning: Record<string, unknown>) =>
@@ -378,6 +378,8 @@ it('checks the size of escaped fields rather than just source character counts',
   document.notes[0].meanings = Array.from({ length: 3 }, () => ({
     sk: '&'.repeat(4000),
     en: 'gloss',
+    sentence: 'Я де́лаю э́то сам.',
+    translation: 'Robím to sám.',
   }));
   const pack = {
     ...russian,

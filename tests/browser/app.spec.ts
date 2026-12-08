@@ -6,7 +6,7 @@ import { parse, stringify } from 'smol-toml';
 
 const toml = `format_version = 1
 template = "russian-vocabulary"
-template_version = 2
+template_version = 3
 
 [[notes]]
 id = "ru:книга:general"
@@ -354,7 +354,7 @@ test('offers all diagnostics for manual copying when clipboard access is unavail
   await page.goto('./');
   await page
     .getByLabel('Paste the completed TOML batch')
-    .fill(toml.replace('Э́то моя́ кни́га.', 'Ку́пил фу́тболка.'));
+    .fill(toml.replace('Э́то моя́ кни́га.', 'Ку́пил фу́тболка и кни́гу.'));
   await page.getByRole('button', { name: 'Validate', exact: true }).click();
 
   await page.getByRole('button', { name: 'Copy all errors and warnings' }).click();

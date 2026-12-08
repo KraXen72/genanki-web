@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { stringify } from 'smol-toml';
-import { compileBatch, type Compilation } from '../src/core/compiler';
+import type { Compilation } from '../src/core/compiler';
+import { compileBatch, } from '../src/core/compiler';
 import { normalizeText } from '../src/core/normalize';
 import { bundledPacks } from '../src/core/packs';
 import { schemaExample } from '../src/core/prompt';

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test, } from '@playwright/test';
 
 // development asset URLs have no content hash, so persistent caching is production-only
 test.skip(!process.env.E2E_PRODUCTION, 'Dictionary caching uses production content-hashed URLs.');

@@ -34,7 +34,7 @@ export function TemplatePicker(props: TemplatePickerProps) {
         </For>
       </select>
       <div class="mt-4 flex gap-3 md:flex-col">
-        <button
+        <button type="button"
           class="btn btn-primary flex-1 justify-start rounded-md text-[17px] font-bold shadow-none"
           disabled={props.busy}
           onClick={props.onCopy}

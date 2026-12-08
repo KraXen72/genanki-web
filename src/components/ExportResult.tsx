@@ -60,7 +60,7 @@ export function ExportResult(props: ExportResultProps) {
             <For each={reviewWarnings()}>{(warning) => <li>{warning}</li>}</For>
           </ul>
           <Show when={!props.download && !props.busy}>
-            <button class="btn btn-warning btn-outline mt-4" onClick={props.onExportAnyway}>
+            <button type="button" class="btn btn-warning btn-outline mt-4" onClick={props.onExportAnyway}>
               Export anyway
             </button>
           </Show>

@@ -1,7 +1,8 @@
 import { beforeAll, afterAll, expect, it } from 'vitest';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { loadPyodide, type PyodideInterface } from 'pyodide';
+import type { PyodideInterface } from 'pyodide';
+import { loadPyodide, } from 'pyodide';
 import { stringify } from 'smol-toml';
 import lock from '../runtime.lock.json';
 import { bundledPacks } from '../src/core/packs';

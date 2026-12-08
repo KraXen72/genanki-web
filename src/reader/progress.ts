@@ -1,4 +1,5 @@
-import { normalizeWordStat, type Rating, type WordStat } from './model';
+import type { Rating, WordStat } from './model';
+import { normalizeWordStat, } from './model';
 
 /**
  * What the reader has read, kept in localStorage under `genanki-web:reader:`:

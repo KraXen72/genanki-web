@@ -1,7 +1,8 @@
 import { createSignal, Show } from 'solid-js';
 import type { Compilation } from '../core/compiler';
 import type { ExportStage } from '../runtime/protocol';
-import { ExportResult, type Download } from './ExportResult';
+import type { Download } from './ExportResult';
+import { ExportResult, } from './ExportResult';
 import { CopyDiagnostics } from './CopyDiagnostics';
 import { FileButton } from './FileButton';
 
@@ -106,7 +107,7 @@ export function BatchEditor(props: BatchEditorProps) {
           }
         />
         <div class="mt-5 flex flex-wrap items-center gap-3">
-          <button
+          <button type="button"
             class="btn btn-outline shrink-0 whitespace-nowrap rounded-md border-base-content/20 text-[17px] font-bold shadow-none"
             disabled={busy() || !props.input.trim()}
             onClick={props.onValidate}
@@ -114,7 +115,7 @@ export function BatchEditor(props: BatchEditorProps) {
             <span class="iconify lucide--check size-5" aria-hidden="true" />
             Validate
           </button>
-          <button
+          <button type="button"
             class="btn btn-primary shrink-0 whitespace-nowrap rounded-md text-[17px] font-bold shadow-none"
             disabled={busy() || !props.input.trim()}
             onClick={props.onGenerate}
@@ -123,7 +124,7 @@ export function BatchEditor(props: BatchEditorProps) {
             Generate .apkg
           </button>
           <Show when={busy()}>
-            <button
+            <button type="button"
               class="btn btn-ghost shrink-0 whitespace-nowrap text-[17px] font-bold"
               onClick={props.onCancel}
             >

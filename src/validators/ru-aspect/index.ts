@@ -1,6 +1,7 @@
 import type { CheckedNote, Validator } from '../types';
 import type { Report } from '../report';
-import { aspectKey, type AspectDictionary, type AspectEntry } from './dictionary';
+import type { AspectDictionary, AspectEntry } from './dictionary';
+import { aspectKey, } from './dictionary';
 
 /** The 14 unprefixed pairs: one-direction verb first, multidirectional verb second. */
 export const MOTION_PAIRS = [

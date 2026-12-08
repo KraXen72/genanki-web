@@ -1,4 +1,5 @@
-import { createSignal, type JSX } from 'solid-js';
+import type { JSX } from 'solid-js';
+import { createSignal, } from 'solid-js';
 import { starterZip } from './starter';
 
 /** Keeps a guide section and its heading linked to the sidebar anchor. */
@@ -36,7 +37,7 @@ export function Code(props: { name: string; children: string }) {
     <figure class="docs-code">
       <figcaption>
         <span class="min-w-0 break-words font-mono text-sm">{props.name}</span>
-        <button
+        <button type="button"
           class="btn btn-ghost btn-sm shrink-0"
           onClick={copy}
           aria-label={`Copy ${props.name}`}
@@ -45,7 +46,9 @@ export function Code(props: { name: string; children: string }) {
           Copy
         </button>
       </figcaption>
-      <pre tabIndex={0} aria-label={props.name}>
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users focus the code block to scroll it */}
+      {/* biome-ignore lint/a11y/useSemanticElements: the region role names the scrollable code block for screen readers */}
+      <pre tabIndex={0} role="region" aria-label={props.name}>
         <code ref={code}>{props.children.trimEnd()}</code>
       </pre>
       <span class="sr-only" role="status">
@@ -58,9 +61,10 @@ export function Code(props: { name: string; children: string }) {
 /** Gives a Markdown table a named, keyboard-scrollable region. */
 export function Table(props: { label: string; children: JSX.Element }) {
   return (
-    <div class="docs-table" tabIndex={0} role="region" aria-label={props.label}>
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users focus the table to scroll it
+    <section class="docs-table" tabIndex={0} aria-label={props.label}>
       {props.children}
-    </div>
+    </section>
   );
 }
 
@@ -87,7 +91,7 @@ export function DownloadStarter() {
 
   return (
     <>
-      <button class="btn btn-primary my-4" onClick={download}>
+      <button type="button" class="btn btn-primary my-4" onClick={download}>
         <span class="iconify lucide--download size-5" aria-hidden="true" />
         Download starter ZIP
       </button>

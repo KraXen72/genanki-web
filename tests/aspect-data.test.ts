@@ -19,7 +19,8 @@ import {
 } from '../scripts/ru-aspect/entries.mjs';
 import { readWiktionaryEntries, collectStressForms } from '../scripts/ru-stress/wiktionary.mjs';
 import { parseTable } from '../scripts/ru-stress/openrussian.mjs';
-import { AspectDictionary, type AspectEntry } from '../src/validators/ru-aspect/dictionary';
+import type { AspectEntry } from '../src/validators/ru-aspect/dictionary';
+import { AspectDictionary, } from '../src/validators/ru-aspect/dictionary';
 import { INFINITIVE } from '../src/validators/text';
 
 it('extracts template aspect suffixes and partners when reading a Wiktionary verb', () => {

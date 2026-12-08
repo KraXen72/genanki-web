@@ -3,6 +3,7 @@ import type { CheckedNote, Validator } from '../types';
 import type { Report } from '../report';
 import { STRESS_MARK, syllables, wordGroups } from '../text';
 
+// biome-ignore lint/suspicious/noMisleadingCharacterClass: the stress mark is matched on its own, after any letter
 const RUSSIAN_WORD = /[\p{Script=Cyrillic}\u0301]+/gu;
 /** Parts of hyphenated groups that take no stress of their own, as in `кто́-нибудь`. */
 const PARTICLES = new Set(['нибудь', 'либо', 'кое', 'таки']);

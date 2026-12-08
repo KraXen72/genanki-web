@@ -1,17 +1,24 @@
 import { For, Show, createEffect, createSignal, on, onCleanup, onMount } from 'solid-js';
 import { playSentence, stopAudio } from './audio';
 import { MANIFEST, loadShard, loadWords, pruneCache } from './data';
+import type {
+  LearnerState,
+  WordStat,
+} from './model';
 import {
   OUTCOME,
   pick,
   update,
   updateWords,
   vocabularyOf,
-  type LearnerState,
-  type WordStat,
 } from './model';
 import { SentencePool } from './pool';
-import { Progress, type SentenceRecord } from './progress';
+import type { SentenceRecord } from './progress';
+import { Progress, } from './progress';
+import type {
+  Rating,
+  Sentence,
+} from './session';
 import {
   AGAIN_DELAY,
   HAS_AUDIO,
@@ -20,8 +27,6 @@ import {
   sentenceWords,
   sourceOf,
   tatoebaId,
-  type Rating,
-  type Sentence,
 } from './session';
 import {
   estimateVersion,
@@ -32,7 +37,8 @@ import {
   writeTodayCount,
 } from './settings';
 import { SettingsDialog } from './Settings';
-import { listenForSwipes, type Swipe } from './swipe';
+import type { Swipe } from './swipe';
+import { listenForSwipes, } from './swipe';
 import { removeStress, transliterate } from './text';
 import { linesWithTokens, menuPosition, segments } from './tokens';
 
@@ -397,7 +403,7 @@ export function Reader() {
           </a>
         </h1>
         <div class="flex shrink-0 items-center">
-          <button
+          <button type="button"
             class="btn btn-square btn-ghost justify-center disabled:bg-transparent"
             aria-label="Undo last answer"
             aria-keyshortcuts="U Control+Z"
@@ -407,7 +413,7 @@ export function Reader() {
           >
             <span class="iconify lucide--undo-2 size-6" aria-hidden="true" />
           </button>
-          <button
+          <button type="button"
             class="btn btn-square btn-ghost justify-center"
             aria-label="Settings"
             onClick={() => settingsDialog?.showModal()}
@@ -420,7 +426,7 @@ export function Reader() {
         <span title="Estimated vocabulary size">
           ≈ {vocabularyOf(learner().theta).toLocaleString('en')} words
         </span>
-        <span aria-label={`${today()} sentences today`}>{today()} today</span>
+        <span title={`${today()} sentences today`}>{today()} today</span>
         <Show when={feedback()} keyed>
           {(shown) => (
             <div
@@ -438,6 +444,8 @@ export function Reader() {
       </div>
 
       <div class="relative flex min-h-0 flex-1 flex-col">
+        {/* biome-ignore lint/a11y/useKeyWithClickEvents: keyboard users reveal the card with the window shortcuts */}
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: the click reveals the card for touch and mouse users */}
         <section
           ref={card}
           data-sentence={sentence()?.[0]}
@@ -447,7 +455,7 @@ export function Reader() {
           <Show when={error()}>
             <p class="text-error" role="alert">
               {error()}{' '}
-              <button class="btn btn-sm btn-outline" onClick={() => void next()}>
+              <button type="button" class="btn btn-sm btn-outline" onClick={() => void next()}>
                 Retry
               </button>
             </p>
@@ -477,6 +485,8 @@ export function Reader() {
                               return word === undefined ? (
                                 segment.text
                               ) : (
+                                // biome-ignore lint/a11y/useKeyWithClickEvents: marking a word is a touch and mouse feature; it has no keyboard path yet
+                                // biome-ignore lint/a11y/noStaticElementInteractions: words stay inline text so selection keeps working
                                 <span
                                   class="reader-word"
                                   classList={{ 'reader-word-marked': marked().has(word) }}
@@ -500,7 +510,7 @@ export function Reader() {
                   </For>
                 </div>
                 <p class="reader-translation">{current()[2]}</p>
-                <button
+                <button type="button"
                   class="btn btn-ghost btn-sm mt-1 px-2 text-base-content/70"
                   onClick={(event) => {
                     event.stopPropagation();
@@ -534,7 +544,7 @@ export function Reader() {
         <Show
           when={revealed()}
           fallback={
-            <button
+            <button type="button"
               class="btn btn-primary btn-lg w-full justify-center"
               disabled={!sentence()}
               onClick={reveal}
@@ -546,7 +556,7 @@ export function Reader() {
           <div class="grid grid-cols-4 gap-2">
             <For each={ratings}>
               {(entry) => (
-                <button
+                <button type="button"
                   class={`btn btn-lg btn-soft justify-center px-1 ${entry.class}`}
                   aria-keyshortcuts={entry.key}
                   onClick={() => answer(entry.rating)}
@@ -572,7 +582,7 @@ export function Reader() {
             style={{ left: `${open.left}px`, top: `${open.top}px` }}
             role="menu"
           >
-            <button
+            <button type="button"
               class="btn btn-ghost h-10 min-h-10 justify-start px-3 text-base"
               role="menuitem"
               onClick={() => toggleMark(open.word)}

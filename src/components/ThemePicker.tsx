@@ -1,5 +1,6 @@
 import { For } from 'solid-js';
-import { setThemePreference, themePreference, type ThemePreference } from '../theme';
+import type { ThemePreference } from '../theme';
+import { setThemePreference, themePreference, } from '../theme';
 
 const choices = [
   { value: 'system', label: 'System theme', icon: 'lucide--monitor' },
@@ -10,14 +11,13 @@ const choices = [
 /** Compact, keyboard-accessible appearance controls, including a return to the system setting. */
 export function ThemePicker() {
   return (
-    <div
+    <fieldset
       class="join shrink-0 overflow-hidden rounded-md border border-base-content/15 bg-base-100"
-      role="group"
       aria-label="Appearance"
     >
       <For each={choices}>
         {(choice) => (
-          <button
+          <button type="button"
             class="btn btn-square btn-ghost join-item h-11 min-h-11 w-11 shrink-0 justify-center rounded-none border-0 p-0"
             classList={{ 'bg-primary/15 text-primary': themePreference() === choice.value }}
             aria-label={choice.label}
@@ -29,6 +29,6 @@ export function ThemePicker() {
           </button>
         )}
       </For>
-    </div>
+    </fieldset>
   );
 }

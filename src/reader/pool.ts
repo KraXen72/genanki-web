@@ -1,5 +1,6 @@
 import { BAND, bucketsFor, comprehension } from './model';
-import { sentenceWords, type Sentence, type Word } from './session';
+import type { Sentence, Word } from './session';
+import { sentenceWords, } from './session';
 
 export interface PoolBucket {
   bucket: number;

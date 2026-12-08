@@ -1,14 +1,16 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { decompress } from 'fzstd';
 import { describe, expect, it } from 'vitest';
+import type {
+  Sentence,
+  Word,
+} from '../src/reader/session';
 import {
   WORD,
   sentenceRanks,
   sentenceWords,
   sourceOf,
   tatoebaId,
-  type Sentence,
-  type Word,
 } from '../src/reader/session';
 import { removeStress, transliterate } from '../src/reader/text';
 

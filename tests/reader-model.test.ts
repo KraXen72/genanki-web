@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { decompress } from 'fzstd';
 import { describe, expect, it } from 'vitest';
+import type {
+  WordStat,
+  LearnerState,
+  Rating,
+} from '../src/reader/model';
 import {
   BAND,
   MAX_OFFSET,
@@ -11,7 +16,6 @@ import {
   normalizeWordStat,
   updateWords,
   wordStepSize,
-  type WordStat,
   DEFAULT_VOCABULARY,
   MAX_STEP,
   MAX_THETA,
@@ -39,10 +43,9 @@ import {
   usefulRankRange,
   vocabularyOf,
   wordKnown,
-  type LearnerState,
-  type Rating,
 } from '../src/reader/model';
-import { sentenceRanks, type Sentence } from '../src/reader/session';
+import type { Sentence } from '../src/reader/session';
+import { sentenceRanks, } from '../src/reader/session';
 
 /** Small seeded generator so every random test is reproducible. */
 function mulberry32(seed: number): () => number {
@@ -59,7 +62,10 @@ function zipfPool(size: number, seed: number): number[][] {
   const random = mulberry32(seed);
   const cumulative: number[] = [];
   let total = 0;
-  for (let rank = 1; rank <= 20_000; rank++) cumulative.push((total += 1 / rank));
+  for (let rank = 1; rank <= 20_000; rank++) {
+    total += 1 / rank;
+    cumulative.push(total);
+  }
   const draw = () => {
     const target = random() * total;
     let low = 0;
@@ -979,7 +985,7 @@ function simulateWords(pool: number[][], seed: number, answers: number, marks: b
       marks && !good ? knows.map((k) => !k) : [],
     );
     state = update(state, ranks, rating, offsets);
-    ranks.forEach((r, j) => stats.set(r, next[j]));
+    for (const [j, r] of ranks.entries()) stats.set(r, next[j]);
   }
   return { logLossWith, logLossWithout, stats, trueOffset, successRate: understood / late };
 }

@@ -1,5 +1,6 @@
 import { createSignal } from 'solid-js';
-import { initialState, migrateLevelScore, normalizeState, type LearnerState } from './model';
+import type { LearnerState } from './model';
+import { initialState, migrateLevelScore, normalizeState, } from './model';
 import type { Source } from './session';
 
 const PREFIX = 'genanki-web:reader:';

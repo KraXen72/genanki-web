@@ -1,4 +1,5 @@
-import Ajv, { type ErrorObject } from 'ajv';
+import Ajv from 'ajv';
+import type { ErrorObject } from 'ajv';
 import envelopeSchema from '../../schemas/envelope.schema.json';
 import { bannedTextByPattern } from './banned-text';
 import { getPath } from './paths';
@@ -74,6 +75,7 @@ export function validationErrors(
 export function controlCharacterErrors(document: unknown): string[] {
   function search(value: unknown, path: string): string[] {
     if (typeof value === 'string') {
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: finds control characters other than tab and line breaks
       const hasControlCharacter = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value);
       return hasControlCharacter
         ? [`${labelPath(path, document)}: control characters are not allowed.`]

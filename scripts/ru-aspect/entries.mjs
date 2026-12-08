@@ -13,6 +13,7 @@ export function normalizeHeadword(value) {
     .replaceAll("'", ACUTE)
     .replaceAll('\u0300', '')
     .trim();
+  // biome-ignore lint/suspicious/noMisleadingCharacterClass: the stress mark is matched on its own, after any letter
   if (!/^[а-яё\u0301]+$/u.test(word)) return '';
 
   const syllables = word.match(/[аеиоуыэюяё]/gu)?.length ?? 0;

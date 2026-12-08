@@ -14,7 +14,8 @@ import {
   rejectIfAny,
   validationErrors,
 } from './validation';
-import { checkSchema, type Schema } from './schema';
+import type { Schema } from './schema';
+import { checkSchema, } from './schema';
 
 /** A validated declarative pack; card markup is passed through, never rendered by the app. */
 export interface Pack {

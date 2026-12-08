@@ -139,7 +139,9 @@ export function comprehension(
   offsets?: readonly number[],
 ): number {
   let logP = 0;
-  ranks.forEach((rank, i) => (logP += logSigmoid(logit(theta, rank, offsets?.[i]))));
+  for (const [i, rank] of ranks.entries()) {
+    logP += logSigmoid(logit(theta, rank, offsets?.[i]));
+  }
   return Math.exp(logP);
 }
 

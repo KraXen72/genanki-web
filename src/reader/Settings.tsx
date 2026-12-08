@@ -1,8 +1,13 @@
-import { For, onCleanup, onMount, type JSX } from 'solid-js';
+import type { JSX } from 'solid-js';
+import { For, onCleanup, onMount, } from 'solid-js';
 import { ThemePicker } from '../components/ThemePicker';
 import { DEFAULT_VOCABULARY, TARGET, nearestPreset, vocabularyOf } from './model';
-import { SOURCES, type Source } from './session';
+import type { Source } from './session';
+import { SOURCES, } from './session';
 import { attachSheetDrag } from './sheetDrag';
+import type {
+  ReaderSettings,
+} from './settings';
 import {
   DEFAULT_SETTINGS,
   FONT_SIZE_LIMITS,
@@ -13,7 +18,6 @@ import {
   setVocabulary,
   settings,
   updateSettings,
-  type ReaderSettings,
 } from './settings';
 
 /** Starting points for the vocabulary estimate; answers refine it from there. */
@@ -48,7 +52,7 @@ function FontSize(props: { label: string; key: keyof typeof FONT_SIZE_LIMITS }) 
   return (
     <div class="flex shrink-0 items-center">
       <span class="mr-1 shrink-0 text-sm text-base-content/70">{props.label}</span>
-      <button
+      <button type="button"
         class={step}
         aria-label={`Smaller ${props.label}`}
         onClick={() => set(settings()[props.key] - 1)}
@@ -68,14 +72,14 @@ function FontSize(props: { label: string; key: keyof typeof FONT_SIZE_LIMITS }) 
           event.currentTarget.value = String(settings()[props.key]);
         }}
       />
-      <button
+      <button type="button"
         class={step}
         aria-label={`Larger ${props.label}`}
         onClick={() => set(settings()[props.key] + 1)}
       >
         <span class="iconify lucide--plus size-4" aria-hidden="true" />
       </button>
-      <button
+      <button type="button"
         class={step}
         aria-label={`Reset ${props.label} size`}
         title={`Reset to ${DEFAULT_SETTINGS[props.key]}`}
@@ -146,7 +150,7 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
     dialog.addEventListener('close', onClosed);
     onCleanup(() => {
       clearTimeout(reset);
-      detach.forEach((stop) => stop());
+      for (const stop of detach) stop();
       dialog.removeEventListener('close', onClosed);
     });
   });
@@ -175,7 +179,7 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
           <h2 class="text-lg font-medium whitespace-nowrap">Settings</h2>
           <div class="flex items-center gap-2">
             <ThemePicker />
-            <button class="btn btn-square btn-ghost" aria-label="Close settings" onClick={close}>
+            <button type="button" class="btn btn-square btn-ghost" aria-label="Close settings" onClick={close}>
               <span class="iconify lucide--x size-5" aria-hidden="true" />
             </button>
           </div>
@@ -190,7 +194,7 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
             </span>
           }
           action={
-            <button
+            <button type="button"
               class="btn btn-ghost btn-xs min-h-7 px-1.5"
               title={`Reset to ${DEFAULT_VOCABULARY.toLocaleString('en')} words`}
               onClick={() => setVocabulary()}
@@ -203,7 +207,8 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
           <div class="join w-full" role="radiogroup" aria-label="Starting vocabulary size">
             <For each={VOCABULARY_PRESETS}>
               {(size) => (
-                <button
+                // biome-ignore lint/a11y/useSemanticElements: styled join buttons; the radio role gives them radio semantics
+                <button type="button"
                   class="btn join-item min-h-10 flex-1 justify-center px-0 py-1"
                   classList={{ 'btn-primary': selected() === size }}
                   role="radio"
@@ -221,7 +226,7 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
         <Section
           title="Reading"
           action={
-            <button class="btn btn-ghost btn-xs min-h-7 px-1.5" onClick={resetSettings}>
+            <button type="button" class="btn btn-ghost btn-xs min-h-7 px-1.5" onClick={resetSettings}>
               <span class="iconify lucide--rotate-ccw size-3.5" aria-hidden="true" />
               Reset
             </button>
@@ -265,10 +270,10 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
         </Section>
 
         <Section title="Sentences from">
-          <div class="flex flex-wrap gap-1.5" role="group" aria-label="Sentence sources">
+          <fieldset class="flex flex-wrap gap-1.5" aria-label="Sentence sources">
             <For each={Object.entries(SOURCES) as [Source, string][]}>
               {([source, label]) => (
-                <button
+                <button type="button"
                   class="btn btn-xs min-h-7 px-2.5"
                   classList={{ 'btn-primary': settings().sources[source] }}
                   aria-pressed={settings().sources[source]}
@@ -282,7 +287,7 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
                 </button>
               )}
             </For>
-          </div>
+          </fieldset>
           <p class="mt-1 text-xs text-base-content/60">
             <a class="link" href="https://tatoeba.org" target="_blank" rel="noreferrer">
               Tatoeba
@@ -313,7 +318,7 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
         </Section>
       </div>
       <form ref={backdrop} method="dialog" class="modal-backdrop">
-        <button aria-label="Close settings">close</button>
+        <button type="submit" aria-label="Close settings">close</button>
       </form>
     </dialog>
   );

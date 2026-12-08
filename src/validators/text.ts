@@ -6,6 +6,7 @@ export const VOWELS = 'аеиоуыэюяё';
 const VOWEL = /[аеиоуыэюяё]/giu;
 
 /** Cyrillic letters and stress marks, joined by hyphens: `по-ру́сски`, `кто́-нибудь`, `сло́во`. */
+// biome-ignore lint/suspicious/noMisleadingCharacterClass: the stress mark is matched on its own, after any letter
 const WORD_GROUP = /[\p{Script=Cyrillic}\u0301]+(?:-[\p{Script=Cyrillic}\u0301]+)*/gu;
 /** Infinitive endings, including reflexive ones, of a lowercase unstressed verb. */
 export const INFINITIVE = /(?:ть|ти|чь|ться|тись|чься)$/u;

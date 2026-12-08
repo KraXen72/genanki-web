@@ -39,6 +39,7 @@ export function tatoebaId(sentence: Sentence): number | undefined {
  * One token per Cyrillic word, stress marks and hyphenated compounds included; mirrors WORD in
  * tools/reader-data (reader_data/export.py), so tokens line up with a sentence's word entries.
  */
+// biome-ignore lint/suspicious/noMisleadingCharacterClass: the stress mark is matched on its own, after any letter
 export const WORD = /[А-Яа-яЁё\u0301-]+/g;
 
 /** Distinct word indices of a sentence, in order of first appearance. */

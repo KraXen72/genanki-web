@@ -29,7 +29,7 @@ export function QueuePrompt() {
 
   return (
     <>
-      <button
+      <button type="button"
         class="btn btn-ghost mt-3 w-full justify-start rounded-md text-[17px] font-bold"
         onClick={openPrompt}
       >
@@ -47,7 +47,7 @@ export function QueuePrompt() {
             <h2 id="queue-title" class="text-xl font-normal">
               Queue prompt
             </h2>
-            <button
+            <button type="button"
               class="btn btn-outline ml-auto justify-start text-[17px] font-bold"
               onClick={copyQueuePrompt}
             >
@@ -55,7 +55,7 @@ export function QueuePrompt() {
               {copyStatus() === 'copied' ? 'Copied' : 'Copy'}
             </button>
             <form method="dialog">
-              <button
+              <button type="submit"
                 class="btn btn-square btn-outline h-11 min-h-11 w-11 shrink-0 justify-center p-0"
                 aria-label="Close queue prompt"
               >
@@ -87,7 +87,7 @@ export function QueuePrompt() {
           </pre>
         </div>
         <form method="dialog" class="modal-backdrop">
-          <button aria-label="Dismiss queue prompt">Close</button>
+          <button type="submit" aria-label="Dismiss queue prompt">Close</button>
         </form>
       </dialog>
     </>

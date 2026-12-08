@@ -1,18 +1,18 @@
 import { createEffect, createSignal, onCleanup, Show } from "solid-js";
-import type { ProcessingStage } from "./components/BatchEditor";
 import { BatchEditor } from "./components/BatchEditor";
-import type { Download } from "./components/ExportResult";
 import { TemplatePicker } from "./components/TemplatePicker";
 import { ThemePicker } from "./components/ThemePicker";
-import type { Compilation } from "./core/compiler";
 import { compileBatch } from "./core/compiler";
 import { errorMessage } from "./core/errors";
-import type { Pack } from "./core/packs";
 import { bundledPacks, importPack } from "./core/packs";
 import { assemblePrompt } from "./core/prompt";
 import { formatLimit, LIMITS } from "./core/validation";
 import { Exporter } from "./runtime/exporter";
 import { preloadValidators } from "./validators";
+import type { ProcessingStage } from "./components/BatchEditor";
+import type { Download } from "./components/ExportResult";
+import type { Compilation } from "./core/compiler";
+import type { Pack } from "./core/packs";
 
 type BatchAction = "validate" | "export" | "export-reviewed";
 
@@ -48,6 +48,8 @@ function App() {
 	}
 
 	function editInput(text: string, fromFile = false) {
+		// someone editing a batch will probably export it, so the runtime starts loading now
+		exporter.warmUp();
 		clearResult();
 		setInput(text);
 		setIsFileInput(fromFile);
@@ -113,6 +115,7 @@ function App() {
 
 	async function processBatch(action: BatchAction) {
 		const currentOperation = ++operation;
+		exporter.warmUp();
 		clearResult();
 		setStage("compiling");
 

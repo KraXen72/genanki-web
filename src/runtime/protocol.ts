@@ -3,14 +3,19 @@ import type { ExportPayload } from "../core/export.generated";
 /** Progress stages reported by the package worker, after browser-side compilation. */
 export type ExportStage = "initializing" | "packaging" | "verifying";
 
-/** Verified package bytes and the worker's total initialization/build time. */
+/** Verified package bytes, and the time from the export request to the verified package. */
 export interface ExportResult {
 	bytes: ArrayBuffer;
 	elapsedMs: number;
 }
 
-/** One compiled batch and the same-origin directory containing its pinned runtime. */
-export type WorkerRequest = { payload: ExportPayload; runtimeUrl: string };
+/**
+ * A request to start loading the runtime ahead of an export, or one compiled batch to package.
+ * `runtimeUrl` is the same-origin directory containing the pinned runtime.
+ */
+export type WorkerRequest =
+	| { type: "warm-up"; runtimeUrl: string }
+	| { type: "export"; payload: ExportPayload; runtimeUrl: string };
 
 /** Worker progress, a verified package, or a recoverable failure. */
 export type WorkerReply =

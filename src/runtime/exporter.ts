@@ -1,5 +1,9 @@
 import type { ExportPayload } from "../core/export.generated";
-import type { ExportResult, ExportStage, WorkerReply } from "./protocol";
+import type { ExportResult, ExportStage, WorkerReply, WorkerRequest } from "./protocol";
+
+function runtimeUrl(): string {
+	return new URL(`${import.meta.env.BASE_URL}runtime/`, location.origin).href;
+}
 
 /** Single package-writer boundary. Cancellation terminates the worker and releases its runtime. */
 export class Exporter {
@@ -11,11 +15,16 @@ export class Exporter {
 		return this.reject !== undefined;
 	}
 
+	/** Starts loading the runtime in the background, so a later export does not wait for it. */
+	warmUp(): void {
+		if (this.worker) return;
+		this.start().postMessage({ type: "warm-up", runtimeUrl: runtimeUrl() } satisfies WorkerRequest);
+	}
+
 	/** Builds one verified package and reports worker stages. Rejects overlapping requests. */
 	export(payload: ExportPayload, onStage: (stage: ExportStage) => void): Promise<ExportResult> {
 		if (this.reject) return Promise.reject(new Error("An export is already running."));
-		this.worker ??= new Worker(new URL("./export.worker.ts", import.meta.url), { type: "module" });
-		const worker = this.worker;
+		const worker = this.worker ?? this.start();
 		return new Promise((resolve, reject) => {
 			this.reject = reject;
 			worker.onmessage = (event: MessageEvent<WorkerReply>) => {
@@ -32,11 +41,13 @@ export class Exporter {
 				event.preventDefault();
 				this.cancel(new Error(event.message || "Export worker failed. Retry to reload the runtime."));
 			};
-			worker.postMessage({
-				payload,
-				runtimeUrl: new URL(`${import.meta.env.BASE_URL}runtime/`, location.origin).href,
-			});
+			worker.postMessage({ type: "export", payload, runtimeUrl: runtimeUrl() } satisfies WorkerRequest);
 		});
+	}
+
+	private start(): Worker {
+		this.worker = new Worker(new URL("./export.worker.ts", import.meta.url), { type: "module" });
+		return this.worker;
 	}
 
 	/** Releases the runtime and rejects any pending export; the next export starts a fresh worker. */

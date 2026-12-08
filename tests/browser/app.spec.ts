@@ -258,7 +258,10 @@ test("cancels, retains input, and retries with a fresh worker", async ({ page })
 	await expect(page.getByRole("link", { name: "Download .apkg" })).toBeVisible();
 });
 
-test("keeps runtime lazy and recovers from unavailable runtime assets", async ({ page, context }, testInfo) => {
+test("loads the runtime once a batch is edited, and recovers from unavailable runtime assets", async ({
+	page,
+	context,
+}, testInfo) => {
 	const runtimeRequests: string[] = [];
 	const base = testInfo.project.use.baseURL!.replace(/\/$/, "");
 	const runtimePrefix = `${base}/runtime/`;
@@ -267,10 +270,14 @@ test("keeps runtime lazy and recovers from unavailable runtime assets", async ({
 	});
 	await context.route("**/runtime/pyodide.asm.wasm", (route) => route.abort("failed"));
 	await page.goto("./");
+	await expect(page.getByRole("heading", { name: "TOML", exact: true })).toBeVisible();
+	expect(runtimeRequests).toEqual([]);
+
+	// the runtime starts loading in the background as soon as a batch is edited
 	await page.getByLabel("Paste the completed TOML batch").fill(toml);
+	await expect.poll(() => runtimeRequests.some((url) => url.endsWith("pyodide.asm.wasm"))).toBe(true);
 	await page.getByRole("button", { name: "Validate", exact: true }).click();
 	await expect(page.getByText("Batch valid", { exact: true })).toBeVisible();
-	expect(runtimeRequests).toEqual([]);
 	await page.getByRole("button", { name: "Generate .apkg" }).click();
 	await expect(page.getByRole("alert")).toBeVisible();
 	await expect(page.getByLabel("Paste the completed TOML batch")).toHaveValue(toml);

@@ -294,7 +294,6 @@ export function markRarePartners(entries, usage, supplement = []) {
 	return marked;
 }
 
-
 /** The validator only looks up infinitives, so the web asset leaves out every other row. */
 export function infinitiveEntries(entries) {
 	return entries.filter((entry) => INFINITIVE.test(entry.key));

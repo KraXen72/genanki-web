@@ -30,14 +30,16 @@ const MAX_YO_POSITION = 35;
 
 /** Lowercase spelling without stress marks; ё stays. */
 export function lexiconKey(word) {
-	return String(word ?? "")
-		// remove graves before NFC merges them into ѐ or ѝ
-		.normalize("NFD")
-		.replaceAll(GRAVE, "")
-		.normalize("NFC")
-		.toLowerCase()
-		.replaceAll(ACUTE, "")
-		.trim();
+	return (
+		String(word ?? "")
+			// remove graves before NFC merges them into ѐ or ѝ
+			.normalize("NFD")
+			.replaceAll(GRAVE, "")
+			.normalize("NFC")
+			.toLowerCase()
+			.replaceAll(ACUTE, "")
+			.trim()
+	);
 }
 
 function isRussianKey(key) {

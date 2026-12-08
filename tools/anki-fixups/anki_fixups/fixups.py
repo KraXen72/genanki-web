@@ -161,7 +161,8 @@ def plan_migration(collection, config: Configuration, dictionary: AspectDictiona
             if tag.casefold() not in {existing.casefold() for existing in tags}:
                 tags.append(tag)
             if no_notetype_change:
-                rewritten = abbreviated_category(category_value)
+                # a reviewed note keeps its Category, so its review still matches on the next run
+                rewritten = category_value if row["reviewed_category"] else abbreviated_category(category_value)
                 if rewritten != category_value or tags != note.tags:
                     plan.mutations.append(Mutation.for_note(note, {mapping["category"]: rewritten}, tags))
                 continue

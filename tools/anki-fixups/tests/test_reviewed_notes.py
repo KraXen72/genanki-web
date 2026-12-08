@@ -100,3 +100,19 @@ def test_review_keeps_unrelated_note_unresolved_when_id_differs(collection, sour
     assert plan.mutations == []
     assert plan.rows[0]["status"] == "needs-review"
     assert plan.rows[0]["note_id"] == note.id
+
+
+@pytest.mark.parametrize("review", REVIEWS, ids=lambda review: review["word"])
+def test_category_only_rerun_keeps_reviewed_category_when_review_applied(collection, source, template, dictionary, tmp_path, review):
+    note = add_note(collection, source, {
+        "ID": review["id"], "Word": review["word"], "Category": review["old_category"], "SlovakMeaning1": "meaning",
+    })
+    config = reviewed_config(collection, source, tmp_path, review)
+
+    apply_plan(collection, plan_migration(collection, config, dictionary, template, no_notetype_change=True))
+    second = plan_migration(collection, config, dictionary, template, no_notetype_change=True)
+
+    result = collection.get_note(note.id)
+    assert result["Category"] == review["old_category"]
+    assert f"genanki::{EXPECTED_KINDS[review['word']]}" in result.tags
+    assert second.mutations == []

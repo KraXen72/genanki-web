@@ -48,3 +48,6 @@ __pycache__/
 *.egg-info/
 
 *:Zone.Identifier
+
+# Personal Anki notes used by the validator calibration tests
+/tests/fixtures/private/

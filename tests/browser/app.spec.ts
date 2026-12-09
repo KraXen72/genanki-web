@@ -442,7 +442,7 @@ test("shows template import errors next to the template picker", async ({ page }
 
 	const alert = page.getByRole("alert");
 	await expect(alert).toContainText("Could not import the template: template.toml:");
-	await expect(page.getByText("Could not complete the batch")).toHaveCount(0);
+	await expect(page.getByRole("alert", { name: "Validation output" })).toHaveCount(0);
 });
 
 test("follows system appearance, persists explicit choices, and stores no user content", async ({ page }) => {

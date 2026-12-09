@@ -1,6 +1,7 @@
 import { createSignal, Show } from "solid-js";
 import envelopeSchema from "../../schemas/envelope.schema.json";
-import { CopyDiagnostics } from "./CopyDiagnostics";
+import type { OutputGroup, } from "./ValidationOutput";
+import { ValidationOutput } from "./ValidationOutput";
 import { ExportResult } from "./ExportResult";
 import { FileButton } from "./FileButton";
 import type { Compilation } from "../core/compiler";
@@ -41,10 +42,14 @@ export function BatchEditor(props: BatchEditorProps) {
 	const busy = () => !!props.stage;
 	const [pasteError, setPasteError] = createSignal("");
 	const [pasting, setPasting] = createSignal(false);
-	const diagnostics = () =>
-		[props.error, ...(props.compilation?.warnings ?? []), ...(props.compilation?.reviewWarnings ?? [])]
-			.filter(Boolean)
-			.join("\n");
+	const outputGroups = (): OutputGroup[] => {
+		const groups: OutputGroup[] = [
+			{ tone: "error", lines: props.error.split("\n").filter(Boolean) },
+			{ tone: "warning", lines: props.compilation?.reviewWarnings ?? [] },
+			{ tone: "notice", lines: props.compilation?.warnings ?? [] },
+		];
+		return groups.filter((group) => group.lines.length > 0);
+	};
 	const placeholder = () =>
 		[
 			`format_version = ${envelopeSchema.properties.format_version.const}`,
@@ -150,24 +155,16 @@ export function BatchEditor(props: BatchEditorProps) {
 							</p>
 						)}
 					</Show>
-					<Show when={props.error}>
-						<div class="alert alert-error alert-soft mt-5 block" role="alert">
-							<div class="flex items-center justify-between gap-3 w-full text-error">
-								<strong class="font-semibold text-base">Could not complete the batch</strong>
-								<CopyDiagnostics text={diagnostics()} />
-							</div>
-							<pre class="mt-2 font-sans text-[15px] whitespace-pre-wrap wrap-anywhere">{props.error}</pre>
-						</div>
-					</Show>
-					<Show when={props.compilation}>
+					<Show when={props.compilation} fallback={<ValidationOutput groups={outputGroups()} />}>
 						{(compilation) => (
 							<ExportResult
 								compilation={compilation()}
 								download={props.download}
 								busy={busy()}
 								onExportAnyway={props.onExportAnyway}
-								diagnostics={diagnostics()}
-							/>
+							>
+								<ValidationOutput groups={outputGroups()} />
+							</ExportResult>
 						)}
 					</Show>
 				</div>

@@ -274,7 +274,7 @@ it.each([
 	["блабла́ть", false],
 	["кни́га", false],
 ])("reviews kind for %s when the final verb-like token is known", (word, warn) => {
-	const fields = { Word: word, Kind: "fráza" };
+	const fields = { Word: word, Kind: "prís" };
 
 	const result = check(fields);
 
@@ -282,4 +282,15 @@ it.each([
 	expect(result.reviewWarnings).toEqual(
 		warn ? [`note "ru:тест:general": "${word}" looks like a verb; check kind.`] : [],
 	);
+});
+
+it.each([
+	["так де́лать", "fráza"],
+	["де́лать", "cito"],
+	["де́лать", "čast"],
+])("accepts the verb-like word %s with kind %s", (word, kind) => {
+	const result = check({ Word: word, Kind: kind });
+
+	expect(result.errors).toEqual([]);
+	expect(result.reviewWarnings).toEqual([]);
 });

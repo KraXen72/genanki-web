@@ -27,7 +27,10 @@ const motionByWord = new Map<string, string>(
 	]),
 );
 
-/** Verb-only fields are not allowed on other kinds; a verb-like word suggests a wrong kind. */
+/** Kinds whose headwords are often verbs or verb forms, such as прости́ or так де́лать. */
+const VERB_LIKE_KINDS = new Set(["fráza", "cito", "čast"]);
+
+/** Verb-only fields are not allowed on other kinds; a verb-like word suggests a wrong kind unless verbs are common in that kind. */
 function checkNonVerb(
 	{ noteId, fields }: CheckedNote,
 	lastWord: string,
@@ -40,6 +43,7 @@ function checkNonVerb(
 		report.add("error", "verb-field.kind", `${field} is only allowed when kind = "slov". Remove ${field}.`, { noteId });
 	}
 
+	if (VERB_LIKE_KINDS.has(fields.Kind ?? "")) return;
 	const key = fold(lastWord);
 	if (INFINITIVE.test(key) && dictionary.entriesFor(key).length) {
 		report.add("review", "kind.verb-like", `"${fields.Word}" looks like a verb; check kind.`, {

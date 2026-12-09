@@ -1,6 +1,6 @@
-import { For, Show } from "solid-js";
+import type { JSX, } from "solid-js";
+import { Show } from "solid-js";
 import type { Compilation } from "../core/compiler";
-import { CopyDiagnostics } from "./CopyDiagnostics";
 
 /** Browser-owned download URL and display metadata; the app releases replaced URLs. */
 export interface Download {
@@ -15,15 +15,15 @@ interface ExportResultProps {
 	download?: Download;
 	busy: boolean;
 	onExportAnyway: () => void;
-	diagnostics: string;
+	/** Validation output, shown between the summary and the export actions. */
+	children: JSX.Element;
 }
 
 /** Displays compiler totals and the download offered only after package verification. */
 export function ExportResult(props: ExportResultProps) {
 	const noteCount = () => props.compilation.payload.notes.length;
 	const cardCount = () => props.compilation.cardCount;
-	const reviewWarnings = () => props.compilation.reviewWarnings;
-	const needsReview = () => reviewWarnings().length > 0;
+	const needsReview = () => props.compilation.reviewWarnings.length > 0;
 	const heading = () => {
 		if (props.download) return "Package verified";
 		return needsReview() ? "Batch valid, with warnings" : "Batch valid";
@@ -48,22 +48,11 @@ export function ExportResult(props: ExportResultProps) {
 					removed.
 				</p>
 			</Show>
-			<For each={props.compilation.warnings}>{(warning) => <p class="mt-3 text-[15px] text-warning">{warning}</p>}</For>
-			<Show when={needsReview()}>
-				<div class="alert alert-warning alert-soft mt-5 block" role="status">
-					<div class="flex items-center justify-between gap-3 w-full text-warning">
-						<strong class="font-semibold text-base">Check before exporting</strong>
-						<CopyDiagnostics text={props.diagnostics} />
-					</div>
-					<ul class="mt-2 space-y-1 text-[15px] text-base-content wrap-anywhere">
-						<For each={reviewWarnings()}>{(warning) => <li>{warning}</li>}</For>
-					</ul>
-					<Show when={!props.download && !props.busy}>
-						<button type="button" class="btn btn-warning btn-outline mt-4" onClick={props.onExportAnyway}>
-							Export anyway
-						</button>
-					</Show>
-				</div>
+			{props.children}
+			<Show when={needsReview() && !props.download && !props.busy}>
+				<button type="button" class="btn btn-warning btn-outline mt-4" onClick={props.onExportAnyway}>
+					Export anyway
+				</button>
 			</Show>
 			<Show when={props.download}>
 				{(file) => (

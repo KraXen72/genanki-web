@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
+  checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -40,13 +40,37 @@ jobs:
       - run: pnpm test
       - run: uv run --project tools/reader-data --extra test pytest -q tools/reader-data/tests
       - run: uv run --project tools/anki-fixups --python 3.13 --extra test --with-requirements tools/anki-fixups/requirements-desktop.txt pytest -q tools/anki-fixups/tests
+
+  # builds the site and tests it in browsers, in parallel with the checks job
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm runtime:prepare
+      # `pnpm build` would also regenerate schemas and typecheck; the checks job covers both
       - name: Build for a repository subpath
-        run: pnpm build
+        run: pnpm exec vite build
         env:
           VITE_BASE: /${{ github.event.repository.name }}/
-      - run: pnpm exec playwright install --with-deps chromium firefox
+      - name: Read the Playwright version
+        id: playwright
+        run: echo "version=$(pnpm exec playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium-shell
+      # headless tests only need Chromium's headless shell; system libraries are not cached, so --with-deps always installs them
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      # CI tests Chromium only; run `pnpm test:e2e` locally to include Firefox
       - name: Test the production site
-        run: pnpm test:e2e
+        run: pnpm test:e2e --project=chromium
         env:
           E2E_PRODUCTION: "1"
           E2E_BASE_URL: http://127.0.0.1:4173/${{ github.event.repository.name }}/
@@ -61,7 +85,7 @@ jobs:
 
   deploy:
     if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
-    needs: verify
+    needs: [checks, e2e]
     runs-on: ubuntu-latest
     permissions:
       pages: write

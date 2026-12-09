@@ -6,8 +6,7 @@ export default defineConfig({
 	testDir: "./tests/browser",
 	timeout: 120_000,
 	expect: { timeout: 30_000 },
-	fullyParallel: false,
-	workers: 1,
+	fullyParallel: true,
 	webServer: process.env.E2E_PRODUCTION
 		? {
 				command: "node_modules/.bin/vite preview --host 127.0.0.1 --port 4173",

@@ -8,8 +8,8 @@ export interface OutputGroup {
 
 const toneClasses: Record<OutputGroup["tone"], string> = {
 	error: "text-error",
-	warning: "text-warning",
-	notice: "text-info",
+	warning: "text-(--flexoki-yellow-dim)",
+	notice: "text-base-content",
 };
 
 /** All errors, warnings and notices in one scrollable card, copied together with one button. */
@@ -30,7 +30,7 @@ export function ValidationOutput(props: { groups: readonly OutputGroup[] }) {
 	return (
 		<Show when={props.groups.length}>
 			<section
-				class="mt-5 rounded-box border border-base-content/20"
+				class="mt-5 rounded-box border border-base-content/20 bg-base-200"
 				role={hasErrors() ? "alert" : "status"}
 				aria-label="Validation output"
 			>

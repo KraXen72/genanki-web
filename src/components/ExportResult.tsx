@@ -50,7 +50,12 @@ export function ExportResult(props: ExportResultProps) {
 			</Show>
 			{props.children}
 			<Show when={needsReview() && !props.download && !props.busy}>
-				<button type="button" class="btn btn-warning btn-outline mt-4" onClick={props.onExportAnyway}>
+				<button
+					type="button"
+					class="btn btn-outline mt-4 rounded-md border-base-content/20 font-bold shadow-none"
+					onClick={props.onExportAnyway}
+				>
+					<span class="iconify lucide--triangle-alert size-5 text-(--flexoki-yellow-dim)" aria-hidden="true" />
 					Export anyway
 				</button>
 			</Show>

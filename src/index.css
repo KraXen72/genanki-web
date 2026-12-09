@@ -29,6 +29,8 @@
 	--flexoki-red: #af3029;
 	--flexoki-orange: #bc5215;
 	--flexoki-yellow: #ad8301;
+	/* yellow-700, calmer than the warning yellow for long warning lists */
+	--flexoki-yellow-dim: #8e6b01;
 	--flexoki-green: #66800b;
 	--flexoki-cyan: #24837b;
 	--flexoki-blue: #205ea6;
@@ -95,6 +97,8 @@
 	--flexoki-red: #d14d41;
 	--flexoki-orange: #da702c;
 	--flexoki-yellow: #d0a215;
+	/* yellow-600, calmer than the warning yellow for long warning lists */
+	--flexoki-yellow-dim: #ad8301;
 	--flexoki-green: #879a39;
 	--flexoki-cyan: #3aa99f;
 	--flexoki-blue: #4385be;

@@ -1,5 +1,5 @@
-import type { JSX, } from "solid-js";
 import { Show } from "solid-js";
+import type { JSX } from "solid-js";
 import type { Compilation } from "../core/compiler";
 
 /** Browser-owned download URL and display metadata; the app releases replaced URLs. */
@@ -52,10 +52,10 @@ export function ExportResult(props: ExportResultProps) {
 			<Show when={needsReview() && !props.download && !props.busy}>
 				<button
 					type="button"
-					class="btn btn-outline mt-4 rounded-md border-base-content/20 font-bold shadow-none"
+					class="btn btn-secondary mt-4 rounded-md border-base-content/20 font-bold shadow-none text-[17px]"
 					onClick={props.onExportAnyway}
 				>
-					<span class="iconify lucide--triangle-alert size-5 text-(--flexoki-yellow-dim)" aria-hidden="true" />
+					<span class="iconify lucide--triangle-alert size-5" aria-hidden="true" />
 					Export anyway
 				</button>
 			</Show>

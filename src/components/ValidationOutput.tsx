@@ -30,15 +30,15 @@ export function ValidationOutput(props: { groups: readonly OutputGroup[] }) {
 	return (
 		<Show when={props.groups.length}>
 			<section
-				class="mt-5 rounded-box border border-base-content/20 bg-base-200"
+				class="mt-5 rounded-box border border-base-content/20 bg-base-100"
 				role={hasErrors() ? "alert" : "status"}
 				aria-label="Validation output"
 			>
 				<div class="flex items-center justify-between gap-3 border-b border-base-content/20 px-4 py-2">
-					<strong class="font-semibold text-base">Validation output</strong>
+					<span class="text-lg">Validation output</span>
 					<button
 						type="button"
-						class="btn btn-primary btn-sm shrink-0 rounded-md"
+						class="btn btn-primary btn-sm text-[17px] font-bold shrink-0 rounded-md"
 						aria-label="Copy all errors and warnings"
 						title="Copy all errors and warnings"
 						onClick={copy}
@@ -60,11 +60,11 @@ export function ValidationOutput(props: { groups: readonly OutputGroup[] }) {
 					</label>
 				</Show>
 				{/* biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users need focus to scroll the list */}
-				<div class="max-h-[17rem] space-y-3 overflow-y-auto px-4 py-3 text-[15px] wrap-anywhere" tabindex="0">
+				<div class="max-h-[17rem] space-y-3 overflow-y-auto px-4 py-3 text-[15px] wrap-anywhere scrollbar-thin" tabindex="0">
 					<For each={props.groups}>
 						{(group) => (
 							<ul class={`space-y-1 ${toneClasses[group.tone]}`}>
-								<For each={group.lines}>{(line) => <li class="whitespace-pre-wrap">{line}</li>}</For>
+								<For each={group.lines}>{(line) => <li class="whitespace-pre">{line}</li>}</For>
 							</ul>
 						)}
 					</For>

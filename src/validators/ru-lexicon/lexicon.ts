@@ -1,5 +1,4 @@
 import { decompress } from "fzstd";
-import { fetchDictionaryAsset } from "../asset-cache";
 import { FrontCodedList } from "../front-coded";
 
 /** Part-of-speech codes, in the order the build writes them. */
@@ -58,7 +57,7 @@ export function loadLexicon(): Promise<Lexicon> {
 }
 
 async function downloadLexicon(): Promise<Lexicon> {
-	const response = await fetchDictionaryAsset(new URL("./lexicon.txt.zst", import.meta.url));
+	const response = await fetch(new URL("./lexicon.txt.zst", import.meta.url));
 	if (!response.ok) {
 		throw new Error(`Could not load the Russian lexicon: ${response.status}`);
 	}

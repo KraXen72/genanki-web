@@ -1,5 +1,4 @@
 import { decompress } from "fzstd";
-import { fetchDictionaryAsset } from "../asset-cache";
 import { FrontCodedList } from "../front-coded";
 import { STRESS_MARK, STRESSABLE_VOWELS } from "../text";
 
@@ -45,7 +44,7 @@ export function loadStressDictionary(): Promise<StressDictionary> {
 }
 
 async function downloadDictionary(): Promise<StressDictionary> {
-	const response = await fetchDictionaryAsset(new URL("./dictionary.txt.zst", import.meta.url));
+	const response = await fetch(new URL("./dictionary.txt.zst", import.meta.url));
 	if (!response.ok) {
 		throw new Error(`Could not load the Russian stress dictionary: ${response.status}`);
 	}

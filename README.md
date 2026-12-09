@@ -42,6 +42,7 @@ Errors block the export; review warnings make you click **Export anyway**; other
 - genanki web uses a pinned known-good version of the Python `genanki` library to generate Anki decks deterministically.
 - genanki web verifies ZIP integrity, SQLite contents, note IDs, fields, tags and card counts before offering the download.
 - everything stays in your browser: your TOML and imported templates are only kept in memory until you reload the tab.
+- works offline: click **Save offline** (or install the app) once, and your phone keeps the whole site, about 25 MB, including genanki read and its sentences. Refreshing picks up new versions automatically.
 
 ## how it works
 
@@ -86,3 +87,7 @@ Use Node 24 and pnpm 10.34.9, and run `pnpm install --frozen-lockfile` first. Th
 The dictionary commands download the full Wiktionary dump (several GB) from kaikki.org (plus OpenRussian data). To reuse a copy you already downloaded, pass its path, e.g. `pnpm ru-data:generate path/to/raw-wiktextract-data.jsonl.gz`. The script prints which version of each source it used; put that in the commit message. The same build runs on GitHub with **Actions → Rebuild Russian dictionaries → Run workflow** (or `gh workflow run ru-data.yml`), which commits the result when the tests pass.
 
 More in [Development](docs/development.md) (browser setup, deployment) and [Verification](docs/verification.md) (test coverage, measurements, AnkiDroid checks).
+
+## license
+
+genanki-web is licensed under the [GNU General Public License v3.0](LICENSE). Bundled data, icons and the Python runtime keep their own licenses; see [third-party notices](docs/third-party-notices.md).

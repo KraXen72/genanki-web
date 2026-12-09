@@ -73,9 +73,7 @@ For partners, `ru-aspect` asks for review when the partner differs from the dict
 
 ### Dictionary data and caching
 
-Production builds keep compressed dictionaries in the browser's Cache Storage, keyed by each asset's complete content-hashed URL. Repeat visits reuse those bytes. A changed URL downloads a new asset. Development builds fetch directly because their asset URLs stay constant. Packs without Russian validators download no dictionary data.
-
-Storage restrictions or quota failures fall back to normal downloads. Clearing site data or browser eviction removes cached assets. The cache contains dictionary assets; note input stays in memory.
+In production, the service worker stores the compressed dictionaries with the rest of the site, so validation also works offline. Development builds fetch them directly. Packs without Russian validators download no dictionary data.
 
 `pnpm ru-data:generate` rebuilds all three dictionaries in one Wiktionary pass; `pnpm ru-aspect:generate` and `pnpm ru-stress:generate` rebuild one. Pass an existing gzip dump path to reuse a download. `data/ru-aspect.tsv` is the uncompressed aspect dictionary for the separate Anki fixup scripts. Source dates and extraction counts are recorded in `data/ru-aspect.sources.json`.
 

@@ -1,0 +1,16 @@
+{
+	"id": "./reader.html",
+	"name": "genanki read",
+	"short_name": "genanki read",
+	"description": "Read one Russian sentence at a time at your level.",
+	"start_url": "./reader.html",
+	"scope": "./",
+	"display": "standalone",
+	"background_color": "#100f0f",
+	"theme_color": "#100f0f",
+	"icons": [
+		{ "src": "icons/reader-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+		{ "src": "icons/reader-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+		{ "src": "icons/reader-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+	]
+}

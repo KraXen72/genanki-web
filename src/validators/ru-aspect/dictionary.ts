@@ -1,5 +1,4 @@
 import { decompress } from "fzstd";
-import { fetchDictionaryAsset } from "../asset-cache";
 import { fold } from "../text";
 
 export const ASPECTS = ["impf", "pf", "both"] as const;
@@ -76,7 +75,7 @@ export function loadAspectDictionary(): Promise<AspectDictionary> {
 }
 
 async function downloadDictionary(): Promise<AspectDictionary> {
-	const response = await fetchDictionaryAsset(new URL("./aspects.tsv.zst", import.meta.url));
+	const response = await fetch(new URL("./aspects.tsv.zst", import.meta.url));
 	if (!response.ok) {
 		throw new Error(`Could not load the Russian aspect dictionary: ${response.status}`);
 	}

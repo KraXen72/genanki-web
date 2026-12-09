@@ -96,7 +96,7 @@ Every Tatoeba and subtitle line is translated with OPUS-MT ru-en (CTranslate2, i
 
 Ids are stable across runs (`t` + Tatoeba id, or `s`/`w` + a hash of the text), so the reading history survives regeneration. `words` has one entry per Cyrillic word token of the stressed text, matching the `WORD` pattern in `src/reader/session.ts`, with the word's index or `-1` for names. Output is deterministic, so unchanged shards keep their bytes and their content-hashed URLs. Commit the files: a first export takes hours and several GB of downloads, which is too much for every deploy, and plain git handles the roughly 10 MB without LFS.
 
-The app downloads the word table and, for the buckets near the reader's vocabulary, one shard at a time, loading more only when fewer than 300 fresh sentences in the target band remain. Files are kept in Cache Storage (`genanki-web:reader-data:v1`) by content-hashed URL, because GitHub Pages lets browsers reuse files for only ten minutes; a cached file is never downloaded again, and files that a new deploy no longer lists are deleted.
+The app downloads the word table and, for the buckets near the reader's vocabulary, one shard at a time, loading more only when fewer than 300 fresh sentences in the target band remain. In production, the service worker has already stored every shard, so these loads also work offline (see [Architecture](design.md#storage-and-deployment)).
 
 ## Russian dictionary data
 
@@ -122,7 +122,7 @@ Python receives compiled field strings and card templates. Each job creates a te
 
 ## Privacy and appearance
 
-TOML and imported packs stay in memory and disappear on reload. An explicit light/dark preference is stored under `genanki-web:theme`; system mode removes that key. Production builds cache dictionary assets as described in [Template packs](packs.md#validators). Conversion and theme selection remain available when browser storage is restricted.
+TOML and imported packs stay in memory and disappear on reload. An explicit light/dark preference is stored under `genanki-web:theme`; system mode removes that key. Production builds store the site for offline use as described in [Architecture](design.md#storage-and-deployment).
 
 ## Deployment
 

@@ -15,7 +15,8 @@ export default defineConfig({
 				reuseExistingServer: !process.env.CI,
 			}
 		: undefined,
-	use: { baseURL, trace: "retain-on-failure" },
+	// page.route cannot see requests that a service worker answers from its cache
+	use: { baseURL, trace: "retain-on-failure", serviceWorkers: "block" },
 	projects: [
 		{ name: "chromium", use: { ...devices["Desktop Chrome"] } },
 		{ name: "firefox", use: { ...devices["Desktop Firefox"] } },

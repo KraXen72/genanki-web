@@ -1,6 +1,8 @@
 import type { JSX } from "solid-js";
-import { For, onCleanup, onMount } from "solid-js";
+import { For, Show, onCleanup, onMount } from "solid-js";
+import { OfflineControls } from "../components/OfflineControls";
 import { ThemePicker } from "../components/ThemePicker";
+import { offlineSupported } from "../pwa";
 import { DEFAULT_VOCABULARY, TARGET, nearestPreset, vocabularyOf } from "./model";
 import type { Source } from "./session";
 import { SOURCES } from "./session";
@@ -330,6 +332,12 @@ export function SettingsDialog(props: { ref: (dialog: HTMLDialogElement) => void
 						Tap a word on the back to mark it unknown; hold to select text.
 					</p>
 				</Section>
+
+				<Show when={offlineSupported}>
+					<Section title="Offline">
+						<OfflineControls button="btn btn-sm" />
+					</Section>
+				</Show>
 			</div>
 			<form ref={backdrop} method="dialog" class="modal-backdrop">
 				<button type="submit" aria-label="Close settings">

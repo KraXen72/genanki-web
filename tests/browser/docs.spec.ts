@@ -171,7 +171,7 @@ for (const width of [320, 390, 1440]) {
 		expect(layout.icons[0].right).toBeLessThanOrEqual(layout.label.left);
 		expect(layout.label.right).toBeLessThanOrEqual(layout.icons[1].left);
 		for (const icon of layout.icons) expect(Math.abs(icon.center - layout.label.center)).toBeLessThan(3);
-		const description = await page.locator("footer aside").first().boundingBox();
+		const description = await page.locator("footer details").first().boundingBox();
 		expect(description!.y).toBeGreaterThanOrEqual(layout.button.bottom);
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 	});

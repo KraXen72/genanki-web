@@ -1,8 +1,11 @@
 import { execFileSync } from "node:child_process";
+import { readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
 import mdx from "@mdx-js/rollup";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 import solidPlugin from "vite-plugin-solid";
+import { VitePWA } from "vite-plugin-pwa";
 import remarkGfm from "remark-gfm";
 import runtimeLock from "./runtime.lock.json";
 
@@ -40,11 +43,24 @@ function buildTimestamp(): string {
 	return `${format.format(new Date())} UTC`;
 }
 
+/** Approximate offline download: runtime, sentence data and dictionaries, plus about 1 MB of pages and scripts. */
+function offlineMegabytes(): number {
+	let bytes = 1024 * 1024;
+	for (const root of ["public", "src/reader/data", "src/validators"]) {
+		for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
+			if (!entry.isFile() || (root !== "public" && !entry.name.endsWith(".zst"))) continue;
+			bytes += statSync(join(entry.parentPath, entry.name)).size;
+		}
+	}
+	return Math.round(bytes / 1024 ** 2);
+}
+
 /** Evaluated by Vite once per build; the browser receives only these literal strings. */
 export const buildInfo = {
 	commit: buildCommit(),
 	genanki: genankiVersion(),
 	timestamp: buildTimestamp(),
+	offlineMegabytes: offlineMegabytes(),
 };
 
 export default defineConfig({
@@ -56,6 +72,20 @@ export default defineConfig({
 		}),
 		solidPlugin(),
 		tailwindcss(),
+		VitePWA({
+			// manifests are static files in public/, one per installable page (app and reader)
+			manifest: false,
+			injectRegister: false,
+			workbox: {
+				// the whole site, including the Pyodide runtime and every reader shard, is about 25 MB
+				globPatterns: ["**/*.{html,js,mjs,css,wasm,zip,whl,json,zst,svg,png,webmanifest,md}"],
+				maximumFileSizeToCacheInBytes: 16 * 1024 * 1024,
+				// pages are separate HTML files; unknown URLs should fail instead of opening the generator
+				navigateFallback: null,
+				clientsClaim: true,
+				cleanupOutdatedCaches: true,
+			},
+		}),
 	],
 	define: { __BUILD_INFO__: JSON.stringify(buildInfo) },
 	base: process.env.VITE_BASE || "/",

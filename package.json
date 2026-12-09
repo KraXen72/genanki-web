@@ -21,7 +21,7 @@
 		"format:check": "biome format",
 		"lint": "biome lint"
 	},
-	"license": "MIT",
+	"license": "GPL-3.0-only",
 	"devDependencies": {
 		"@biomejs/biome": "2.6.10",
 		"@iconify-json/lucide": "^1.2.147",
@@ -37,8 +37,10 @@
 		"tailwindcss": "^4.1.13",
 		"typescript": "^5.9.2",
 		"vite": "^7.1.4",
+		"vite-plugin-pwa": "^2.0.0",
 		"vite-plugin-solid": "^2.11.8",
-		"vitest": "^5.0.5"
+		"vitest": "^5.0.5",
+		"workbox-window": "^7.4.1"
 	},
 	"dependencies": {
 		"@sindresorhus/transliterate": "^2.3.1",

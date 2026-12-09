@@ -1,4 +1,6 @@
+import type { JSX } from "solid-js";
 import { createEffect, createSignal, onCleanup, Show } from "solid-js";
+import { OfflineControls } from "./components/OfflineControls";
 import { BatchEditor } from "./components/BatchEditor";
 import { TemplatePicker } from "./components/TemplatePicker";
 import { ThemePicker } from "./components/ThemePicker";
@@ -7,6 +9,7 @@ import { errorMessage } from "./core/errors";
 import { bundledPacks, importPack } from "./core/packs";
 import { assemblePrompt } from "./core/prompt";
 import { formatLimit, LIMITS } from "./core/validation";
+import { setupOffline } from "./pwa";
 import { Exporter } from "./runtime/exporter";
 import { preloadValidators } from "./validators";
 import type { ProcessingStage } from "./components/BatchEditor";
@@ -16,9 +19,26 @@ import type { Pack } from "./core/packs";
 
 type BatchAction = "validate" | "export" | "export-reviewed";
 
+/** A collapsible footer topic; closed by default so the footer stays short. */
+function FooterSection(props: { title: string; children: JSX.Element }) {
+	return (
+		<details class="group">
+			<summary class="flex cursor-pointer list-none items-center justify-between gap-3 py-2.5 font-medium text-base-content/85 hover:text-base-content [&::-webkit-details-marker]:hidden">
+				{props.title}
+				<span
+					class="iconify lucide--chevron-down size-4 transition-transform group-open:rotate-180"
+					aria-hidden="true"
+				/>
+			</summary>
+			<div class="space-y-2 pb-3">{props.children}</div>
+		</details>
+	);
+}
+
 /** Coordinates session-only inputs, compilation, and cancellable package downloads. */
 function App() {
-	const [packs, setPacks] = createSignal(bundledPacks());
+	const bundled = bundledPacks();
+	const [packs, setPacks] = createSignal(bundled);
 	const [selectedKey, setSelectedKey] = createSignal("russian-vocabulary");
 	const [input, setInput] = createSignal("");
 	const [isFileInput, setIsFileInput] = createSignal(false);
@@ -32,6 +52,8 @@ function App() {
 
 	const exporter = new Exporter();
 	const selectedPack = () => packs().find((pack) => pack.manifest.key === selectedKey())!;
+	// TOML and imported packs live only in memory, so an update reload waits until both are gone
+	setupOffline(() => input().trim() !== "" || packs() !== bundled);
 	createEffect(() => preloadValidators(selectedPack()));
 	let operation = 0;
 
@@ -220,7 +242,7 @@ function App() {
 						/>
 					</section>
 				</Show>
-				<footer class="footer md:col-start-2 gap-5 border-t border-base-content/15 pt-6 text-[15px] leading-relaxed text-base-content/75">
+				<footer class="space-y-5 border-t border-base-content/15 pt-6 text-[15px] leading-relaxed text-base-content/75 md:col-start-2">
 					<nav class="flex flex-wrap gap-3" aria-label="More pages">
 						<a
 							class="btn btn-outline border-base-content/20 bg-base-100 text-base-content"
@@ -241,65 +263,68 @@ function App() {
 							genanki read
 						</a>
 					</nav>
-					<aside class="max-w-4xl gap-2">
-						<p>
-							Packages use the <code>genanki</code> Python library in Pyodide. Import the downloaded package into Anki
-							or AnkiDroid. Russian TTS requires AnkiDroid <code>2.17+</code> and a Russian voice.
-						</p>
-						<p>
-							Keep note IDs the same to update existing notes when you reimport. Anki's import options and your own
-							edits in Anki also affect what changes.
-						</p>
-						<p>
-							The Russian checks use data from{" "}
-							<a class="link" href="https://en.wiktionary.org" target="_blank" rel="noreferrer">
-								Wiktionary
-							</a>{" "}
-							and{" "}
-							<a class="link" href="https://en.openrussian.org" target="_blank" rel="noreferrer">
-								OpenRussian
-							</a>{" "}
-							(CC BY-SA 4.0). genanki read uses sentences from{" "}
-							<a class="link" href="https://tatoeba.org" target="_blank" rel="noreferrer">
-								Tatoeba
-							</a>{" "}
-							(CC BY 2.0 FR),{" "}
-							<a class="link" href="https://opus.nlpl.eu" target="_blank" rel="noreferrer">
-								OpenSubtitles via OPUS
-							</a>{" "}
-							and the{" "}
-							<a class="link" href="https://wortschatz.uni-leipzig.de" target="_blank" rel="noreferrer">
-								Leipzig Corpora Collection
-							</a>
-							, word ranks from{" "}
-							<a class="link" href="https://github.com/rspeer/wordfreq" target="_blank" rel="noreferrer">
-								wordfreq
-							</a>{" "}
-							(CC BY-SA 4.0), stress marks from{" "}
-							<a class="link" href="https://github.com/Den4ikAI/ruaccent" target="_blank" rel="noreferrer">
-								ruaccent
-							</a>{" "}
-							(MIT), and translations from{" "}
-							<a class="link" href="https://github.com/Helsinki-NLP/Opus-MT" target="_blank" rel="noreferrer">
-								OPUS-MT
-							</a>{" "}
-							(CC BY 4.0). Licenses and details are in the{" "}
-							<a
-								class="link"
-								href="https://github.com/KraXen72/genanki-web/blob/main/docs/third-party-notices.md"
-								target="_blank"
-								rel="noreferrer"
-							>
-								third-party notices
-							</a>
-							.
-						</p>
-					</aside>
-					<aside>
-						<p class="font-mono text-base-content/65" data-testid="build-info">
-							build {__BUILD_INFO__.commit} · genanki {__BUILD_INFO__.genanki} · {__BUILD_INFO__.timestamp}
-						</p>
-					</aside>
+					<OfflineControls button="btn btn-outline border-base-content/20 bg-base-100 text-base-content" />
+					<div class="divide-y divide-base-content/10 border-y border-base-content/10">
+						<FooterSection title="Importing into Anki">
+							<p>
+								Packages use the <code>genanki</code> Python library in Pyodide. Import the downloaded package into Anki
+								or AnkiDroid. Russian TTS requires AnkiDroid <code>2.17+</code> and a Russian voice.
+							</p>
+							<p>
+								Keep note IDs the same to update existing notes when you reimport. Anki's import options and your own
+								edits in Anki also affect what changes.
+							</p>
+						</FooterSection>
+						<FooterSection title="Data sources and licenses">
+							<p>
+								The Russian checks use data from{" "}
+								<a class="link" href="https://en.wiktionary.org" target="_blank" rel="noreferrer">
+									Wiktionary
+								</a>{" "}
+								and{" "}
+								<a class="link" href="https://en.openrussian.org" target="_blank" rel="noreferrer">
+									OpenRussian
+								</a>{" "}
+								(CC BY-SA 4.0). genanki read uses sentences from{" "}
+								<a class="link" href="https://tatoeba.org" target="_blank" rel="noreferrer">
+									Tatoeba
+								</a>{" "}
+								(CC BY 2.0 FR),{" "}
+								<a class="link" href="https://opus.nlpl.eu" target="_blank" rel="noreferrer">
+									OpenSubtitles via OPUS
+								</a>{" "}
+								and the{" "}
+								<a class="link" href="https://wortschatz.uni-leipzig.de" target="_blank" rel="noreferrer">
+									Leipzig Corpora Collection
+								</a>
+								, word ranks from{" "}
+								<a class="link" href="https://github.com/rspeer/wordfreq" target="_blank" rel="noreferrer">
+									wordfreq
+								</a>{" "}
+								(CC BY-SA 4.0), stress marks from{" "}
+								<a class="link" href="https://github.com/Den4ikAI/ruaccent" target="_blank" rel="noreferrer">
+									ruaccent
+								</a>{" "}
+								(MIT), and translations from{" "}
+								<a class="link" href="https://github.com/Helsinki-NLP/Opus-MT" target="_blank" rel="noreferrer">
+									OPUS-MT
+								</a>{" "}
+								(CC BY 4.0). Licenses and details are in the{" "}
+								<a
+									class="link"
+									href="https://github.com/KraXen72/genanki-web/blob/main/docs/third-party-notices.md"
+									target="_blank"
+									rel="noreferrer"
+								>
+									third-party notices
+								</a>
+								.
+							</p>
+						</FooterSection>
+					</div>
+					<p class="font-mono text-sm text-base-content/55" data-testid="build-info">
+						build {__BUILD_INFO__.commit} · genanki {__BUILD_INFO__.genanki} · {__BUILD_INFO__.timestamp}
+					</p>
 				</footer>
 			</div>
 		</main>

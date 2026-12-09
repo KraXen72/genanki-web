@@ -1,6 +1,6 @@
 import { For, Show, createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
 import { playSentence, stopAudio } from "./audio";
-import { MANIFEST, loadShard, loadWords, pruneCache } from "./data";
+import { MANIFEST, loadShard, loadWords } from "./data";
 import type { LearnerState, WordStat } from "./model";
 import { OUTCOME, pick, update, updateWords, vocabularyOf } from "./model";
 import { SentencePool } from "./pool";
@@ -92,8 +92,6 @@ export function Reader() {
 		if (!pool) {
 			const words = await loadWords();
 			pool ??= new SentencePool(MANIFEST.buckets, words, loadShard);
-			// old data versions are deleted once the current ones are in use
-			void pruneCache();
 		}
 		return pool;
 	}

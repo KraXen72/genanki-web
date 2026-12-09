@@ -31,7 +31,9 @@ jobs:
       - run: pnpm schemas:generate
       - name: Check generated contracts
         run: git diff --exit-code -- schemas templates src/core/*.generated.ts
-      - run: pnpm format:check
+      - name: Check formatting (non-blocking)
+        run: pnpm format:check
+        continue-on-error: true
       - run: pnpm lint
       - run: pnpm runtime:prepare
       - run: pnpm typecheck

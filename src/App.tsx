@@ -188,6 +188,7 @@ function App() {
 					onImport={openPack}
 				/>
 				<BatchEditor
+					pack={selectedPack()}
 					input={input()}
 					stage={stage()}
 					error={error()}

@@ -1,10 +1,12 @@
 import { createSignal, Show } from "solid-js";
+import envelopeSchema from "../../schemas/envelope.schema.json";
+import { CopyDiagnostics } from "./CopyDiagnostics";
+import { ExportResult } from "./ExportResult";
+import { FileButton } from "./FileButton";
 import type { Compilation } from "../core/compiler";
+import type { Pack } from "../core/packs";
 import type { ExportStage } from "../runtime/protocol";
 import type { Download } from "./ExportResult";
-import { ExportResult } from "./ExportResult";
-import { CopyDiagnostics } from "./CopyDiagnostics";
-import { FileButton } from "./FileButton";
 
 /** An idle editor, browser-side compilation, or one of the package worker's stages. */
 export type ProcessingStage = "" | "compiling" | ExportStage;
@@ -20,6 +22,7 @@ const inputActionClass =
 	"btn-square h-11 min-h-11 w-11 shrink-0 rounded-md p-0 btn-secondary btn-soft border-secondary/30";
 
 interface BatchEditorProps {
+	pack: Pack;
 	input: string;
 	stage: ProcessingStage;
 	error: string;
@@ -42,6 +45,15 @@ export function BatchEditor(props: BatchEditorProps) {
 		[props.error, ...(props.compilation?.warnings ?? []), ...(props.compilation?.reviewWarnings ?? [])]
 			.filter(Boolean)
 			.join("\n");
+	const placeholder = () =>
+		[
+			`format_version = ${envelopeSchema.properties.format_version.const}`,
+			`template = ${JSON.stringify(props.pack.manifest.key)}`,
+			`template_version = ${props.pack.manifest.input_version}`,
+			"",
+			"[[notes]]",
+			"…",
+		].join("\n");
 
 	async function pasteClipboard() {
 		setPasteError("");
@@ -98,7 +110,7 @@ export function BatchEditor(props: BatchEditorProps) {
 					disabled={busy()}
 					value={props.input}
 					onInput={(event) => props.onEdit(event.currentTarget.value)}
-					placeholder={'format_version = 1\ntemplate = "russian-vocabulary"\ntemplate_version = 3\n\n[[notes]]\n…'}
+					placeholder={placeholder()}
 				/>
 				<div class="mt-5 flex flex-wrap items-center gap-3">
 					<button

@@ -103,19 +103,22 @@ function proposeEdits(findings: { nid?: number; rule: string; text: string }[], 
 		if (rule === "stress.monosyllable") {
 			const written = text.replace(FIELD, "").match(/^"([^"]+)"/u)![1];
 			const unstressed = written.replaceAll(STRESS_MARK, "");
-			if (!STRESS_TAKING_WORDS.has(unstressed.toLowerCase())) edits.push({ nid, field, find: written, replace: unstressed, reason: "stress" });
+			if (!STRESS_TAKING_WORDS.has(unstressed.toLowerCase()))
+				edits.push({ nid, field, find: written, replace: unstressed, reason: "stress" });
 		}
 		if (MARKED_RULES.has(rule)) {
 			const written = text.replace(FIELD, "").match(/^"([^"]+)"/u)![1];
 			const unstressed = written.replaceAll(STRESS_MARK, "");
 			const forms = stress.stressesOf(unstressed.toLowerCase());
-			if (forms.length === 1) edits.push({ nid, field, find: written, replace: withStress(unstressed, forms[0]), reason: "stress" });
+			if (forms.length === 1)
+				edits.push({ nid, field, find: written, replace: withStress(unstressed, forms[0]), reason: "stress" });
 		}
 		if (rule !== "stress.missing") continue;
 		for (const word of new Set(unmarkedWords(text))) {
 			if (yoWords.has(`${nid} ${field} ${word}`)) continue;
 			const forms = stress.stressesOf(word.toLowerCase());
-			if (forms.length === 1) edits.push({ nid, field, find: word, replace: withStress(word, forms[0]), reason: "stress" });
+			if (forms.length === 1)
+				edits.push({ nid, field, find: word, replace: withStress(word, forms[0]), reason: "stress" });
 			else unresolved.push({ nid, field, word, forms });
 		}
 	}

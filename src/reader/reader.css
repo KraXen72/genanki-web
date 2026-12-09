@@ -8,8 +8,18 @@ html:has(.reader-page) body {
 	overscroll-behavior: none;
 }
 
+/* The page takes the height of <html> (the visible window) instead of 100dvh. Installed Android
+   PWAs sometimes report a 100dvh taller than the window, which pushed the grade buttons off
+   the bottom of the screen. */
+html:has(.reader-page) #root {
+	height: 100%;
+}
+
 .reader-page {
+	height: 100%;
 	touch-action: pinch-zoom;
+	/* keep the grade buttons above the gesture bar when the app draws edge to edge */
+	padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }
 
 .reader-card-scrolls {

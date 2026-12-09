@@ -387,7 +387,7 @@ export function Reader() {
 
 	return (
 		<main
-			class="reader-page mx-auto flex h-dvh max-w-2xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-6 sm:pt-10"
+			class="reader-page mx-auto flex max-w-2xl flex-col overflow-hidden px-4 pt-5 sm:px-6 sm:pt-10"
 			style={{
 				"--reader-text-size": `${settings().textSize}px`,
 				"--reader-latin-size": `${settings().latinSize}px`,

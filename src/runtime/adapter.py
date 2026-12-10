@@ -1,6 +1,7 @@
 """Narrow genanki adapter. Templates and field strings arrive already compiled."""
 
 from contextlib import closing
+import itertools
 import json
 import os
 import sqlite3
@@ -9,6 +10,11 @@ import time
 import zipfile
 
 import genanki
+
+# 2000-01-01 UTC. Anki's default import updates an existing note only when the incoming note was
+# modified later, and a note imported new keeps this date, so notes written with it never replace
+# notes already in a collection.
+PROTECTED_NOTE_MOD = 946684800
 
 
 def _extract_database(package_path):
@@ -51,7 +57,7 @@ def _verify_model_and_deck(connection, payload):
         raise ValueError("Stored deck mismatch")
 
 
-def _verify_notes(connection, payload, timestamp):
+def _verify_notes(connection, payload, note_mod):
     """Check every note's GUID, data, modification time, and exact card ordinals."""
     rows = connection.execute("SELECT id, guid, flds, mod, mid, tags FROM notes ORDER BY id").fetchall()
     if len(rows) != len(payload["notes"]):
@@ -65,7 +71,7 @@ def _verify_notes(connection, payload, timestamp):
             raise ValueError("Stored GUID mismatch")
 
         correct_fields = fields.split("\x1f") == note["fields"]
-        correct_timestamp = modified == int(timestamp)
+        correct_timestamp = modified == note_mod
         correct_model = model_id == payload["model"]["id"]
         if set(tags.split()) != set(note["tags"]):
             raise ValueError("Stored note tags mismatch")
@@ -85,14 +91,14 @@ def _verify_notes(connection, payload, timestamp):
         raise ValueError("Stored card count mismatch")
 
 
-def verify_package(path, payload, timestamp):
+def verify_package(path, payload, note_mod):
     """Check ZIP/SQLite integrity and persisted model, identity, note, and card data."""
     database_path = _extract_database(path)
     with closing(sqlite3.connect(database_path)) as connection:
         if connection.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
             raise ValueError("SQLite integrity check failed")
         _verify_model_and_deck(connection, payload)
-        _verify_notes(connection, payload, timestamp)
+        _verify_notes(connection, payload, note_mod)
 
 
 def _create_deck(payload):
@@ -119,23 +125,41 @@ def _create_deck(payload):
     return deck
 
 
-def build_package(payload_json, report=lambda status: None):
-    """Build and verify one APKG, removing all intermediate files even after failure."""
+def _write_package(deck, path, timestamp, note_mod):
+    """
+    Write the APKG as genanki's ``write_to_file`` does, then give the notes ``note_mod``.
+
+    Note and card IDs still come from ``timestamp``, so Anki shows the real date added.
+    """
+    database_path = os.path.join(os.path.dirname(path), "collection.anki2")
+    with closing(sqlite3.connect(database_path)) as connection:
+        cursor = connection.cursor()
+        genanki.Package(deck).write_to_db(cursor, timestamp, itertools.count(int(timestamp * 1000)))
+        cursor.execute("UPDATE notes SET mod = ?", (note_mod,))
+        connection.commit()
+
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.write(database_path, "collection.anki2")
+        archive.writestr("media", "{}")
+
+
+def build_package(payload_json, report=lambda status: None, overwrite_existing=False):
+    """
+    Build and verify one APKG, removing all intermediate files even after failure.
+
+    Unless ``overwrite_existing`` is set, the notes carry ``PROTECTED_NOTE_MOD``, so importing the
+    package adds new notes but leaves notes with the same ID untouched.
+    """
     payload = json.loads(payload_json)
     report("packaging")
     deck = _create_deck(payload)
     timestamp = time.time()
+    note_mod = int(timestamp) if overwrite_existing else PROTECTED_NOTE_MOD
 
-    # genanki leaves its mkstemp database behind; keep it in our disposable job directory
-    previous_tempdir = tempfile.tempdir
-    try:
-        with tempfile.TemporaryDirectory(prefix="anki-export-") as directory:
-            tempfile.tempdir = directory
-            path = os.path.join(directory, "deck.apkg")
-            genanki.Package(deck).write_to_file(path, timestamp=timestamp)
-            report("verifying")
-            verify_package(path, payload, timestamp)
-            with open(path, "rb") as package:
-                return package.read()
-    finally:
-        tempfile.tempdir = previous_tempdir
+    with tempfile.TemporaryDirectory(prefix="anki-export-") as directory:
+        path = os.path.join(directory, "deck.apkg")
+        _write_package(deck, path, timestamp, note_mod)
+        report("verifying")
+        verify_package(path, payload, note_mod)
+        with open(path, "rb") as package:
+            return package.read()

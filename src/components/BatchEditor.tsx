@@ -37,7 +37,28 @@ interface BatchEditorProps {
 	onGenerate: () => void;
 	onExportAnyway: () => void;
 	onCancel: () => void;
+	overwriteExisting: boolean;
+	onOverwriteExistingChange: (value: boolean) => void;
 }
+
+const overwriteHelp = [
+	"Off: importing adds new notes and leaves notes already in your deck as they are, even when a new note has the same ID.",
+	"On: notes with the same ID are replaced.",
+	"How: when off, the package marks its notes as last edited in 2000, and Anki only updates a note from a newer copy.",
+].join("\n");
+
+/**
+ * A multi-line tooltip that fits narrow screens. It stays out of the layout until shown, because an
+ * invisible tooltip near the right edge would still widen the page. Touch screens have no hover,
+ * so a tap shows it while the checkbox has focus.
+ */
+const helpTooltipClass = [
+	"before:max-w-[min(20rem,calc(100vw-2rem))] before:text-left before:whitespace-pre-line",
+	"before:hidden after:hidden [&:hover]:before:block [&:hover]:after:block",
+	"has-focus-visible:before:block has-focus-visible:after:block",
+	"pointer-coarse:has-focus:before:block pointer-coarse:has-focus:after:block",
+	"pointer-coarse:has-focus:before:opacity-100 pointer-coarse:has-focus:after:opacity-100",
+].join(" ");
 
 /** TOML editor and export progress; input remains in memory through recoverable failures. */
 export function BatchEditor(props: BatchEditorProps) {
@@ -157,6 +178,23 @@ export function BatchEditor(props: BatchEditorProps) {
 							Cancel
 						</button>
 					</Show>
+					<label
+						class={`tooltip tooltip-bottom tooltip-start flex cursor-pointer items-center gap-2 text-[15px] ${helpTooltipClass}`}
+						data-tip={overwriteHelp}
+					>
+						<input
+							type="checkbox"
+							class="checkbox checkbox-sm checkbox-primary"
+							checked={props.overwriteExisting}
+							disabled={busy()}
+							aria-describedby="overwrite-help"
+							onChange={(event) => props.onOverwriteExistingChange(event.currentTarget.checked)}
+						/>
+						Overwrite existing notes
+						<span id="overwrite-help" class="sr-only">
+							{overwriteHelp}
+						</span>
+					</label>
 				</div>
 				<div aria-live="polite" aria-atomic="true">
 					<Show when={showProgress() ? props.stage : ""}>

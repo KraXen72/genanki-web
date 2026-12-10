@@ -54,7 +54,9 @@ Each export contains one model and one destination deck. The Russian pack uses `
 
 Keep model IDs stable for appearance changes. Field or card changes need a migration decision; the [desktop fixup CLI](../tools/anki-fixups/README.md) handles older Russian vocabulary note types.
 
-Exports use current modification timestamps. Anki's [import settings](https://docs.ankiweb.net/importing/packaged-decks.html), local edits, and note-type compatibility determine how reimports update existing notes and cards.
+By default, exported notes carry a modification time of 2000-01-01. Anki's default import setting updates an existing note only from a copy modified later, so importing adds new notes and leaves notes with the same GUID unchanged. That keeps a note's original sentence when a word is mined again. Note and card IDs, which Anki uses as the date added, still come from the export time.
+
+**Overwrite existing notes** in the app writes the current time instead, so the import replaces notes with the same GUID. Anki's [import settings](https://docs.ankiweb.net/importing/packaged-decks.html) and note-type compatibility still apply. `tools/anki-fixups/tests/test_package_import.py` checks both cases with Anki's importer.
 
 ## Runtime and cleanup
 

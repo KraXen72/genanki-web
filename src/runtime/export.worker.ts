@@ -63,11 +63,12 @@ async function initialize(runtimeUrl: string): Promise<PyodideInterface> {
 }
 
 /** Copies package bytes out of Python-owned memory before releasing the proxy. */
-function buildPackage(pyodide: PyodideInterface, payload: ExportPayload): ArrayBuffer {
+function buildPackage(pyodide: PyodideInterface, payload: ExportPayload, overwriteExisting: boolean): ArrayBuffer {
 	try {
 		pyodide.globals.set("_payload_json", JSON.stringify(payload));
 		pyodide.globals.set("_report", status);
-		const result = pyodide.runPython("build_package(_payload_json, _report)");
+		pyodide.globals.set("_overwrite_existing", overwriteExisting);
+		const result = pyodide.runPython("build_package(_payload_json, _report, _overwrite_existing)");
 		try {
 			const bytes: Uint8Array<ArrayBuffer> = result.toJs().slice();
 			return bytes.buffer;
@@ -77,6 +78,7 @@ function buildPackage(pyodide: PyodideInterface, payload: ExportPayload): ArrayB
 	} finally {
 		pyodide.globals.delete("_payload_json");
 		pyodide.globals.delete("_report");
+		pyodide.globals.delete("_overwrite_existing");
 	}
 }
 
@@ -95,7 +97,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
 		if (startupError) throw new Error(startupError);
 		if (!ready) status("initializing");
 		const pyodide = await startRuntime(request.runtimeUrl);
-		const buffer = buildPackage(pyodide, request.payload);
+		const buffer = buildPackage(pyodide, request.payload, request.overwriteExisting);
 		send({ type: "complete", bytes: buffer, elapsedMs: performance.now() - start }, [buffer]);
 	} catch (error) {
 		reportError(error);

@@ -21,8 +21,16 @@ export class Exporter {
 		this.start().postMessage({ type: "warm-up", runtimeUrl: runtimeUrl() } satisfies WorkerRequest);
 	}
 
-	/** Builds one verified package and reports worker stages. Rejects overlapping requests. */
-	export(payload: ExportPayload, onStage: (stage: ExportStage) => void): Promise<ExportResult> {
+	/**
+	 * Builds one verified package and reports worker stages. Rejects overlapping requests.
+	 *
+	 * @param overwriteExisting whether importing the package replaces notes with the same ID
+	 */
+	export(
+		payload: ExportPayload,
+		overwriteExisting: boolean,
+		onStage: (stage: ExportStage) => void,
+	): Promise<ExportResult> {
 		if (this.reject) return Promise.reject(new Error("An export is already running."));
 		const worker = this.worker ?? this.start();
 		return new Promise((resolve, reject) => {
@@ -41,7 +49,12 @@ export class Exporter {
 				event.preventDefault();
 				this.cancel(new Error(event.message || "Export worker failed. Retry to reload the runtime."));
 			};
-			worker.postMessage({ type: "export", payload, runtimeUrl: runtimeUrl() } satisfies WorkerRequest);
+			worker.postMessage({
+				type: "export",
+				payload,
+				overwriteExisting,
+				runtimeUrl: runtimeUrl(),
+			} satisfies WorkerRequest);
 		});
 	}
 

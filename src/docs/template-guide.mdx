@@ -176,7 +176,7 @@ Copy the LLM prompt to check the example. If importing reports an invalid exampl
 
 <Section id="identity" title="Update your template">
 
-Keep `key` and each note's `id` the same when correcting notes so exported notes keep the same identity. Anki's import settings and your own edits in Anki also affect what a reimport changes.
+Keep `key` and each note's `id` the same when correcting notes so exported notes keep the same identity. Importing leaves notes that are already in Anki unchanged unless you tick **Overwrite existing notes** before generating the package.
 
 The app skips repeated notes with identical IDs, sources, and content. Conflicting source or content under the same ID causes an error. Each imported template needs a unique key and model ID among the loaded packs.
 

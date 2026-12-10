@@ -49,6 +49,8 @@ function App() {
 	const [compilation, setCompilation] = createSignal<Compilation>();
 	const [stage, setStage] = createSignal<ProcessingStage>("");
 	const [download, setDownload] = createSignal<Download>();
+	// off by default: a re-mined word must not replace a note that has a better sentence
+	const [overwriteExisting, setOverwriteExisting] = createSignal(false);
 
 	const exporter = new Exporter();
 	const selectedPack = () => packs().find((pack) => pack.manifest.key === selectedKey())!;
@@ -150,7 +152,7 @@ function App() {
 			const needsReview = result.reviewWarnings.length > 0 && action !== "export-reviewed";
 			if (action === "validate" || needsReview) return;
 
-			const output = await exporter.export(result.payload, setStage);
+			const output = await exporter.export(result.payload, overwriteExisting(), setStage);
 			if (currentOperation !== operation) return;
 			const blob = new Blob([output.bytes], { type: "application/octet-stream" });
 			setDownload({
@@ -222,6 +224,12 @@ function App() {
 					onGenerate={() => processBatch("export")}
 					onExportAnyway={() => processBatch("export-reviewed")}
 					onCancel={cancelBatch}
+					overwriteExisting={overwriteExisting()}
+					onOverwriteExistingChange={(value) => {
+						// a package built with the other setting would import differently
+						releaseDownload();
+						setOverwriteExisting(value);
+					}}
 				/>
 				<Show when={notice()}>
 					<p class="text-[15px] text-primary md:col-start-2" role="status">
@@ -271,8 +279,9 @@ function App() {
 								or AnkiDroid. Russian TTS requires AnkiDroid <code>2.17+</code> and a Russian voice.
 							</p>
 							<p>
-								Keep note IDs the same to update existing notes when you reimport. Anki's import options and your own
-								edits in Anki also affect what changes.
+								A note's ID decides which note in Anki it is. By default, importing only adds new notes and leaves notes
+								with the same ID unchanged, so a re-mined word keeps its original sentence. To update notes you already
+								imported, tick <strong>Overwrite existing notes</strong> before generating the package.
 							</p>
 						</FooterSection>
 						<FooterSection title="Data sources and licenses">

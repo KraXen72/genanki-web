@@ -16,12 +16,12 @@ ROOT = Path(__file__).resolve().parents[3]
 PACK = ROOT / "templates/russian-vocabulary/template.toml"
 
 
-def create_v4_package(destination: Path):
+def create_v4_package(destination: Path, note_id="ru:фикстура:general", meaning="testovacia vzorka", overwrite_existing=False):
     """Export the real pack through the application's Python package builder."""
     with PACK.open("rb") as handle:
         pack = tomllib.load(handle)
     fields = [field["name"] for field in pack["fields"]]
-    values = {"ID": "ru:фикстура:general", "Word": "фи́кстура", "Kind": "podst. meno, ženský rod", "SlovakMeaning1": "testovacia vzorka"}
+    values = {"ID": note_id, "Word": "фи́кстура", "Kind": "podst. meno, ženský rod", "SlovakMeaning1": meaning}
     payload = {
         "packKey": pack["key"], "model": {
             "id": pack["model"]["id"], "name": pack["model"]["name"], "fields": fields,
@@ -37,7 +37,7 @@ def create_v4_package(destination: Path):
     spec = importlib.util.spec_from_file_location("genanki_adapter", ROOT / "src/runtime/adapter.py")
     adapter = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(adapter)
-    destination.write_bytes(adapter.build_package(json.dumps(payload)))
+    destination.write_bytes(adapter.build_package(json.dumps(payload), overwrite_existing=overwrite_existing))
 
 
 def add_model(collection, name, fields, cards):

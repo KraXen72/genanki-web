@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="128 128 256 256">
+	<title>genanki read</title>
+	<path
+		d="M128 150 C128 136 140 128 154 128 H236 C250 128 256 140 256 150 V384 C256 370 246 360 232 360 H154 C140 360 128 352 128 338 Z"
+		fill="#3AA99F"
+	/>
+	<path
+		d="M384 150 C384 136 372 128 358 128 H276 C262 128 256 140 256 150 V384 C256 370 266 360 280 360 H358 C372 360 384 352 384 338 Z"
+		fill="#8B7EC8"
+	/>
+	<text
+		x="320"
+		y="292"
+		text-anchor="middle"
+		font-family="Georgia, 'DejaVu Serif', serif"
+		font-weight="700"
+		font-size="140"
+		fill="#100F0F"
+	>
+		Я
+	</text>
+</svg>

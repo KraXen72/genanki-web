@@ -208,50 +208,91 @@ function checkWord(note: CheckedNote, report: Report): void {
 }
 
 /** Noun and adjective endings, longest first so that `ами` wins over `и`. */
-const NOMINAL_ENDING =
-	/(?:ами|ями|ого|его|ому|ему|ыми|ими|ых|их|ый|ий|ой|ая|яя|ое|ее|ые|ие|ую|юю|ым|им|ом|ем|ам|ям|ах|ях|ов|ев|ей|а|я|о|е|ы|и|у|ю|ь|й)$/u;
+const ENDINGS =
+	"ами|ями|ого|его|ому|ему|ыми|ими|ых|их|ый|ий|ой|ая|яя|ое|ее|ые|ие|ую|юю|ым|им|ом|ем|ам|ям|ах|ях|ов|ев|ей|а|я|о|е|ы|и|у|ю|ь|й";
+const NOMINAL_ENDING = new RegExp(`(?:${ENDINGS})$`, "u");
+/** A reflexive participle or adjective in its dictionary form: запомина́ющийся. */
+const REFLEXIVE_ADJECTIVE = /(?:ий|ый|ая|ое|ее|ие|ые)ся$/u;
 /** A stem ending in two consonants, optionally with ь between them: трудн, коротк, больн. */
 const FINAL_CLUSTER = /^(.*[^аеиоуыэюяь])ь?([^аеиоуыэюяь])$/u;
 /** A stem whose last vowel drops in other forms: перец (перца), камушек (камушки). */
 const FLEETING_VOWEL = /^(.*[^аеиоуыэюяь])[ео]([^аеиоуыэюяь])$/u;
+/**
+ * How the last consonants of a verb stem change in some forms: проси́ть → прошу́,
+ * опусти́ть → опущу́, щекота́ть → щекочу́, люби́ть → люблю́.
+ */
+const CONSONANT_CHANGES: [RegExp, string[]][] = [
+	[/с[тк]$/u, ["щ"]],
+	[/с$/u, ["ш"]],
+	[/з$/u, ["ж"]],
+	[/т$/u, ["ч", "щ"]],
+	[/д$/u, ["ж", "жд"]],
+	[/к$/u, ["ч"]],
+	[/г$/u, ["ж"]],
+	[/([бпвфм])$/u, ["$1л"]],
+];
+
+function verbStems(verb: string): string[] {
+	const base = verb.replace(/[аеиоуыяю]?(?:ть|ти|чь)$/u, "");
+	const stems = [base];
+	if (/[ое]вать$/u.test(verb)) stems.push(verb.replace(/[ое]вать$/u, ""));
+	if (/ереть$/u.test(verb)) stems.push(verb.replace(/ереть$/u, "р"));
+	// попа́сть → попа́л, попаду́; обокра́сть → обокра́ли
+	if (/[сз]т[ьи]$/u.test(verb)) stems.push(base.slice(0, -1));
+
+	for (const [pattern, replacements] of CONSONANT_CHANGES) {
+		if (!pattern.test(base)) continue;
+		stems.push(...replacements.map((replacement) => base.replace(pattern, replacement)));
+		break;
+	}
+	return stems;
+}
+
+function nominalStems(word: string): string[] {
+	const stem = word.replace(REFLEXIVE_ADJECTIVE, (ending) => ending.slice(0, -2)).replace(NOMINAL_ENDING, "");
+	// a word that is all ending, such as я, is matched whole
+	if (stem.length < 2) return [word];
+	const stems = [stem];
+	if (stem.endsWith("нн")) {
+		stems.push(stem.slice(0, -1));
+	} else {
+		const cluster = stem.match(FINAL_CLUSTER);
+		if (cluster) stems.push(`${cluster[1]}е${cluster[2]}`, `${cluster[1]}о${cluster[2]}`);
+	}
+	const fleeting = stem.match(FLEETING_VOWEL);
+	if (fleeting) stems.push(fleeting[1] + fleeting[2]);
+	return stems;
+}
 
 /**
  * Removes a word's ending so that its inflected forms still contain one of the returned stems.
  *
- * Verbs whose stem changes in the present tense get a second stem: практикова́ться → практик
- * (практику́юсь), умере́ть → умер and умр (умру́).
+ * Verbs also get the stems of forms that change the stem:
+ * - a present tense with another stem: практикова́ться → практик (практику́юсь), умере́ть → умр (умру́)
+ * - a changed last consonant: проси́ть → прош (прошу́), опусти́ться → опущ (опущу́сь)
+ * - -сть verbs without their с: попа́сть → попа (попа́ли, попаду́)
  *
- * Nominal stems also get the spellings that short adjectives and some noun forms use:
+ * Nouns and adjectives also get the spellings that short adjectives and some noun forms use:
  * - one н for -нный adjectives: расстро́енный → расстроен (расстро́ена)
  * - a vowel between two final consonants: тру́дный → труден, коро́ткий → короток,
  *   больно́й → болен, окно́ → окон
  * - a dropped last vowel: пе́рец → перц (пе́рцем), ка́мушек → камушк (ка́мушком)
  *
- * Each stem keeps at least three letters.
+ * Verb stems keep at least three letters. Nominal stems may be shorter (ше́я → ше); a sentence
+ * must then contain them as a whole word with an ending (ше́ю).
  */
-export function stemsOf(word: string): string[] {
+function stemsOf(word: string): string[] {
 	const folded = fold(word).replaceAll("ё", "е");
-	const stems: string[] = [];
+	if (!INFINITIVE.test(folded)) return nominalStems(folded);
 
-	if (INFINITIVE.test(folded)) {
-		const verb = folded.replace(/(?:ся|сь)$/u, "");
-		stems.push(verb.replace(/[аеиоуыяю]?(?:ть|ти|чь)$/u, ""));
-		if (/[ое]вать$/u.test(verb)) stems.push(verb.replace(/[ое]вать$/u, ""));
-		if (/ереть$/u.test(verb)) stems.push(verb.replace(/ереть$/u, "р"));
-	} else {
-		const stem = folded.replace(NOMINAL_ENDING, "");
-		stems.push(stem);
-		if (stem.endsWith("нн")) {
-			stems.push(stem.slice(0, -1));
-		} else {
-			const cluster = stem.match(FINAL_CLUSTER);
-			if (cluster) stems.push(`${cluster[1]}е${cluster[2]}`, `${cluster[1]}о${cluster[2]}`);
-		}
-		const fleeting = stem.match(FLEETING_VOWEL);
-		if (fleeting) stems.push(fleeting[1] + fleeting[2]);
-	}
-
+	const stems = verbStems(folded.replace(/(?:ся|сь)$/u, ""));
 	return stems.map((stem) => (stem.length >= MIN_STEM_LENGTH ? stem : folded.slice(0, MIN_STEM_LENGTH)));
+}
+
+/** Whether a folded sentence contains a stem; a short stem must form a whole word with an ending. */
+function containsStem(sentence: string, stem: string): boolean {
+	if (stem.length >= MIN_STEM_LENGTH) return sentence.includes(stem);
+	return new RegExp(`(?<!\\p{L})${stem}(?:${ENDINGS})?(?!\\p{L})`, "u").test(sentence);
 }
 
 function checkSentenceUsesWord(note: CheckedNote, report: Report): void {
@@ -264,7 +305,7 @@ function checkSentenceUsesWord(note: CheckedNote, report: Report): void {
 
 	for (const { field, value } of meaningFields(note.fields, "Sentence")) {
 		const sentence = fold(value).replaceAll("ё", "е");
-		if (stems.some((stem) => sentence.includes(stem))) continue;
+		if (stems.some((stem) => containsStem(sentence, stem))) continue;
 		report.add("notice", "sentence.missing-word", `does not seem to contain "${note.fields.Word}".`, {
 			noteId: note.noteId,
 			field,

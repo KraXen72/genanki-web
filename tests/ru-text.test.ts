@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ruText, stemsOf } from "../src/validators/ru-text";
+import { ruText } from "../src/validators/ru-text";
 import type { CheckedNote } from "../src/validators/types";
 import { findRules, runOne } from "./helpers/validators";
 
@@ -214,8 +214,30 @@ describe("sentence.missing-word", () => {
 		);
 	});
 
-	it("keeps stems at least three letters long", () => {
-		expect(stemsOf("шея")).toEqual(["шея"]);
+	it.each([
+		["проси́ть", "Я прошу́ тебя́ не опа́здывать."],
+		["опусти́ться", "Я никогда́ не опущу́сь до э́того."],
+		["пощекота́ть", "Е́сли я тебя́ пощекочу́, что бу́дет?"],
+		["люби́ть", "Я люблю́ ко́шек."],
+		["обокра́сть", "Карма́нники обокра́ли тури́ста."],
+		["попа́сть", "Мы попа́ли в VIP-зо́ну."],
+		["ше́я", "Ты целу́ешь мою́ ше́ю."],
+		["май", "В ма́е тепло́."],
+		["запомина́ющийся", "О́чень запомина́ющиеся глаза́."],
+	])("finds a changed stem of %s", (word, sentence) => {
+		expect(rulesFor(note({ Word: word, Kind: "fráza", Sentence1: sentence }))).not.toContain(
+			"notice sentence.missing-word",
+		);
+	});
+
+	it.each([
+		["набира́ть", "Набери́ мой но́мер."],
+		["май", "Ма́ма до́ма."],
+		["ше́я", "Э́то хоро́шее ме́сто."],
+	])("still notes %s when the sentence only looks similar", (word, sentence) => {
+		expect(rulesFor(note({ Word: word, Kind: "fráza", Sentence1: sentence }))).toContain(
+			"notice sentence.missing-word",
+		);
 	});
 
 	it.each([

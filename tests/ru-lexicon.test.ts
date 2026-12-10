@@ -130,7 +130,7 @@ describe("ruLexicon", () => {
 			"тяжелый\tE3",
 		]),
 	);
-	const stress = new StressDictionary(frontCode(["изма́тывающий", "кни́ги", "хва́тит"]));
+	const stress = new StressDictionary(frontCode(["изма́тывающий", "кни́ги", "расстро́ен", "хва́тит"]));
 	const assets = { lexicon, stress };
 
 	function note(fields: Record<string, string>): CheckedNote {
@@ -165,8 +165,11 @@ describe("ruLexicon", () => {
 		expect(rulesFor({ Word: "сирота́", Kind: kind })).toEqual([]);
 	});
 
-	it("notes an inflected form used as a headword", () => {
-		expect(rulesFor({ Word: "кни́ги", Kind: "pod.m:ž" })).toEqual(["notice word.not-lemma"]);
+	it.each([
+		["кни́ги", "pod.m:ž"],
+		["расстро́ен", "príd.m"],
+	])("only notes the inflected form %s used as a headword", (word, kind) => {
+		expect(rulesFor({ Word: word, Kind: kind })).toEqual(["notice word.not-lemma"]);
 	});
 
 	it.each([

@@ -210,14 +210,24 @@ function checkWord(note: CheckedNote, report: Report): void {
 /** Noun and adjective endings, longest first so that `ами` wins over `и`. */
 const NOMINAL_ENDING =
 	/(?:ами|ями|ого|его|ому|ему|ыми|ими|ых|их|ый|ий|ой|ая|яя|ое|ее|ые|ие|ую|юю|ым|им|ом|ем|ам|ям|ах|ях|ов|ев|ей|а|я|о|е|ы|и|у|ю|ь|й)$/u;
+/** A stem ending in two consonants, optionally with ь between them: трудн, коротк, больн. */
+const FINAL_CLUSTER = /^(.*[^аеиоуыэюяь])ь?([^аеиоуыэюяь])$/u;
+/** A stem whose last vowel drops in other forms: перец (перца), камушек (камушки). */
+const FLEETING_VOWEL = /^(.*[^аеиоуыэюяь])[ео]([^аеиоуыэюяь])$/u;
 
 /**
  * Removes a word's ending so that its inflected forms still contain one of the returned stems.
  *
  * Verbs whose stem changes in the present tense get a second stem: практикова́ться → практик
- * (практику́юсь), умере́ть → умер and умр (умру́). Adjectives in -нный also get a stem with one н
- * for their short forms: расстро́енный → расстроен (расстро́ена). Each stem keeps at least three
- * letters.
+ * (практику́юсь), умере́ть → умер and умр (умру́).
+ *
+ * Nominal stems also get the spellings that short adjectives and some noun forms use:
+ * - one н for -нный adjectives: расстро́енный → расстроен (расстро́ена)
+ * - a vowel between two final consonants: тру́дный → труден, коро́ткий → короток,
+ *   больно́й → болен, окно́ → окон
+ * - a dropped last vowel: пе́рец → перц (пе́рцем), ка́мушек → камушк (ка́мушком)
+ *
+ * Each stem keeps at least three letters.
  */
 export function stemsOf(word: string): string[] {
 	const folded = fold(word).replaceAll("ё", "е");
@@ -231,7 +241,14 @@ export function stemsOf(word: string): string[] {
 	} else {
 		const stem = folded.replace(NOMINAL_ENDING, "");
 		stems.push(stem);
-		if (stem.endsWith("нн")) stems.push(stem.slice(0, -1));
+		if (stem.endsWith("нн")) {
+			stems.push(stem.slice(0, -1));
+		} else {
+			const cluster = stem.match(FINAL_CLUSTER);
+			if (cluster) stems.push(`${cluster[1]}е${cluster[2]}`, `${cluster[1]}о${cluster[2]}`);
+		}
+		const fleeting = stem.match(FLEETING_VOWEL);
+		if (fleeting) stems.push(fleeting[1] + fleeting[2]);
 	}
 
 	return stems.map((stem) => (stem.length >= MIN_STEM_LENGTH ? stem : folded.slice(0, MIN_STEM_LENGTH)));

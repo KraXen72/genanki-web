@@ -218,8 +218,17 @@ describe("sentence.missing-word", () => {
 		expect(stemsOf("шея")).toEqual(["шея"]);
 	});
 
-	it("finds the short form of an adjective in -нный", () => {
-		const fields = { Word: "расстро́енный", Kind: "príd.m", Sentence1: "Она́ сего́дня расстро́ена." };
+	it.each([
+		["расстро́енный", "Она́ сего́дня расстро́ена."],
+		["тру́дный", "Э́тот экза́мен тру́ден."],
+		["коро́ткий", "День зимо́й коро́ток."],
+		["у́мный", "Он умён не по года́м."],
+		["больно́й", "Я бо́лен уже́ неде́лю."],
+		["окно́", "В до́ме мно́го о́кон."],
+		["пе́рец", "Посы́пь стейк чёрным пе́рцем."],
+		["ка́мушек", "Он нашёл два ка́мушка."],
+	])("finds a form of %s whose stem is spelled differently", (word, sentence) => {
+		const fields = { Word: word, Kind: "fráza", Sentence1: sentence };
 
 		expect(rulesFor(note(fields))).not.toContain("notice sentence.missing-word");
 	});

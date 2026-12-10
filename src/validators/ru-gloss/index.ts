@@ -50,27 +50,47 @@ function labeledGroups(gloss: string): string[] {
 		.map((match) => match[0]);
 }
 
-function checkGloss(at: { noteId: string; field: string }, gloss: string, report: Report): void {
+/**
+ * A label in the gloss of a single-meaning note names the word's register, which belongs in
+ * `usage`. Notes with several meanings may label each sense's register, as in са́мка: "chick,
+ * woman (crude)" next to "female (animal)", because `usage` covers the whole word.
+ */
+function checkLabels(at: { noteId: string; field: string }, gloss: string, report: Report): void {
 	const labels = labeledGroups(gloss);
 	const leading = gloss.match(LEADING_LABEL)?.[1];
 	if (leading && isLabel(leading)) labels.unshift(leading);
-	if (labels.length) {
-		const quoted = labels.map((label) => `"${label}"`).join(", ");
-		report.add(
-			"review",
-			"gloss.label",
-			`${quoted} looks like a register or word-kind label; put the register in usage and keep only the meaning here.`,
-			at,
-		);
-	}
+	if (!labels.length) return;
 
+	const quoted = labels.map((label) => `"${label}"`).join(", ");
+	report.add(
+		"review",
+		"gloss.label",
+		`${quoted} looks like a register or word-kind label; put the register in usage and keep only the meaning here.`,
+		at,
+	);
+}
+
+/**
+ * Russian in a Slovak meaning gives the answer away on the Slovak → Russian card, which shows the
+ * Slovak meanings on its front. English glosses appear only on the back, so there it is a notice.
+ */
+function checkRussian(at: { noteId: string; field: string }, gloss: string, report: Report): void {
 	const russian = gloss.match(RUSSIAN);
-	if (russian) {
-		const quoted = russian.map((text) => `"${text}"`).join(", ");
+	if (!russian) return;
+
+	const quoted = russian.map((text) => `"${text}"`).join(", ");
+	if (at.field.startsWith("SlovakMeaning")) {
 		report.add(
 			"review",
 			"gloss.russian",
-			`contains Russian ${quoted}; keep the gloss to the meaning and show the Russian in the word or a sentence.`,
+			`contains Russian ${quoted}, which gives the answer away on the Slovak → Russian card; move it to a sentence.`,
+			at,
+		);
+	} else {
+		report.add(
+			"notice",
+			"gloss.russian-en",
+			`contains Russian ${quoted}; the gloss usually holds only the English meaning.`,
 			at,
 		);
 	}
@@ -81,8 +101,12 @@ export const ruGloss: Validator<never> = {
 	assets: [],
 	check(notes: readonly CheckedNote[], _assets, report) {
 		for (const note of notes) {
+			const hasOneMeaning = note.fields.SlovakMeaning2 === undefined;
 			for (const [field, value] of Object.entries(note.fields)) {
-				if (GLOSS_FIELD.test(field)) checkGloss({ noteId: note.noteId, field }, value, report);
+				if (!GLOSS_FIELD.test(field)) continue;
+				const at = { noteId: note.noteId, field };
+				if (hasOneMeaning) checkLabels(at, value, report);
+				checkRussian(at, value, report);
 			}
 		}
 	},

@@ -22,7 +22,7 @@ describe("ru-gloss", () => {
 
 		expect(result.reviewWarnings).toEqual([
 			'note "ru:закладывать:general", SlovakMeaning1: "(закладывать за воротник, hovorové)" looks like a register or word-kind label; put the register in usage and keep only the meaning here.',
-			'note "ru:закладывать:general", SlovakMeaning1: contains Russian "закладывать за воротник"; keep the gloss to the meaning and show the Russian in the word or a sentence.',
+			'note "ru:закладывать:general", SlovakMeaning1: contains Russian "закладывать за воротник", which gives the answer away on the Slovak → Russian card; move it to a sentence.',
 			'note "ru:закладывать:general", EnglishGloss1: "(idiom, colloquial)" looks like a register or word-kind label; put the register in usage and keep only the meaning here.',
 		]);
 	});
@@ -30,10 +30,27 @@ describe("ru-gloss", () => {
 	it.each([
 		["SlovakMeaning1", "hovor. piť"],
 		["EnglishGloss1", "colloquial: to drink"],
-		["EnglishGloss2", "fire, awesome (slang)"],
-		["SlovakMeaning2", "penis (vulg.)"],
+		["EnglishGloss1", "fire, awesome (slang)"],
+		["SlovakMeaning1", "penis (vulg.)"],
 	])("flags the label in %s %j", (field, gloss) => {
 		expect(findRules(ruGloss, [note({ [field]: gloss })], {})).toEqual(["review gloss.label"]);
+	});
+
+	it("accepts labels that set apart each meaning's register in a note with several meanings", () => {
+		const fields = {
+			SlovakMeaning1: "baba",
+			EnglishGloss1: "chick, woman (crude)",
+			SlovakMeaning2: "samica",
+			EnglishGloss2: "female (animal)",
+		};
+
+		expect(findRules(ruGloss, [note(fields)], {})).toEqual([]);
+	});
+
+	it("only notes Russian in an English gloss, which shows on the back", () => {
+		expect(findRules(ruGloss, [note({ EnglishGloss2: "no way, come on (as да ладно)" })], {})).toEqual([
+			"notice gloss.russian-en",
+		]);
 	});
 
 	it.each([

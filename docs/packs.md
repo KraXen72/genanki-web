@@ -49,6 +49,8 @@ Each finding has one of three severities:
 | Review   | Requires **Export anyway** before packaging.                                            |
 | Notice   | Informs only, such as which words could not be checked. Export proceeds immediately.    |
 
+The validation output card lists every finding on its own line, prefixed with `[error]` (dark red), `[warning]` (dark yellow, for review findings) or `[notice]` (normal text color). **Copy** copies the lines with their prefixes. Errors stop validation, so the card shows either errors, or warnings and notices.
+
 Before validation, the compiler normalizes every input string except `id` and `source`: Unicode NFC; zero-width spaces, word joiners, byte-order marks and soft hyphens removed; no repeated or outer spaces.
 
 ### Bundled validators
@@ -60,8 +62,9 @@ Before validation, the compiler normalizes every input string except `id` and `s
 | `ru-lexicon` | `Word`, `Kind`, sentences                     | lexicon, stress | Kind against part of speech and noun gender, inflected headwords, and missing ё                                                                                                                                                                                                                            |
 | `ru-text`    | Meanings, glosses, sentences, translations    | none            | ID format and match with the word, repeated meanings and sentences, straight and mismatched quotes, mixed scripts, stress marks outside Russian, sentence length and translation length, a sentence without its word, Slovak false friends, one-word phrases, punctuation in Word, and English gloss style |
 | `ru-style`   | Sentences, second meaning                     | lexicon         | Batch habits: repeated sentence openings, too many imperatives, too many multi-meaning notes                                                                                                                                                                                                               |
+| `ru-gloss`   | Slovak meanings, English glosses              | none            | Register or word-kind labels such as `(idiom, colloquial)` or `hovor.`, and Russian text, inside a gloss. Labels belong in `usage` and `kind`. |
 
-The Russian pack enables all five; see `templates/russian-vocabulary/template.toml` for the fields each one reads.
+The Russian pack enables all six; see `templates/russian-vocabulary/template.toml` for the fields each one reads.
 
 `ru-stress` compares stress-marked words with a dictionary of stressed word forms. A spelling with several valid stresses, such as `за́мок` and `замо́к`, accepts all of them. Words with ё need no mark. A word of two or more syllables without a mark is an error; a mark the dictionary disagrees with needs review. Words missing from the dictionary produce a notice. Include `Partner` in its fields to check the partner's stress too.
 

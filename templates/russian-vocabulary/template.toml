@@ -29,6 +29,9 @@ fields = ["Word", "Kind", "SlovakMeaning1", "SlovakMeaning2", "SlovakMeaning3", 
 [[validators]]
 name = "ru-style"
 fields = ["Sentence1", "Sentence2", "Sentence3", "SlovakMeaning2"]
+[[validators]]
+name = "ru-gloss"
+fields = ["SlovakMeaning1", "SlovakMeaning2", "SlovakMeaning3", "EnglishGloss1", "EnglishGloss2", "EnglishGloss3"]
 
 [[tags]]
 prefix = "genanki"

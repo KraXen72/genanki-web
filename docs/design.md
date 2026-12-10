@@ -42,7 +42,7 @@ The compiler HTML-escapes input values and expands label mappings. It passes car
 
 `templates/russian-vocabulary/template.toml` defines **Russian vocabulary v4**, model ID `1401682072`, with 19 fields and two cards per note. Its TOML input version is **3**. Each note contains one to three meanings. Each meaning has Slovak and English text, a Russian example sentence, and its Slovak translation.
 
-The pack maps kind, aspect, and motion slugs to Slovak display labels. Its `ru-stress` validator checks marked words, partners, and Russian examples. Its `ru-aspect` validator checks verb aspect, partners, and the 14 unprefixed motion pairs. `ru-lexicon`, `ru-text` and `ru-style` check parts of speech, text quality and batch habits; the [bundled validators table](packs.md#bundled-validators) lists every check. See [Validators](packs.md#validators) for dictionary generation and caching. The desktop tools read the generated aspect TSV.
+The pack maps kind, aspect, and motion slugs to Slovak display labels. Its `ru-stress` validator checks marked words, partners, and Russian examples. Its `ru-aspect` validator checks verb aspect, partners, and the 14 unprefixed motion pairs. `ru-lexicon`, `ru-text`, `ru-style` and `ru-gloss` check parts of speech, text quality, batch habits and labels misplaced in glosses; the [bundled validators table](packs.md#bundled-validators) lists every check. See [Validators](packs.md#validators) for dictionary generation and caching. The desktop tools read the generated aspect TSV.
 
 Card templates use Anki's native Russian TTS expressions. Playback requires a Russian voice and AnkiDroid 2.17+ on Android. Review the generated cards in Anki to check appearance and playback.
 

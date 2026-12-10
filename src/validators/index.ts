@@ -2,6 +2,7 @@ import type { Pack } from "../core/packs";
 import { getPath } from "../core/paths";
 import { Report } from "./report";
 import { ruAspect } from "./ru-aspect";
+import { ruGloss } from "./ru-gloss";
 import { loadAspectDictionary } from "./ru-aspect/dictionary";
 import { ruLexicon } from "./ru-lexicon";
 import { loadLexicon } from "./ru-lexicon/lexicon";
@@ -22,6 +23,7 @@ const validators: Record<ValidatorName, Validator> = {
 	"ru-lexicon": ruLexicon,
 	"ru-text": ruText,
 	"ru-style": ruStyle,
+	"ru-gloss": ruGloss,
 };
 
 // each loader is memoized and retries after a failed download

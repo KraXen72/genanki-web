@@ -7,15 +7,20 @@ export interface OutputGroup {
 }
 
 const toneClasses: Record<OutputGroup["tone"], string> = {
-	error: "text-error",
+	error: "text-(--flexoki-red-dim)",
 	warning: "text-(--flexoki-yellow-dim)",
 	notice: "text-base-content",
 };
 
+/** Lines as shown and copied, e.g. `[warning] note "ru:книга:general", Sentence1: …`. */
+function prefixed(group: OutputGroup): string[] {
+	return group.lines.map((line) => `[${group.tone}] ${line}`);
+}
+
 /** All errors, warnings and notices in one scrollable card, copied together with one button. */
 export function ValidationOutput(props: { groups: readonly OutputGroup[] }) {
 	const [status, setStatus] = createSignal<"ready" | "copied" | "failed">("ready");
-	const text = () => props.groups.flatMap((group) => group.lines).join("\n");
+	const text = () => props.groups.flatMap(prefixed).join("\n");
 	const hasErrors = () => props.groups.some((group) => group.tone === "error");
 
 	async function copy() {
@@ -59,12 +64,15 @@ export function ValidationOutput(props: { groups: readonly OutputGroup[] }) {
 						/>
 					</label>
 				</Show>
-				{/* biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users need focus to scroll the list */}
-				<div class="max-h-[17rem] space-y-3 overflow-y-auto px-4 py-3 text-[15px] wrap-anywhere scrollbar-thin" tabindex="0">
+				<div
+					class="max-h-[17rem] space-y-3 overflow-y-auto px-4 py-3 text-[15px] wrap-anywhere scrollbar-thin"
+					// biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users need focus to scroll the list
+					tabindex="0"
+				>
 					<For each={props.groups}>
 						{(group) => (
 							<ul class={`space-y-1 ${toneClasses[group.tone]}`}>
-								<For each={group.lines}>{(line) => <li class="whitespace-pre">{line}</li>}</For>
+								<For each={prefixed(group)}>{(line) => <li class="whitespace-pre">{line}</li>}</For>
 							</ul>
 						)}
 					</For>

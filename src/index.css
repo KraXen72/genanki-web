@@ -27,6 +27,8 @@
 	--flexoki-tx: #100f0f;
 
 	--flexoki-red: #af3029;
+	/* red-700, calmer than the error red for long error lists */
+	--flexoki-red-dim: #942822;
 	--flexoki-orange: #bc5215;
 	--flexoki-yellow: #ad8301;
 	/* yellow-700, calmer than the warning yellow for long warning lists */
@@ -95,6 +97,8 @@
 	--flexoki-tx: #cecdc3;
 
 	--flexoki-red: #d14d41;
+	/* red-600, calmer than the error red for long error lists */
+	--flexoki-red-dim: #af3029;
 	--flexoki-orange: #da702c;
 	--flexoki-yellow: #d0a215;
 	/* yellow-600, calmer than the warning yellow for long warning lists */

@@ -124,7 +124,7 @@ test("copies aspect errors through the real clipboard", async ({ page, context, 
 	await page.getByRole("button", { name: "Copy all errors and warnings" }).click();
 	const copied = await page.evaluate(() => navigator.clipboard.readText());
 
-	expect(copied).toBe(correction);
+	expect(copied).toBe(`[error] ${correction}`);
 });
 
 test("offers the complete aspect correction when the clipboard is unavailable", async ({ page }) => {
@@ -135,5 +135,5 @@ test("offers the complete aspect correction when the clipboard is unavailable", 
 
 	await page.getByRole("button", { name: "Copy all errors and warnings" }).click();
 
-	await expect(page.getByRole("textbox", { name: "Errors and warnings to copy" })).toHaveValue(correction);
+	await expect(page.getByRole("textbox", { name: "Errors and warnings to copy" })).toHaveValue(`[error] ${correction}`);
 });

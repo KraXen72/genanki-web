@@ -339,10 +339,10 @@ test("copies complete current diagnostics when errors are corrected to warnings"
 	const warnings = await page.evaluate(() => navigator.clipboard.readText());
 	expect(warnings).toContain("Stress not checked (not in the dictionary): бла́бла.");
 	expect(warnings).toContain(
-		'note "ru:книга:general", Sentence1: "Ку́пил" has unexpected stress; the dictionary has "купи́л".',
+		'[warning] note "ru:книга:general", Sentence1: "Ку́пил" has unexpected stress; the dictionary has "купи́л".',
 	);
 	expect(warnings).toContain(
-		'note "ru:книга:general", Sentence1: "фу́тболка" has unexpected stress; the dictionary has "футбо́лка".',
+		'[warning] note "ru:книга:general", Sentence1: "фу́тболка" has unexpected stress; the dictionary has "футбо́лка".',
 	);
 	expect(warnings).not.toContain("notes.0.extra");
 });
@@ -362,8 +362,8 @@ test("offers all diagnostics for manual copying when clipboard access is unavail
 	await fallback.focus();
 
 	await expect(fallback).toHaveValue(
-		'note "ru:книга:general", Sentence1: "Ку́пил" has unexpected stress; the dictionary has "купи́л".\n' +
-			'note "ru:книга:general", Sentence1: "фу́тболка" has unexpected stress; the dictionary has "футбо́лка".',
+		'[warning] note "ru:книга:general", Sentence1: "Ку́пил" has unexpected stress; the dictionary has "купи́л".\n' +
+			'[warning] note "ru:книга:general", Sentence1: "фу́тболка" has unexpected stress; the dictionary has "футбо́лка".',
 	);
 	expect(
 		await fallback.evaluate((element: HTMLTextAreaElement) =>

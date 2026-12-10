@@ -1,6 +1,6 @@
-import { createSignal, Show } from "solid-js";
+import { createEffect, createSignal, on, onCleanup, Show } from "solid-js";
 import envelopeSchema from "../../schemas/envelope.schema.json";
-import type { OutputGroup, } from "./ValidationOutput";
+import type { OutputGroup } from "./ValidationOutput";
 import { ValidationOutput } from "./ValidationOutput";
 import { ExportResult } from "./ExportResult";
 import { FileButton } from "./FileButton";
@@ -18,6 +18,8 @@ const stageLabels: Record<ProcessingStage, string> = {
 	packaging: "Building Anki package…",
 	verifying: "Verifying ZIP and SQLite…",
 };
+/** Fast runs finish before this, so their progress line never flashes and shifts the layout. */
+const PROGRESS_DELAY_MS = 400;
 
 const inputActionClass =
 	"btn-square h-11 min-h-11 w-11 shrink-0 rounded-md p-0 btn-secondary btn-soft border-secondary/30";
@@ -42,6 +44,16 @@ export function BatchEditor(props: BatchEditorProps) {
 	const busy = () => !!props.stage;
 	const [pasteError, setPasteError] = createSignal("");
 	const [pasting, setPasting] = createSignal(false);
+	const [showProgress, setShowProgress] = createSignal(false);
+	// tracks only whether work runs, so the delay is not restarted at every stage change
+	createEffect(
+		on(busy, (isBusy) => {
+			setShowProgress(false);
+			if (!isBusy) return;
+			const timer = setTimeout(() => setShowProgress(true), PROGRESS_DELAY_MS);
+			onCleanup(() => clearTimeout(timer));
+		}),
+	);
 	const outputGroups = (): OutputGroup[] => {
 		const groups: OutputGroup[] = [
 			{ tone: "error", lines: props.error.split("\n").filter(Boolean) },
@@ -147,7 +159,7 @@ export function BatchEditor(props: BatchEditorProps) {
 					</Show>
 				</div>
 				<div aria-live="polite" aria-atomic="true">
-					<Show when={props.stage}>
+					<Show when={showProgress() ? props.stage : ""}>
 						{(stage) => (
 							<p class="mt-5 flex items-center gap-3 text-[15px] text-base-content/80">
 								<span class="loading loading-spinner loading-sm shrink-0 text-primary" />

@@ -1,10 +1,28 @@
 import type { StressDictionary } from "./dictionary";
 import type { CheckedNote, Validator } from "../types";
 import type { Report } from "../report";
-import { STRESS_MARK, STRESSABLE_VOWELS, syllables, wordGroups } from "../text";
+import type { WordGroup } from "../text";
+import { fold, STRESS_MARK, STRESSABLE_VOWELS, syllables, wordGroups } from "../text";
 
 /** Parts of hyphenated groups that take no stress of their own, as in `кто́-нибудь`. */
 const PARTICLES = new Set(["нибудь", "либо", "кое", "таки"]);
+/**
+ * Set phrases where the stress moves onto a one-syllable word, which then takes the mark:
+ * `не́ было`, `за́ город`, `на́ пол`. Keys and words are lowercase and unstressed.
+ */
+const STRESS_SHIFTS: Record<string, ReadonlySet<string>> = Object.fromEntries(
+	Object.entries({
+		не: "был было были дал дало дали жил жило жили пил пило пили",
+		за: "город городом руку руки ногу ноги голову зиму год ночь день борт уши волосы спину",
+		на: "пол берег гору руку руки ногу ноги голову спину зиму ночь день дом нос бок смерть ветер память море воду поле",
+		по: "полю морю лесу полу носу уши двое трое сто",
+		под: "гору ноги руку руки вечер нос",
+		из: "дому лесу виду носу",
+		без: "вести толку году",
+		до: "смерти дому ночи полу верху низу",
+		от: "роду",
+	}).map(([word, following]) => [word, new Set(following.split(" "))]),
+);
 const STRESSABLE_VOWEL = new RegExp(`[${STRESSABLE_VOWELS}]`, "iu");
 /**
  * Characters that look like a stress mark: grave accent, acute accent, modifier letters acute,
@@ -99,11 +117,25 @@ function hasYo(text: string): boolean {
 }
 
 /**
+ * Whether a stress-marked one-syllable word takes the stress of a set phrase with the next word,
+ * as in `не́ было` or `за́ город`. The next word is then unstressed and may go unmarked.
+ */
+function takesPhraseStress(text: string, group: WordGroup, next: WordGroup | undefined): boolean {
+	if (!next || countMarks(group.text) !== 1) return false;
+
+	const between = text.slice(group.index + group.text.length, next.index);
+	return /^\s+$/u.test(between) && Boolean(STRESS_SHIFTS[fold(group.text)]?.has(fold(next.text)));
+}
+
+/**
  * Each Russian word of two or more syllables needs exactly one mark; one-syllable words need none.
  * Words with ё need no mark, because ё is always stressed.
  */
 function checkWords(text: string, report: Report, at: FieldLocation) {
-	for (const group of wordGroups(text)) {
+	const groups = wordGroups(text);
+	for (const [index, group] of groups.entries()) {
+		const shiftsStress = takesPhraseStress(text, group, groups[index + 1]);
+		const losesStress = index > 0 && takesPhraseStress(text, groups[index - 1], group);
 		const letters = group.text.replaceAll(STRESS_MARK, "").replaceAll("-", "");
 		// abbreviations such as ДТП are read letter by letter
 		if (letters.length >= 2 && letters === letters.toUpperCase()) continue;
@@ -119,17 +151,19 @@ function checkWords(text: string, report: Report, at: FieldLocation) {
 			const isParticle = PARTICLES.has(part.toLowerCase());
 			return !isParticle && !hasYo(part) && countMarks(part) === 0 && syllables(part) >= 2;
 		});
+		// in a phrase such as `не́ было`, the stress is on the one-syllable word before this one
+		const needsMark = !losesStress;
 		const groupHasStress = groupMarks > 0 || hasYo(group.text);
-		if (!groupHasStress && syllables(group.text) >= 2) {
+		if (needsMark && !groupHasStress && syllables(group.text) >= 2) {
 			report.add("error", "stress.missing", `"${group.text}" has no stress mark.`, at);
-		} else if (unmarkedParts.length) {
+		} else if (needsMark && unmarkedParts.length) {
 			const listed = unmarkedParts.map((part) => `"${part}"`).join(", ");
 			const verb = unmarkedParts.length === 1 ? "has" : "have";
 			report.add("error", "stress.missing", `"${group.text}": ${listed} ${verb} no stress mark.`, at);
 		}
 
 		const isOneSyllable = group.parts.length === 1 && syllables(group.text) === 1;
-		if (isOneSyllable && groupMarks === 1 && !hasYo(group.text)) {
+		if (isOneSyllable && groupMarks === 1 && !hasYo(group.text) && !shiftsStress) {
 			report.add(
 				"review",
 				"stress.monosyllable",

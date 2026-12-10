@@ -65,6 +65,26 @@ describe("stress.monosyllable", () => {
 	it("accepts a marked one-syllable part of a hyphenated group", () => {
 		expect(rulesFor("кто́-нибудь")).toEqual([]);
 	});
+
+	it.each([
+		["Там не́ было вечери́нок.", "не́ before было"],
+		["Там не́ бы́ло вечери́нок.", "не́ before a marked было"],
+		["Мы е́дем за́ город.", "за́ before город"],
+		["Он упа́л на́ пол.", "на́ before пол"],
+	])('accepts "%s": the stress of the set phrase moves onto the short word (%s)', (sentence) => {
+		expect(rulesFor(sentence)).toEqual([]);
+	});
+
+	it.each([
+		["Э́то не́ была́ она́.", "не́ before a word outside the set phrases"],
+		["Не́, бы́ло по́здно.", "a comma between не́ and было"],
+	])('requests review of "%s" (%s)', (sentence) => {
+		expect(rulesFor(sentence)).toContain("review stress.monosyllable");
+	});
+
+	it("still requires a mark on the next word when the short word is unmarked", () => {
+		expect(rulesFor("Там не было вечери́нок.")).toEqual(["error stress.missing"]);
+	});
 });
 
 describe("stress.double", () => {

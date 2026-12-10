@@ -66,7 +66,7 @@ Before validation, the compiler normalizes every input string except `id` and `s
 
 The Russian pack enables all six; see `templates/russian-vocabulary/template.toml` for the fields each one reads.
 
-`ru-stress` compares stress-marked words with a dictionary of stressed word forms. A spelling with several valid stresses, such as `за́мок` and `замо́к`, accepts all of them. Words with ё need no mark. A word of two or more syllables without a mark is an error; a mark the dictionary disagrees with needs review. Words missing from the dictionary produce a notice. Include `Partner` in its fields to check the partner's stress too.
+`ru-stress` compares stress-marked words with a dictionary of stressed word forms. A spelling with several valid stresses, such as `за́мок` and `замо́к`, accepts all of them. Words with ё need no mark. A word of two or more syllables without a mark is an error; a mark the dictionary disagrees with needs review. Words missing from the dictionary produce a notice. A mark on a one-syllable word needs review, except in set phrases where the stress moves onto it, such as `не́ было` and `за́ город`; the word after it then needs no mark. Include `Partner` in its fields to check the partner's stress too.
 
 `ru-aspect` blocks dictionary aspect conflicts, missing verb aspects, verb-only fields on other kinds, a partner that is the word itself, and invalid directions for the 14 unprefixed motion pairs. It resolves homographs by stress and checks verb-headed phrases through their first verb. Either aspect of a biaspectual verb is accepted with a notice.
 

@@ -167,12 +167,18 @@ interface StressedWord {
  * Finds words of two or more syllables with one mark after a vowel. Words without a mark have
  * nothing to check, and ё already shows the stress. Words with several or misplaced marks are
  * left to the hygiene rules.
+ *
+ * The part after `по-` in adverbs such as `по-мо́ему` is skipped: its stress can differ from the
+ * same spelling on its own (`моему́`), and the dictionary lists no hyphenated adverbs.
  */
 function findStressedWords(noteId: string, field: string, text: string): StressedWord[] {
 	const words: StressedWord[] = [];
 
 	for (const group of wordGroups(text.normalize("NFC"))) {
-		for (const written of group.parts) {
+		for (const [index, written] of group.parts.entries()) {
+			const followsPo = index > 0 && group.parts[index - 1].toLowerCase() === "по";
+			if (followsPo) continue;
+
 			const marks = written.match(/.\u0301/gu) ?? [];
 			const isCheckable = marks.length === 1 && STRESSABLE_VOWEL.test(marks[0][0]) && !hasYo(written);
 			if (!isCheckable || syllables(written) < 2) continue;

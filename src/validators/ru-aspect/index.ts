@@ -150,10 +150,16 @@ function checkPartners(
 
 	if (!others.length) {
 		if (!partnerField && common.length) {
+			// бу́хнуть and кри́кнуть name one instance of бу́хать and крича́ть; they are not aspect pairs
+			const isSemelfactive =
+				!/нуть(?:ся)?$/u.test(fold(headword)) && common.every((partner) => /нуть(?:ся)?$/u.test(fold(partner)));
+			const semelfactiveHint = isSemelfactive
+				? ' A -нуть verb may name a single action ("крикнуть" for "кричать"); then it is not a pair, so leave partner out.'
+				: "";
 			report.add(
 				"notice",
 				"partner.missing",
-				`the dictionary has the ${common.length === 1 ? "partner" : "partners"} ${quoteAll(common)}; consider adding ${common.length === 1 ? "it" : "them"}.`,
+				`the dictionary has the ${common.length === 1 ? "partner" : "partners"} ${quoteAll(common)}; consider adding ${common.length === 1 ? "it" : "them"}.${semelfactiveHint}`,
 				at,
 			);
 		}

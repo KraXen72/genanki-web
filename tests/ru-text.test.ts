@@ -217,6 +217,12 @@ describe("sentence.missing-word", () => {
 	it("keeps stems at least three letters long", () => {
 		expect(stemsOf("шея")).toEqual(["шея"]);
 	});
+
+	it("finds the short form of an adjective in -нный", () => {
+		const fields = { Word: "расстро́енный", Kind: "príd.m", Sentence1: "Она́ сего́дня расстро́ена." };
+
+		expect(rulesFor(note(fields))).not.toContain("notice sentence.missing-word");
+	});
 });
 
 describe("sk.false-friend", () => {

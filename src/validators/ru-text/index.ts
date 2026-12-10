@@ -215,7 +215,9 @@ const NOMINAL_ENDING =
  * Removes a word's ending so that its inflected forms still contain one of the returned stems.
  *
  * Verbs whose stem changes in the present tense get a second stem: практикова́ться → практик
- * (практику́юсь), умере́ть → умер and умр (умру́). Each stem keeps at least three letters.
+ * (практику́юсь), умере́ть → умер and умр (умру́). Adjectives in -нный also get a stem with one н
+ * for their short forms: расстро́енный → расстроен (расстро́ена). Each stem keeps at least three
+ * letters.
  */
 export function stemsOf(word: string): string[] {
 	const folded = fold(word).replaceAll("ё", "е");
@@ -227,7 +229,9 @@ export function stemsOf(word: string): string[] {
 		if (/[ое]вать$/u.test(verb)) stems.push(verb.replace(/[ое]вать$/u, ""));
 		if (/ереть$/u.test(verb)) stems.push(verb.replace(/ереть$/u, "р"));
 	} else {
-		stems.push(folded.replace(NOMINAL_ENDING, ""));
+		const stem = folded.replace(NOMINAL_ENDING, "");
+		stems.push(stem);
+		if (stem.endsWith("нн")) stems.push(stem.slice(0, -1));
 	}
 
 	return stems.map((stem) => (stem.length >= MIN_STEM_LENGTH ? stem : folded.slice(0, MIN_STEM_LENGTH)));

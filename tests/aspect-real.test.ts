@@ -38,6 +38,14 @@ it("names the usual partner when a real-data verb has none", () => {
 	]);
 });
 
+it("explains that a missing -нуть partner may name a single action", () => {
+	const notes = [{ noteId: "ru:бухать:general", fields: { Word: "буха́ть", Kind: "slov", Aspect: "impf" } }];
+
+	expect(runOne(ruAspect, notes, { aspect: realDictionary }).notices).toEqual([
+		'note "ru:бухать:general": the dictionary has the partner "бухну́ть"; consider adding it. A -нуть verb may name a single action ("крикнуть" for "кричать"); then it is not a pair, so leave partner out.',
+	]);
+});
+
 it("suggests omitting a partner that real data lists only as rare", () => {
 	const notes = [
 		{

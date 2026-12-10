@@ -32,6 +32,14 @@ it("accepts correct stress, capitals, and every stress of a homograph", () => {
 	expect(check(sentence)).toEqual({ errors: [], reviewWarnings: [], notices: [] });
 });
 
+it("does not compare the part after по- with the same spelling on its own", () => {
+	expect(check("По-мо́ему, всё хорошо́. Мы сде́лали по-сво́ему.")).toEqual({
+		errors: [],
+		reviewWarnings: [],
+		notices: [],
+	});
+});
+
 it("accepts common words that only the supplement lists", () => {
 	expect(check("Она́ бу́дет на́ша. Ко́торый тво́рог? творо́г").reviewWarnings).toEqual([]);
 });

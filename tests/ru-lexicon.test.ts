@@ -130,7 +130,7 @@ describe("ruLexicon", () => {
 			"тяжелый\tE3",
 		]),
 	);
-	const stress = new StressDictionary(frontCode(["кни́ги", "хва́тит"]));
+	const stress = new StressDictionary(frontCode(["изма́тывающий", "кни́ги", "хва́тит"]));
 	const assets = { lexicon, stress };
 
 	function note(fields: Record<string, string>): CheckedNote {
@@ -173,6 +173,7 @@ describe("ruLexicon", () => {
 		["забу́дь", "fráza"],
 		["забу́дь", "slov"],
 		["хва́тит", "čast"],
+		["изма́тывающий", "príd.m"],
 	])("keeps %s as %s without a lemma notice", (word, kind) => {
 		expect(rulesFor({ Word: word, Kind: kind })).toEqual([]);
 	});

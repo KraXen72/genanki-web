@@ -51,6 +51,11 @@ const GENDER_NAMES: Record<string, string> = {
 };
 /** Kinds whose headwords are often inflected forms used as words, such as хва́тит. */
 const FORM_KINDS = new Set(["cito", "čast"]);
+/**
+ * The nominative masculine ending of adjectives. An adjective headword with it is in dictionary
+ * form even when Wiktionary files it as a participle form of a verb, such as изма́тывающий.
+ */
+const ADJECTIVE_HEADWORD = /(?:ый|ий|ой)(?:ся)?$/u;
 
 /** The headword as a lexicon key when it is one word, without a final ?, ! or period. */
 function singleWordKey(word: string | undefined): string | undefined {
@@ -115,9 +120,10 @@ function checkHeadwords(
 		}
 
 		const isKnownForm = Boolean(entry) || stress.stressesOf(key).length > 0;
+		const isAdjectiveHeadword = kind === "príd.m" && ADJECTIVE_HEADWORD.test(key);
 		if (!isKnownForm) {
 			unknown.add(key);
-		} else if (!entry?.isImperative && !FORM_KINDS.has(kind)) {
+		} else if (!entry?.isImperative && !FORM_KINDS.has(kind) && !isAdjectiveHeadword) {
 			// a notice: Wiktionary files many derived words as forms, which made this rule fire on
 			// more than 2% of the vetted deck
 			report.add(

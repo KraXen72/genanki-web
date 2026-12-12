@@ -26,13 +26,13 @@ Keep each context line with its word. Fix OCR and subtitle errors, but don't rew
   - Clean up punctuation, capitalization and disfluencies (`э-э`, `ну`, stutters).
   - If the meaning or joke needs a short exchange or punchline, keep it (compact), with `\n- ` before each speaker turn.
   - If it's broken, ambiguous or doesn't show the meaning, write a new one and flag it.
-- **Not marked:** use the context to choose the meaning(s). Reuse or lightly adapt the line only if it is clean, self-contained and clearly shows the meaning.
+- **Not marked:** use the context to choose the meaning(s). If the line has a clean, self-contained core that clearly shows the meaning (even if surrounded by subtitle fragments or filler), trim and polish that core for the card.
 - **Write an original everyday example when:**
   - there's no context
-  - the line is fragmented, meta, a list, gross, too vague (`это какая-то X`), or abstract out of context (most song lyrics)
+  - the line has no usable self-contained core (too vague like `это какая-то X`, a bare list, meta, gross, or abstract out of context like most song lyrics)
   - another note in the batch already uses the line
   - the meaning isn't the one the line shows
 
 ## Merging
 
-Same headword twice -> one note, with both senses if they differ. Skip personal names and brands; countries, holidays and well-known places are fine. Keep my order.
+Same headword twice -> one note, with both senses if they differ. Skip personal names and brands **as headwords** (using them inside example sentences is fine); countries, holidays and well-known places are fine as headwords. Keep my order.

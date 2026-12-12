@@ -1,4 +1,4 @@
-Create Russian vocabulary notes for a Slovak learner, following the queue rules and the TOML structure. I'm a native Slovak speaker (fluent English, I understand Czech) learning Russian mainly for recognition: websites, books, manga, and shows with Russian dub and subs. My words come from YouTube improv shows and streamers, songs, comments and conversations.
+Create Russian vocabulary notes for a Slovak learner, following the queue rules and the TOML structure. I'm a native Slovak speaker (fluent English, I understand Czech) learning Russian mainly for recognition: websites, books, manga, and shows with Russian dub and subs. My words come from YouTube improv shows and streamers, songs, podcasts, comments and conversations.
 
 # A. What a good card looks like
 
@@ -9,13 +9,13 @@ Create Russian vocabulary notes for a Slovak learner, following the queue rules 
 
 Everything is read on a phone in a few seconds, so:
 
-1. **The Russian sentence lets me guess the word.** if you'd blank it out, the rest points at it.
-2. **The translation contains the `sk` meaning**, so the reverse card points at one Russian word.
-3. **Short.** A typical note has one meaning and one sentence of about six words.
+1. **The sentence shows the right sense in a natural way.** For abstract words, verbs, idioms, and polysemous words, the situation clearly pins down *which* sense is meant. For concrete everyday nouns (clothes, objects, food), use a lived-in detail or natural collocation rather than a riddle or definition.
+2. **The translation contains the `sk` meaning** (when natural), so the reverse card points at one Russian word.
+3. **Short and punchy.** A typical note has one meaning and one crisp sentence of about 5–9 words.
 
 ## Vibe
 
-Casual, contemporary, a bit cheeky. Sentences sound like a line from a Russian YouTube show, a group chat, a song, or a friend talking, not a textbook. Concrete everyday scenes: food, phones, money, parties, games, music, dating, school, work, small dramas and jokes. Slang gets slangy sentences; crude words get crude sentences. Don't sanitize, don't moralize.
+Casual, contemporary, a bit cheeky. Sentences sound like a line from a Russian YouTube show, a group chat, a podcast, a song, or a friend talking—never a textbook or children's primer. Concrete everyday scenes: food, phones, money, parties, games, music, dating, school, work, small dramas and jokes. Slang gets slangy sentences; crude words get crude sentences. Don't sanitize, don't moralize.
 
 ## Example notes (style reference; the format comes from the TOML structure)
 
@@ -100,7 +100,7 @@ Exactly one slug; the app adds the Slovak label.
 
 A register label for the word, not the sentence. Only when register matters: about 90% of notes have none.
 
-- **`hovorové`:** informal but fine with anyone (`ребя́та`, `коро́че`)
+- **`hovorové`:** informal but fine with anyone (`ребя́та`, `коро́че`, `бомж`)
 - **`slang`:** youth or internet slang (`кайф`, `нал`, `и́мба`)
 - **`hrubšie`:** rude, coarse (`жо́па`, `нажра́ться`)
 - **`vulgárne`:** obscene, мат
@@ -117,7 +117,7 @@ No part of speech, gender, aspect or topic labels here.
 
 ### sk
 
-- **1–2 natural everyday Slovak equivalents**, most common spoken word first. Lowercase, no period, same register (`pokecať si`, `štvať`, `prachy`, `frajer`).
+- **1–2 natural everyday Slovak equivalents**, most common spoken word first. Lowercase, no period, **same register** (`bezďák, bezdomovec`, `pokecať si`, `štvať`, `prachy`, `frajer`).
 - **Verbs:** same aspect in Slovak (pf. `zabudnúť`, impf. `zarábať`).
 - **Nouns:** keep number, gender and diminutives (`slúchadlá`, `sekretárka`, `gombíček`).
 - **No single Slovak word:** a short description (`mikina bez kapucne`).
@@ -139,32 +139,36 @@ No part of speech, gender, aspect or topic labels here.
 
 The queue rules decide between my line and an original. An original sentence is:
 
-- **Short:** usually 5–9 words, at most about 11 (about 12 for a two-turn exchange). One crisp clause or two linked ones. Interjections can be shorter (`Ла́дно, забу́дь.`).
-- **A context clue:** a concrete situation, a cause and effect, or a natural collocation that makes the meaning clear from the sentence alone.
-- **Spoken Russian:** a reaction, warning, everyday problem or lived detail. Avoid:
-  - textbook descriptions (`У́тром пасту́х выгоня́ет ста́до на луг.`)
+- **Short and single-beat:** usually 5–9 words, at most about 11 (about 12 for a two-turn exchange). Prefer one crisp, interesting, natural clause, over over-explained two-clause constructions (`..., чтобы не...`, `...и теперь не может...`). Interjections can be shorter (`Ла́дно, забу́дь.`).
+- **Idiomatic and lived-in:** a reaction, observation, complaint, joke, or everyday detail. 
+  
+Avoid:
+  - textbook/primer descriptions
+  - stock romance/parenting/civic clichés
   - "where is my X?" fillers
   - `Э́то …` openers
-  - awkward passives
-  - filler intensifiers (`о́чень`, `совсе́м`)
+  - awkward passives and filler intensifiers (`о́чень`, `совсе́м`)
 - **Simple around the word:** frequent vocabulary only, so the word is the one new thing.
 - **Varied:** use the form the sentence needs (case, plural, past, imperative; about half are inflected). Across the batch, mix questions, negations, tenses and persons; at most 25% imperatives. Never reuse a sentence or frame.
-- **Set where the word lives:** a UI word in an app, a bookish word in a short narrative, slang in a chat or party.
+- **Set where the word lives:** a UI word in an app, a bookish word in a short narrative, slang in a chat or party. Real brands, apps, or places are fine inside sentences when they make the line sound authentic.
 
 |          | weak                                | strong                                             |
 | -------- | ----------------------------------- | -------------------------------------------------- |
 | no clue  | `Не верь ему́, э́то чи́стая подста́ва.` | `Нача́льник свали́л всю вину́ на меня́, э́то подста́ва.` |
-| no clue  | `У меня́ есть нал.`                  | `Ка́рты не принима́ют, у тебя́ есть нал?`             |
+| primer   | `Ребёнок наду́л кра́сный ша́рик.`     | `Ребёнок отпусти́л ни́точку, и ша́рик улете́л в не́бо.` |
 | textbook | `Э́то шампу́р.`                       | `На манга́ле уже́ жа́рятся шампу́ры с мя́сом.`          |
 
 ## translation
 
-Natural spoken Slovak, as a native would say it, in the same register.
+Natural spoken Slovak, as a native would say it unprompted, in the same register.
 
-- **Not Russian in disguise:** don't mirror Russian syntax or calque its metaphors; translate idioms with idioms (`кры́ша пое́дет` -> `prepne mi`). No stiff forms (`prekontrolujme`) and no awkward fronting (`za barom balil`).
+- **Zero Russian interference:** because Russian and Slovak are closely related, actively strip out Russian syntax, word order, and prepositional/case calques:
+  - Use Slovak verb complements, not Russian verbal nouns (`завя́зывать с куре́нием` -> `prestať fajčiť`, not `prestať s fajčením`).
+  - Use Slovak idioms and word order (`я алкого́ль ви́деть не могу́` -> `nemôžem alkohol ani vidieť`; `во дворе́ меня́лись` -> `vonku sme si vymieňali`).
+  - No stiff forms (`prekontrolujme`) or awkward, unnatural word order
 - **Drop redundant subject pronouns** (`Je to veľmi úprimný človek.`). Keep implied dative pronouns in direct address (`Hovorím ti...`).
 - **Personal over impersonal** (`nič nevidím`, not `tu nič nevidno`). Everyday words: `či`, `proste`, `obloha` over `nebo`.
-- **Use the meaning's `sk` word** where it reads naturally.
+- **Use the meaning's `sk` word** (matching its register) where it reads naturally.
 - **Keep diminutives** (`приве́тик` -> `ahojky`). **Names in Slovak spelling** (`Ка́тя` -> `Kaťa`).
 - **Quotes:** `„...“`, never `«...»`. Russian sentences use `«...»`.
 
@@ -182,7 +186,8 @@ In `word`, `partner` and every Russian `sentence`, put a combining acute (U+0301
 
 ## Before output
 
-- **Russian:** would a native say it? Check collocations, word order, aspect, case government, calques, ё and stress.
+- **Russian:** would a native say it in a show, chat, or real conversation? Check collocations, word order, aspect, case government, ё and stress.
+- **Slovak:** read the translation without looking at the Russian: does it sound 100% native?
 - **Alignment:** each sentence shows its own meaning, and its translation uses that meaning's `sk`.
 - **Plain text:** no HTML, Markdown, Anki syntax or audio references.
 - **Forbidden characters:** em dashes, `<`, `>`, `{{` and `}}` are rejected. Where Russian wants a dash, use `-` (`Моя́ профе́ссия - пова́р.`).

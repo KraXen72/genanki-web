@@ -4,13 +4,17 @@ import { canInstall, install, offlineState, offlineSupported, removeOffline, sav
 const isIos =
 	/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
-/** Buttons to install the app or save the site for offline use, with the download size. */
-export function OfflineControls(props: { button: string }) {
+/**
+ * Buttons to install the app or save the site for offline use, with the download size.
+ *
+ * `class` adds classes to the row holding the buttons and status text.
+ */
+export function OfflineControls(props: { button: string; class?: string }) {
 	const size = `≈ ${__BUILD_INFO__.offlineMegabytes} MB`;
 
 	return (
 		<Show when={offlineSupported}>
-			<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+			<div class={`flex flex-wrap items-center gap-x-3 gap-y-2 ${props.class ?? ""}`}>
 				<Switch>
 					<Match when={offlineState() === "saved"}>
 						<span class="flex items-center gap-1.5 text-success">
@@ -38,7 +42,7 @@ export function OfflineControls(props: { button: string }) {
 							<span class="iconify lucide--cloud-download size-5" aria-hidden="true" />
 							Save offline
 						</button>
-						<span class="text-sm text-base-content/65">downloads {size}, also when installed</span>
+						<span class="min-w-24 flex-1 text-sm leading-tight text-base-content/65">{size}, also when installed</span>
 						<Show when={offlineState() === "failed"}>
 							<span class="text-sm text-error" role="alert">
 								The download stopped. Try again with a connection.

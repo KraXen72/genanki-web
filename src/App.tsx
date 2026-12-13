@@ -272,7 +272,10 @@ function App() {
 								genanki read
 							</a>
 						</nav>
-						<OfflineControls button="btn btn-outline border-base-content/20 bg-base-100 text-base-content" />
+						<OfflineControls
+							button="btn btn-outline border-base-content/20 bg-base-100 text-base-content"
+							class="md:contents"
+						/>
 					</div>
 					<div class="divide-y divide-base-content/10 border-y border-base-content/10">
 						<FooterSection title="Importing into Anki">

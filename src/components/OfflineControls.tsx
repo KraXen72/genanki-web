@@ -48,7 +48,7 @@ export function OfflineControls(props: { button: string }) {
 				</Switch>
 			</div>
 			<Show when={isIos && offlineState() !== "saved"}>
-				<p class="mt-1 text-sm text-base-content/65">To install on iPhone: Share → Add to Home Screen.</p>
+				<p class="mt-1 basis-full text-sm text-base-content/65">To install on iPhone: Share → Add to Home Screen.</p>
 			</Show>
 		</Show>
 	);

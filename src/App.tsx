@@ -251,27 +251,29 @@ function App() {
 					</section>
 				</Show>
 				<footer class="space-y-5 border-t border-base-content/15 pt-6 text-[15px] leading-relaxed text-base-content/75 md:col-start-2">
-					<nav class="flex flex-wrap gap-3" aria-label="More pages">
-						<a
-							class="btn btn-outline border-base-content/20 bg-base-100 text-base-content"
-							href={`${import.meta.env.BASE_URL}docs.html`}
-							target="_blank"
-							rel="noopener noreferrer"
-						>
-							<span class="iconify lucide--book-open size-5" aria-hidden="true" />
-							Template docs
-							<span class="iconify lucide--arrow-up-right size-4" aria-hidden="true" />
-							<span class="sr-only">(opens in a new tab)</span>
-						</a>
-						<a
-							class="btn btn-outline border-base-content/20 bg-base-100 text-base-content"
-							href={`${import.meta.env.BASE_URL}reader.html`}
-						>
-							<span class="iconify lucide--book-open-text size-5" aria-hidden="true" />
-							genanki read
-						</a>
-					</nav>
-					<OfflineControls button="btn btn-outline border-base-content/20 bg-base-100 text-base-content" />
+					<div class="flex flex-col gap-5 md:flex-row md:flex-wrap md:items-center md:gap-3">
+						<nav class="flex flex-wrap gap-3" aria-label="More pages">
+							<a
+								class="btn btn-outline border-base-content/20 bg-base-100 text-base-content"
+								href={`${import.meta.env.BASE_URL}docs.html`}
+								target="_blank"
+								rel="noopener noreferrer"
+							>
+								<span class="iconify lucide--book-open size-5" aria-hidden="true" />
+								Template docs
+								<span class="iconify lucide--arrow-up-right size-4" aria-hidden="true" />
+								<span class="sr-only">(opens in a new tab)</span>
+							</a>
+							<a
+								class="btn btn-outline border-base-content/20 bg-base-100 text-base-content"
+								href={`${import.meta.env.BASE_URL}reader.html`}
+							>
+								<span class="iconify lucide--book-open-text size-5" aria-hidden="true" />
+								genanki read
+							</a>
+						</nav>
+						<OfflineControls button="btn btn-outline border-base-content/20 bg-base-100 text-base-content" />
+					</div>
 					<div class="divide-y divide-base-content/10 border-y border-base-content/10">
 						<FooterSection title="Importing into Anki">
 							<p>

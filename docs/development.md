@@ -134,6 +134,10 @@ TOML and imported packs stay in memory and disappear on reload. An explicit ligh
 
 Automated checks cover package structure, identity stability, timestamps, and browser behavior. Use an AnkiDroid device to check import/reimport behavior, review-progress preservation, Russian voice playback, and theme inheritance. See [Identity and updates](design.md#identity-and-updates) for what affects reimports.
 
+## Recording Russian audio
+
+`tools/yandextts/` records sentences with Yandex Translate, from the command line or with a microphone button in Anki's note editor. See its [README](../tools/yandextts/README.md).
+
 ## Desktop Anki fixups
 
 `tools/anki-fixups/` is an independent Python 3.11+ CLI. Follow its [installation and collection workflow](../tools/anki-fixups/README.md) and install `requirements-desktop.txt` to match desktop Anki before opening a collection. Select that virtual environment in VS Code for Python language support.

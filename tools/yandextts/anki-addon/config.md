@@ -1,0 +1,3 @@
+- `browser`: full path of a Chromium browser. Empty means Brave in its usual place.
+- `close_browser_after_seconds`: the browser window stays open this long after a recording, so the next one starts at once.
+- `ffmpeg`, `node`: full paths, if Anki cannot find them on `PATH`.

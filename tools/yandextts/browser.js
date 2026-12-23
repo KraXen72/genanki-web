@@ -12,6 +12,8 @@ const BRAVE =
 const PROFILE = path.join(process.env.LOCALAPPDATA ?? process.env.HOME ?? ".", "yandex-tts-profile");
 const DEBUG_URL = "http://127.0.0.1:9333";
 const PAGE_URL = "https://translate.yandex.com/en/?source_lang=ru&target_lang=en";
+// Yandex shows some labels in Russian even on the English page
+const VOICE_BUTTON = 'button[aria-label="Voice over"], button[aria-label="Прослушать"]';
 
 const AUDIO_TIMEOUT = 20_000;
 const ROBOT_CHECK_TIMEOUT = 10 * 60_000;
@@ -237,7 +239,7 @@ async function openPage() {
 	async function speak(sentence) {
 		const firstNew = recordings.length;
 		await enterText(sentence);
-		await click('button[aria-label="Voice over"]');
+		await click(VOICE_BUTTON);
 
 		const recording = await waitFor(
 			() => {

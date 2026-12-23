@@ -1,0 +1,6 @@
+{
+	"browser": "",
+	"close_browser_after_seconds": 180,
+	"ffmpeg": "ffmpeg",
+	"node": "node"
+}

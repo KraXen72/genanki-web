@@ -112,5 +112,8 @@ def build(package: str, patch: str) -> None:
 
 
 if __name__ == "__main__":
+    # yandextts.js speaks UTF-8, but Python on Windows would use the system's code page for pipes
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8")
     command, *arguments = sys.argv[1:]
     {"plan": plan, "build": build}[command](*arguments)

@@ -12,8 +12,8 @@ const BRAVE =
 const PROFILE = path.join(process.env.LOCALAPPDATA ?? process.env.HOME ?? ".", "yandex-tts-profile");
 const DEBUG_URL = "http://127.0.0.1:9333";
 const PAGE_URL = "https://translate.yandex.com/en/?source_lang=ru&target_lang=en";
-// Yandex shows some labels in Russian even on the English page
-const VOICE_BUTTON = 'button[aria-label="Voice over"], button[aria-label="Прослушать"]';
+// Yandex often changes the label, so look in the button's container first; the labels cover older versions of the page
+const VOICE_BUTTON = '#srcSpeaker button, button[aria-label="Voice over"], button[aria-label="Прослушать"]';
 
 const AUDIO_TIMEOUT = 20_000;
 const ROBOT_CHECK_TIMEOUT = 10 * 60_000;
@@ -167,9 +167,17 @@ function measureSeconds(audio) {
 	return Number(audio.readBigInt64LE(lastPage + 6)) / 48_000;
 }
 
+/** Brave reopens the tabs of its last session, so without this they would add up with every start. */
+async function closeOtherTabs(browser, tabId) {
+	const { targetInfos } = await browser.send("Target.getTargets");
+	const others = targetInfos.filter(({ type, targetId }) => type === "page" && targetId !== tabId);
+	await Promise.all(others.map(({ targetId }) => browser.send("Target.closeTarget", { targetId })));
+}
+
 async function openPage() {
 	const response = await fetch(`${DEBUG_URL}/json/new?about:blank`, { method: "PUT" });
-	const page = await connect((await response.json()).webSocketDebuggerUrl);
+	const tab = await response.json();
+	const page = await connect(tab.webSocketDebuggerUrl);
 	await page.send("Network.enable");
 	await page.send("Page.enable");
 	const recordings = recordSpeech(page);
@@ -278,6 +286,7 @@ async function openPage() {
 	}
 
 	return {
+		tabId: tab.id,
 		isOpen: page.isOpen,
 		/** Returns the sentence's Ogg audio, reloading the page and trying once more if the first try fails. */
 		async generate(sentence) {
@@ -299,11 +308,16 @@ async function main() {
 	const { url, launched } = await launchBrowser();
 	const browser = await connect(url);
 	const page = await openPage();
+	if (launched) await closeOtherTabs(browser, page.tabId);
 
-	const closeAll = () => (launched ? browser.send("Browser.close") : page.close()).catch(() => {});
+	async function closeAll() {
+		if (!launched) return page.close();
+		await closeOtherTabs(browser, page.tabId);
+		await browser.send("Browser.close");
+	}
 	// close Brave at once when the caller exits, even in the middle of a sentence
 	process.stdin.once("end", async () => {
-		await Promise.race([closeAll(), sleep(2000)]);
+		await Promise.race([closeAll().catch(() => {}), sleep(2000)]);
 		process.exit();
 	});
 

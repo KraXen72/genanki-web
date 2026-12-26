@@ -83,10 +83,7 @@
 				"noNonNullAssertion": "warn"
 			},
 			"nursery": {
-				"noFloatingPromises": "warn",
-				"noMisusedPromises": "warn",
-				"noUselessAssignment": "warn", // value assigned then overwritten before use
-				"noUnsafePlusOperands": "warn" // number + object, etc.
+				"noUselessAssignment": "warn" // value assigned then overwritten before use
 			}
 		}
 	},
